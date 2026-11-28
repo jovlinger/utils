@@ -1,3 +1,13 @@
+# Bookmark -- dont-walk indexer CLOSEOUT 2026-11-28
+
+Status: ticket AC met on this branch (Python contract/count tests) and on
+jovlinger/MPD \`d6d78baa-dontwalk\` (sha:0f052fb). Armhf binary ready at
+\`/Users/johan/tmp/mpd-dontwalk\`. Live SHD deploy deferred: host answers ping
+at 192.168.88.39 / minidsp-shd.local but SSH publickey denied for volumiooem
+and volumio.
+
+---
+
 # Bookmark -- SHD NanoPi revive + don't-walk MPD deploy; BLOCKED on no network to SHD and BOOT not on this host (2026-11-13)
 
 created: 2026-11-13T19:32:20Z
