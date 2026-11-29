@@ -106,8 +106,15 @@ response to the ISR/Draw originator.
 | Type | Value | Meaning |
 |------|-------|---------|
 | `TA_EV_NOP` | 0 | No-op (empty body) |
-| `TA_EV_LOG` | 1 | `ta_log_emit_line_t` |
+| `TA_EV_LOG` | 1 | `ta_log_emit_line_t` -> Logger queue |
 | `TA_EV_SET_ROUTE` | 2 | `ta_ctrl_set_route_t` (target name) |
+| `TA_EV_ALL_PERFORM_INIT` | 3 | Broadcast startup (`ta_all_broadcast_perform_init`) |
+| `TA_EV_ALL_INFORM_RESULT` | 4 | Async KV copy reply (`ta_all_inform_result_t`) |
+| `TA_EV_DEBUG_ALL` | 0x406 | Controller fan-out |
+| `TA_EV_DEBUG_STATUS` | 0x407 | Single-actor health line (HTTP 200 body) |
+| `TA_EV_LIST_EVENTS` | 0x408 | Comma-separated accepted slug list |
+| `TA_EV_LIST_TASKS` | 0x409 | Registered actor names |
+| `TA_EV_KV_GET` .. `DELETE` | 0x700..0x703 | KvConfig typed CRUD (`taskevent` KvGet, ...) |
 
 ---
 
@@ -177,24 +184,39 @@ Reload / OTA after KV mutation: **`exit()` all** running actors, then run the
 boot procedure again on the (possibly new) roster -- or reboot into the same
 init loader.
 
-As-built host still uses a sync entry list (`ta_init_add_entry` /
-`ta_init_run_entries` + `*_start()` register then return). Treat
-roster/load/`init`/`exit` as ticket-normative until implemented.
+**As-built boot paths:**
 
-### Degraded / filter mode (normative)
+| Path | Where | Behavior |
+|------|-------|----------|
+| Sync fabric list | `ta_device_boot` (device) | Fixed `ta_init_add_entry` + `ta_init_run_entries`; each `*_start()` registers and returns. |
+| KV roster load | `ta_boot_from_kv` (host tests) | Roster names + stub blobs; `ta_actor_init` spawns a pthread loop per name. |
 
-Actors may run **degraded** while waiting on outside setup (e.g. config
-get replies, Net dialect ready). In degraded mode the actor **filters**
-incoming queue messages:
+Device has not migrated to roster-only bring-up; ticket norm remains
+roster/load/`init`/`exit`.
 
-- Accept and handle the informs / replies needed to finish setup.
-- Defer (leave queued) everything else via selective take: only the
-  accepted message is swapped out; others stay until the actor leaves
-  degraded mode and drains normally.
+### Degraded / filter mode (normative vs as-built)
 
-Once required outside info is in hand, the actor leaves degraded mode
-and processes the full queue (any order among pending, still subject to
-"process before emit").
+**Normative:** actors may run **degraded** while waiting on outside setup,
+using `ta_queue_try_peek_verb` / `ta_queue_try_take_verb` to accept only
+matching informs while leaving other slots queued.
+
+**As-built:** selective take is implemented and unit-tested in
+`host/base/ta_queue.c`; no production actor handler runs degraded filter
+mode yet. Normal drain is FIFO `peek`/`pop` (Draw's bound queue is the main
+MP/SC consumer).
+
+### HTTP gateway example
+
+```text
+POST /event/mpd/ctrl_poll HTTP/1.0
+Content-Type: application/x-www-form-urlencoded
+
+session_id=9
+```
+
+Path segments lowercased; body keys override query. Replies:
+`TA_EV_NET_HTTP_REPLY` or blob offer; missing reply within
+`TA_TIMEOUT_SHORT_MS` (2 s) -> HTTP 201 `accepted`.
 
 ### Config / KV (ours; `todo:afc1dc50` + `todo:720ac539`)
 
@@ -228,7 +250,9 @@ hurts.
 | Per-name actor blob | e.g. `Draw`=`draw-v1` | boot stub load |
 | `current_controller` | `MPD` | Router / Config |
 | `logtarget` | `udp://qnap.local:514` | Log QuLog drain (preferred) |
-| `log_receiver_url` | `udp://qnap.local:514` | Log init fallback |
+| `log_receiver_url` | `udp://qnap.local:514` | Log URL fallback |
+| `log_buffer_kb` | (unset; rings use design 128+128+256 KiB when unset) | Log arena size |
+| `log_cadence_s` | (unset; default 300) | Empty-ring dump cadence |
 | `mpd_host` | `miniDSP-SHD.local` | player_http DNS |
 | `ntp_host` | `pool.ntp.org` | Net SNTP (`configTime`) |
 | `timezone` | `EST5EDT,M3.2.0/2,M11.1.0/2` | Net SNTP (`TZ` / `tzset`) |
@@ -243,18 +267,14 @@ Seeded by `ta_kv_install_factory` -> `ta_runtime_cfg_put_factory`.
 the zone. A future `timezone_offset_min` key is optional if a UI only edits
 minutes.
 
-**Net HTTP KV set:** Net owns the on-device REST intake for both **TaskActor
-code** and runtime config strings (`ta_net_kv_http_put`):
-
-```text
-PUT /kv/<key>
-Content-Length: <n>
-
-<n bytes of body>
-```
+**KV HTTP put (library):** `ta_net_kv_http_put` in `host/actor/ta_net_kv_http.c`
+parses `PUT /kv/<key>` and calls `ta_kv_put`. Scripts (`scripts/ota_install_tasks.sh`)
+use curl against `http://HOST/kv/<key>`. The **live** `ta_net_http_handle_request`
+path still gates on `POST /event/` only; until Http wires PUT, on-device OTA
+PUT depends on that integration step (parser is ready in unit tests).
 
 Base **bin** loader (whole firmware) stays USB-only; it is not replaced by
-this path.
+KV PUT.
 
 ### Piecemeal **code** upgrade (TaskActor images via `PUT /kv/<key>`)
 
@@ -296,8 +316,24 @@ well-known settings table above. Config can apply on
 `ta_runtime_cfg_load` / `perform_init` without exit-all; **code** always
 needs the boot barrier.
 
-**As-built gaps (section 9):** blob size cap is still small for real ELF;
-loader map/relocate is stubbed on device. The REST + KV + exit/boot loop is
-the intended piecemeal code-upgrade shape.
+**As-built gaps:** see [`host-map-and-gaps.md`](host-map-and-gaps.md). Blob
+cap/ELF map stub; `PUT /kv` not yet dispatched from `:80` listener.
+
+## Future directions (PLAN)
+
+From [`../PLAN.md`](../PLAN.md):
+
+- **Envelope `reply_to` / session policy:** PLAN stresses no synchronous
+  cross-actor calls; prefer implied replies to `src`. Migrate remaining
+  `reply_to` bodies when touching contracts.
+- **Config-owned KV copy-out:** peers event Config for Get/Put; no shared
+  interior pointers (PLAN NVM table).
+- **Degraded filter in real actors:** Log/Net/MPD startup waits use selective
+  take instead of normative-only text.
+- **Init -> Config.InformCurrent -> SetRoute -> SetActive:** device boot still
+  hard-codes MPD activation in `ta_device_boot` instead of reading
+  `current_controller` from KV and posting through a Config actor.
+- **One FreeRTOS task per TaskActor (PLAN MVP):** host uses pthread or inline
+  dispatch; device Draw queue + fabric task for Logger drain is a hybrid.
 
 ---

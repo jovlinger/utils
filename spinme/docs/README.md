@@ -16,7 +16,7 @@ design catalog lives here as separate docs.
 
 | Doc | Owns |
 |-----|------|
-| [`concepts.md`](concepts.md) | Authority table, KV/boot/OTA face, Log, high-level pointers |
+| [`concepts.md`](concepts.md) | Authority table, KV/boot/OTA face, Logger/Log, high-level pointers |
 | [`events-and-plumbing.md`](events-and-plumbing.md) | Envelope, codecs, queues, selective take, init lifetime |
 | [`taskactors.md`](taskactors.md) | Registry cast, per-actor APIs, Draw/Net/Controller surfaces |
 | [`shapes-and-drawing.md`](shapes-and-drawing.md) | Shape tags, pack66 alpha, UILayout, glass path **without flicker** |

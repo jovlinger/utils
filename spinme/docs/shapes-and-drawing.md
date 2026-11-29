@@ -1,8 +1,30 @@
 # Shapes and drawing
 
-Shape table: `TA_SHAPE_MAX` 1024. UILayout points at a shape idx; only
-UILayouts (plus chrome stack-compose) paint to glass. Draw is the sole glass
-owner (`ta_draw_glass` / `ta_glass_paint`); see TaskActors for Draw events.
+As-built catalog for the glass path. Directional product intent that is not
+yet code lives under **Future directions (PLAN)** at the end. Sibling
+docs: [`taskactors.md`](taskactors.md) (Draw events), [`isr-and-flows.md`](isr-and-flows.md)
+(hit walk), [`host-map-and-gaps.md`](host-map-and-gaps.md) (file map).
+
+**Authority today:** C under `spinme/host/shape/` (firmware
+`src/ta_host/` mirrors the same names). There is no Python SoT that emits
+Shape or UILayout tables; Python owns events (`taskevent/`) and the legacy
+glyph generator (`uimk2/gen_glyphs.py`).
+
+Shape generation table: `TA_SHAPE_MAX` 1024 (`ta_uilayout.h`). Display list
+cap: `TA_UILAYOUT_MAX` 64. Only UILayouts (plus chrome `ta_stack_compose`)
+paint to glass. Draw is the sole glass owner (`ta_draw_glass` /
+`ta_glass_paint`).
+
+## Two tables (do not conflate)
+
+| Table | Headers | Tags | Role |
+|-------|---------|------|------|
+| Generation | `ta_uilayout.h`, `ta_shape_l2r.h`, `ta_viewport.h`, `ta_shape_swap.h` | `TA_SHAPE_TAG_BITMAP` 1, `L2R` 2, `VIEWPORT` 3, `SWAP` 4 | How follow/local pixmaps are built |
+| Glass write (`ta_shape_draw`) | `ta_shape_draw.h` | `TA_SD_TAG_BITMAP` 1, `COMPOSITE` 2, `XY` 3 | Scratch / RLC push path; **only XY reaches the panel** |
+
+Product paint bakes generation shapes in phase1, then loads each exterior
+into a scratch `TA_SD_TAG_XY` and pushes per-row RLC spans
+(`ta_sd_xy_blit_glass` / `ta_sd_xy_push_dirty`).
 
 ## Glass path without flicker
 
@@ -14,11 +36,6 @@ was rejected. The panel path is **partial updates** through a small **QSPI
 DMA staging band** in internal/`MALLOC_CAP_DMA` SRAM. PSRAM holds shape
 pixmaps; peripherals cannot DMA from PSRAM, so every push copies through
 that band.
-
-**Only XY reaches the glass.** Product paint bakes shapes in CPU memory,
-then loads each exterior into a scratch `TA_SD_TAG_XY` with per-row RLC
-dirty spans (`ta_sd_xy_blit_glass` / `ta_sd_xy_push_dirty`). The wire sees
-row spans, not a random full rewrite of unchanged glass.
 
 **Pipeline (`ta_glass_paint`), ordered so the user never sees a half frame:**
 
@@ -36,6 +53,8 @@ row spans, not a random full rewrite of unchanged glass.
 5. **TRANSPORT / NAV** never push a base-only wipe. `ta_stack_compose`
    builds one scratch: base crop + follow text under the icon + icon with
    pack66 `over`, then one XY/RLC push of that exterior.
+6. **Non-zero SwapShape page** short-circuits follow chrome: one full-panel
+   push of the active child bitmap (`g.swap.active != 0`).
 
 **Alpha:** pack66 `A2` -- 0 skip, 1..2 blend, 3 opaque. `over` runs in the
 local pixmap or compose scratch **before** the band sees bytes, so the
@@ -54,17 +73,18 @@ into the SRAM band (or finish the span) then release. ISR never paints.
 `test_under_image`, `test_xy_timed_redraw` (bit-identical RLC path),
 `test_screenshots` (pixel RGB goldens).
 
-### Tags (as-built)
+### Generation tags (as-built)
 
 | Tag | Value | Struct | Role |
 |-----|-------|--------|------|
 | `TA_SHAPE_TAG_BITMAP` | 1 | `ta_shape_bitmap_t` | Fixed pack66 pixmap (`w`,`h`,`*pixels`) |
 | `TA_SHAPE_TAG_L2R` | 2 | `ta_shape_l2r_t` | Left-to-right composite of child bitmaps via shapepack |
 | `TA_SHAPE_TAG_VIEWPORT` | 3 | `ta_shape_viewport_t` | Window over a child; `ox`/`oy` scroll |
-| `TA_SHAPE_TAG_SWAP` | 4 | `ta_shape_swap_t` | N same-size children; show exactly one `active` |
+| `TA_SHAPE_TAG_SWAP` | 4 | `ta_shape_swap_t` | N same-size children (`TA_SWAP_MAX` 8); show exactly one `active` |
 
 Under-image / album art is a **BitMap** used as the panel base, not a fifth
-tag.
+tag. **Text is not a Shape:** `ta_text_build` is a constructor (ASCII +
+glyph map + kerning -> L2R pack); callers then point a UILayout at that L2R.
 
 ### pack66 pixel word
 
@@ -91,17 +111,27 @@ over(dst, src):
 
 ### UILayout word (display list entry, not a Shape)
 
-One `uint32_t`:
+One `uint32_t` (`ta_uilayout_t`). APIs: `ta_uilo_make` / `ta_uilo_dirty` /
+`ta_uilo_x` / `ta_uilo_y` / `ta_uilo_shape` / `ta_uilo_set_dirty`.
 
 ```text
 bit 0        dirty
-bit 1        pad
+bit 1        pad          (reserved; do not steal for accept_hit)
 bits 2..11   x   (int10, 0..1023)
 bits 12..21  y   (int10)
 bits 22..31  shape idx (idx10, 0..1023)
 ```
 
-`accept_hit[]` is a parallel `uint8_t` array (not packed into the word).
+`accept_hit[]`, `paint_once[]`, and `fn_enum[]` are parallel `uint8_t`
+arrays on `ta_follow_chrome_t` (not packed into the word).
+
+**Example:** dirty volume line at (20, 280) pointing at shape idx 5:
+
+```
+ta_uilo_make(1, 20, 280, 5)
+# == 0x01518051
+# shape=5 << 22 | y=280 << 12 | x=20 << 2 | dirty=1
+```
 
 ### Shapepack index packing (ShapeL2R `pack[]`)
 
@@ -129,24 +159,10 @@ uint32_t word:
   bits  4..0   idx0   (1st child, slot 0)
 ```
 
-Encode pseudo:
+Encode / decode: `ta_shapepack_encode` / `ta_shapepack_decode_word`.
+Terminator word is tag in the top bits with all idx fields zero.
 
-```
-encode(idxs[0..n), tag):
-  bpi = {6x5:5, 5x6:6, 4x7:7, 3x10:10}[tag]
-  ipw = {6x5:6, 5x6:5, 4x7:4, 3x10:3}[tag]
-  while idxs remain:
-    word = (tag & 3) << 30
-    for slot in 0 .. ipw-1 while idxs remain:
-      word |= (idx & ((1<<bpi)-1)) << (slot * bpi)
-    emit word
-  emit terminator: (tag & 3) << 30   # all idx fields zero
-```
-
-Decode one word: read tag from bits 31..30, peel `ipw` fields; if every
-idx is 0, the word is end-of-stream.
-
-### Pseudo: each shape kind
+### Pseudo: each generation shape kind
 
 **BitMap**
 
@@ -199,9 +215,9 @@ shown through follow slots TRANSPORT and NAV.
 
 | Glyph | API | Size | Geometry | a2 |
 |-------|-----|------|----------|-----|
-| Play | `ta_chrome_icon_play_outline` | 90x90 | Three thick strokes: left vertical + two diagonals to a tip (hollow triangle outline) | body_a2 from caller |
+| Play | `ta_chrome_icon_play_outline` | 90x90 (`TA_CHROME_ICON_PX`) | Three thick strokes: left vertical + two diagonals to a tip (hollow triangle outline) | body_a2 from caller |
 | Pause (stop bars) | `ta_chrome_icon_pause_outline` | 90x90 | Two vertical rounded bars (outline strokes) | body_a2 from caller |
-| Up arrow | `ta_chrome_icon_up_solid` | 60x60 | Filled triangle head + stem | always opaque a2=3 |
+| Up arrow | `ta_chrome_icon_up_solid` | 60x60 (`TA_CHROME_NAV_PX`) | Filled triangle head + stem | always opaque a2=3 |
 | Down arrow | `ta_chrome_icon_down_solid` | 60x60 | Filled triangle head + stem | always opaque a2=3 |
 
 **Play / pause (center transport)**
@@ -215,26 +231,6 @@ shown through follow slots TRANSPORT and NAV.
 - Paint path: `ta_stack_compose_exterior` = base crop + follow text layers
   under TRANSPORT + icon, then one resolved push (never base-only wipe).
 
-Play outline pseudo:
-
-```
-play_outline(px, w, body_a2):
-  clear px to a=0
-  left, right, top, bot, mid = margins of w
-  stroke_seg(left,top -> left,bot, thickness w/10)
-  stroke_seg(left,top -> right,mid, ...)
-  stroke_seg(left,bot -> right,mid, ...)
-```
-
-Pause outline pseudo:
-
-```
-pause_outline(px, w, body_a2):
-  clear px
-  place two bar rects left/right of center
-  stroke each bar's four edges (capsule look)
-```
-
 **Up / down (12 o'clock nav)**
 
 - Placement: top center (`button_y`), **above** the SwapShape page content.
@@ -243,16 +239,10 @@ pause_outline(px, w, body_a2):
   - **Selecting**: solid **down** = commit the previewed Swap child
 - Wired as `TA_FN_NAV` (not owned by SwapShape itself).
 
-Up solid pseudo:
-
-```
-up_solid(px, w):
-  clear; a2 = opaque
-  fill_tri_aa(apex at top, base at mid)
-  stroke_seg stem mid -> bottom
-```
-
 ### Follow chrome slots
+
+`TA_FOLLOW_N` is **10**. Built by `ta_follow_chrome_build` /
+`ta_follow_chrome_place` (`ta_follow_chrome.c`).
 
 | Slot | Index | Hit? | Dynamic high-z? | Shape role |
 |------|-------|------|-----------------|------------|
@@ -261,12 +251,28 @@ up_solid(px, w):
 | ARTIST | 2 | no | no | L2R text |
 | ALBUM | 3 | no | no | L2R text |
 | TITLE | 4 | no | yes (scroll) | Viewport over TITLE L2R; y centered on transport |
-| VOLUME | 5 | yes | no | L2R text |
+| VOLUME | 5 | yes | no | L2R text (`TA_FN_VOLUME`) |
 | TRANSPORT | 6 | yes | no | BitMap play/pause 90px |
 | CLOCK | 7 | no | yes | L2R text |
 | NAV | 8 | yes | no | BitMap up/down 60px |
+| DEBUG | 9 | yes | no | debug capture (`TA_FN_DEBUG`), 6 o'clock |
 
-Built by `ta_follow_chrome_build` / `ta_follow_chrome_place`.
+High-z dynamic (not paint-once): TITLE and CLOCK only
+(`ta_follow_is_high_z_dynamic`).
+
+**Place metrics example** (360 panel, text column + centered chrome):
+
+```
+ta_follow_metrics_t m = {
+  .panel_w = 360, .panel_h = 360,
+  .text_x = 20, .text_y = 40, .text_h = 24, .gap = 6,
+  .button_y = 12,
+  .transport_w = 90, .transport_h = 90,
+  .nav_w = 60, .nav_h = 60,
+  .debug_w = 60, .debug_h = 60,
+};
+ta_follow_chrome_place(&chrome, &m);
+```
 
 ### SwapShape modes
 
@@ -281,20 +287,24 @@ Shapes do not hold function pointers. Interactive slots carry `fn_enum`;
 ### XYShape-only glass write (`ta_shape_draw`)
 
 Only `TA_SD_TAG_XY` reaches the glass. Each XY owns a pixmap plus per-row RLC
-dirty (`rlc_n` words per row, default 2; `/2` units). `rlc_n` lives on the
-shape as layout metadata (not packed into `w`/`h`). Rebuild from child ->
-mark-full or derive RLC -> `ta_sd_xy_blit_glass` / `ta_sd_xy_push_dirty`.
-Those paint paths sample TeX-style **badness** on the shape as **mean per
-raster line** (float): overflow = transparent pixels inside combined RLC /
-`h`; slack = unused range slots / `h`. Running mean across paints;
-`ta_sd_format_badness_report` / Draw `debug_status` surface them. Host `test_xy_timed_redraw` paints 0-9 / a-j
-solely through that path. Product `ta_glass_paint` bakes via phase1/phase2,
-then loads each exterior into a scratch XY and pushes RLC spans.
+dirty (`rlc_n` words per row, default `TA_SD_RLC_N` 2; `/2` units). `rlc_n`
+lives on the shape as layout metadata (not packed into `w`/`h`). Rebuild
+from child -> mark-full or derive RLC -> `ta_sd_xy_blit_glass` /
+`ta_sd_xy_push_dirty`. Those paint paths sample TeX-style **badness** on
+the shape as **mean per raster line** (float): overflow = transparent
+pixels inside combined RLC / `h`; slack = unused range slots / `h`. Running
+mean across paints; `ta_sd_format_badness_report` / Draw `debug_status`
+surface them. Host `test_xy_timed_redraw` paints 0-9 / a-j solely through
+that path. Product `ta_glass_paint` bakes via phase1/phase2, then loads
+each exterior into a scratch XY and pushes RLC spans.
+
+Locked asset band: indices `1..TA_SD_LOCKED_MAX` (127) are never GC'd into.
 
 ### Pseudo: whole UI paint (follow page)
 
 ```
 glass_paint():
+  if !lit: return 0
   if swap.active != 0:
     glass_push_xy(full panel of active swap child); return
 
@@ -305,7 +315,7 @@ glass_paint():
     if hdr is TRANSPORT or NAV:
       composed = stack_compose(
         base_crop(exterior),
-        blit each follow slot 1 .. top_slot-1,   # zone..volume under transport
+        blit each follow slot below top_slot,
         blit hdr icon at (0,0) with a2)
       glass_push_xy(exterior, composed)   # scratch XY + RLC spans
     else:
@@ -313,67 +323,73 @@ glass_paint():
 
 stack_compose(dst, ex, ey, ...):
   blit base into dst
-  for slot in ZONE .. (top_slot-1):
+  for slot in 0 .. top_slot-1:
     blit shape_table[uilo[slot]] at (uilo.x-ex, uilo.y-ey)
   blit top icon with pack66 over
 ```
 
-### Pixel-perfect PNG UI tests
+### Host demo graphics (before ESP)
 
-`spinme/host/test_screenshots` loads device `glyphs.bin` +
-`disintegration_360.rgba`, paints the 360 glass into
-`build/ui_actual/`, and compares decoded RGB to goldens under
-`spinme/screenshots/` (`main_mpd`, `main_playing`, `selecting_overlay`,
-`kv_view`, `kv_edit`). Refresh: `SPINME_UI_UPDATE_GOLDEN=1`.
+Pixel-perfect goldens live under `spinme/screenshots/`. See
+[`../screenshots/README.md`](../screenshots/README.md).
 
-### Host unit tests (docstrings)
+```bash
+cd spinme/host
+make build/test_screenshots && ./build/test_screenshots
+# after intentional UI change:
+SPINME_UI_UPDATE_GOLDEN=1 ./build/test_screenshots
 
-Live under `spinme/host/tests/local/test_*.c`. Run via `make test` (or one binary
-under `build/`). Each file's leading comment is the contract a fresh agent
-should read first:
+make build/test_xy_timed_redraw && ./build/test_xy_timed_redraw
+REGEN_XY_TIMED=1 ./build/test_xy_timed_redraw
+```
 
-| File | Docstring |
-|------|-----------|
-| `test_actor.c` | Registers an actor on init and removes it on exit. |
-| `test_all_init.c` | Broadcast perform_init delivers once to every registered actor. |
-| `test_artwork.c` | Artwork pipeline: calm Q8 upscale to pack66, skip default art, oneshot album change. |
-| `test_boot.c` | Boot walks KV roster, stub-loads each actor blob, calls init. |
-| `test_controller.c` | Controller routes SetActive/ControlEvents to MPD or Sonos stubs. |
-| `test_draw_events.c` | Draw event switch handles ops and async reply_to completions. |
-| `test_draw_glass_contract.c` | Glass pipeline contract: update + phase1 + phase2 + under-image together. |
-| `test_draw_glass_owner.c` | End-to-end: Draw owns glass -- ISR hit, MPD/Net status, paint pushes. |
-| `test_draw_phase1.c` | phase1 bakes dirty L2R/viewport farthest-to-nearest (no LCD push). |
-| `test_draw_phase2.c` | phase2 emits whole dirty exteriors, culls covered ones, clears dirty. |
-| `test_draw_update.c` | update marks defs/dirty and shadow-propagates without rewriting pixels. |
-| `test_event_envelope.c` | Envelope fields + typed event union round-trip (no sync RPC). |
-| `test_follow_chrome.c` | Follow chrome: nine UILayout slots, paint-once vs high-z title/clock. |
-| `test_hit_dispatch.c` | Hit walk on accept_hit slots posts ControlEvents through Router. |
-| `test_input_isr.c` | Encoder gray/velocity decode; touch/rotary post into Draw ISR mail. |
-| `test_isr_mail.c` | ISR mail ring accepts FromISR posts and drains into the Draw queue. |
-| `test_kv.c` | NVM KV put/get copy-out and current_controller config key. |
-| `test_kv_actor.c` | KV actor set then get replies with ta_all_inform_result to caller. |
-| `test_kv_editor.c` | KV editor page lists records; fwd/back moves the selection. |
-| `test_log_accept.c` | Log accept fills a fixed buffer then rejects further lines. |
-| `test_log_drain.c` | Log drain sends, clears even on 502, skips empty ticks inside 4:30. |
-| `test_log_init.c` | Log init KV-gets log_receiver_url; inform installs the drain URL. |
-| `test_mpd_net.c` | Integration: Router->MPD->Net poll cadence with reply_to/session_id. |
-| `test_net_events.c` | Net dialect/poll/albumart with reply_to and fake backend seam. |
-| `test_net_kv_http.c` | PUT /kv/KEY then exit-all+boot picks up the new actor blob. |
-| `test_net_mpd.c` | MPD Net dialect: poll/set coalesce and albumart reply_to. |
-| `test_net_sntp.c` | Net SNTP after_wifi seam is recorded for the timesource handoff. |
-| `test_queue.c` | Multi-producer/single-consumer queue: peek/handle/pop, full-drop, shape lock. |
-| `test_registry_logger.c` | Registry posts; Init list starts Logger; log sample/reject policies. |
-| `test_router.c` | SetRoute(MPD) delivers events to MPD stub; Sonos stub stays quiet. |
-| `test_sched_cadence.c` | Scheduler: 1Hz clock, title scroll ox, one-shots under fake time. |
-| `test_sched_events.c` | Scheduler start/stop fires ticks with session_id under fake time. |
-| `test_screenshots.c` | Pixel-perfect glass UI vs PNG goldens in ../screenshots/ (see file for golden refresh). |
-| `test_shape_l2r.c` | Shapepack tag densities (6x5..3x10) and L2R width/height from children. |
-| `test_shape_swap.c` | SwapShape binds n equal-size children and shows exactly one active. |
-| `test_smoke.c` | Harness smoke: proves make test can run a host binary off-device. |
-| `test_text.c` | ta_text_build turns ASCII+glyph map into a ShapeL2R pack+kern stream. |
-| `test_uilayout.c` | UILayout 32-bit dirty/x/y/shape word; pack66 BitMap in the shape table. |
-| `test_under_image.c` | Under-image policy: dirty base invalidates covering exteriors that must redraw. |
-| `test_viewport.c` | Viewport ox scroll bakes child window; under-image buffer stays intact. |
-| `test_wire.c` | fn_enum wire: nav select and swap step without function pointers on shapes. |
-| `test_runtime_cfg.c` | Runtime KV settings: factory defaults load; override then reload. |
+`test_screenshots` loads device `glyphs.bin` + `disintegration_360.rgba`,
+paints 360 glass into `build/ui_actual/`, and compares RGB to goldens
+(`main_mpd`, `main_playing`, `selecting_overlay`, `kv_view`, `kv_edit`).
 
+### Host unit tests (shape / glass)
+
+Live under `spinme/host/tests/local/`. Full suite: `(cd spinme/host && make test)`.
+Broader inventory: [`../host/tests/README.md`](../host/tests/README.md).
+
+| File | Contract |
+|------|----------|
+| `test_uilayout.c` | UILayout 32-bit dirty/x/y/shape word; pack66 BitMap in the shape table |
+| `test_shape_l2r.c` | Shapepack tag densities (6x5..3x10) and L2R width/height from children |
+| `test_shape_swap.c` | SwapShape binds n equal-size children and shows exactly one active |
+| `test_shape_draw.c` | SD tagged union + XY RLC glass helpers |
+| `test_text.c` | `ta_text_build` ASCII+glyph map -> ShapeL2R pack+kern stream |
+| `test_viewport.c` | Viewport ox scroll bakes child window; under-image buffer stays intact |
+| `test_follow_chrome.c` | Follow chrome: ten UILayout slots, paint-once vs high-z title/clock |
+| `test_draw_update.c` | update marks defs/dirty and shadow-propagates without rewriting pixels |
+| `test_draw_phase1.c` | phase1 bakes dirty L2R/viewport farthest-to-nearest (no LCD push) |
+| `test_draw_phase2.c` | phase2 emits whole dirty exteriors, culls covered ones, clears dirty |
+| `test_draw_glass_contract.c` | Glass pipeline: update + phase1 + phase2 + under-image together |
+| `test_draw_glass_owner.c` | End-to-end: Draw owns glass -- ISR hit, MPD/Net status, paint pushes |
+| `test_under_image.c` | Dirty base invalidates covering exteriors that must redraw |
+| `test_hit_dispatch.c` | Hit walk on accept_hit slots posts ControlEvents through Router |
+| `test_wire.c` | fn_enum wire: nav select and swap step without function pointers on shapes |
+| `test_artwork.c` | Calm Q8 upscale to pack66, skip default art, oneshot album change |
+| `test_screenshots.c` | Pixel-perfect glass UI vs PNG goldens |
+| `test_xy_timed_redraw.c` | Bit-identical RLC XY path vs `screenshots/xy_timed/` |
+
+## Future directions (PLAN)
+
+From [`../PLAN.md`](../PLAN.md). These are **not** as-built unless noted.
+
+| Topic | PLAN intent | Status vs code |
+|-------|-------------|----------------|
+| UILayout vs Shape split | Display list vs generation graph | **As-built** (this doc) |
+| No panel-sized glass shadow | Per-Shape local pixmaps only | **As-built** |
+| Viewport scroll | ox/oy on Viewport; UILayout exterior sealed | **As-built** (title) |
+| Text constructor | ASCII -> L2R; not a Shape tag | **As-built** (`ta_text`) |
+| Static shadow / lower dirties higher | Naive = all z+ today | **Partial**; intersect-only invalidation still PLAN |
+| Under-Cache Shape | Explicit sealed under-image Cache for scroll over base | **Partial** via under-image policy; named Cache Shape not a fifth tag |
+| Volume target at 50% alpha | Rotary -> MPDVolume -> Draw Update Screen while Net set in flight | **PLAN** (`host-map-and-gaps`); transport a2 pending/settled is as-built for play glyph only |
+| Hit opacity sampling | Optional inside hit walk (pad bit reserved) | **PLAN**; accept_hit is parallel flags only |
+| Intersect damage cull | Invalidate only z+ exteriors that intersect dirty rect | **PLAN** (less naive policy) |
+| HW 2D accel seam | ESP32-P4 PPA fill/blend/SRM under Draw without pack66 rewrite | Research ticket `todo:1fbcad87` (groom); not in host yet |
+| Delete retired paint | Drop `retired/uimk2_paint/` / optionally `uimk2/` | Needs explicit delete OK |
+
+Permanent non-goals (PLAN + host-map): LVGL; Gaussian calm (Q8 only);
+function pointers on shapes or events.

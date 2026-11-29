@@ -12,8 +12,8 @@ Firmware `src/ta_host/` keeps flat symlink names into the library trees.
 | Subdir | Area | Examples |
 |--------|------|----------|
 | `event/` | Envelope + domain event types | `ta_event.*`, `ta_draw_events.*`, `ta_net_events.*`, `ta_sched_events.*`, `ta_net_http_event.*` |
-| `shape/` | Glass / layout / draw / PNG | `ta_draw_glass.*`, `ta_shape_*`, `ta_text.*`, `ta_uilayout.*`, `ta_pack66_png.*`, `ta_stack_compose.*` |
-| `actor/` | Actors + net backends | `ta_registry.*`, `ta_controller.*`, `ta_router.*`, `ta_boot.*`, `ta_net_*`, `ta_log_accept.*`, `ta_test_actor.*` |
+| `shape/` | Glass / layout / draw / PNG | `ta_draw_glass.*`, `ta_hit_dispatch.*`, `ta_wire.*`, `ta_shape_*`, `ta_uilayout.*`, `ta_pack66_png.*` |
+| `actor/` | Actors + net backends | `ta_registry.*`, `ta_router.*`, `ta_controller.*`, `ta_kv_actor.*`, `ta_http_actor.*`, `ta_logger.*`, `ta_log_accept.*`, `ta_log_rings.*`, `ta_boot.*`, `ta_actor.*`, `ta_net_*`, `ta_net_kv_http.*`, `ta_all.*`, `ta_debug.*`, `ta_test_actor.*` |
 | `base/` | Shared fabric | `ta_init.*`, `ta_queue.*`, `ta_kv.*`, `ta_runtime_cfg.*`, `ta_isr_mail.*`, `ta_sync.h` |
 
 **Test actor:** `TA_EV_TEST_RUN` / `TA_EV_TEST_GET_DEBUG` / `TA_EV_TEST_DONE`
@@ -30,21 +30,20 @@ Run: `(cd spinme/host && make test)`.
 
 ### Shipped (faithful in the exposition docs when marked as-built)
 
-- Host TaskActor suite + device fabric boot (Draw glass owner, ISR mail,
-  MPDController -> Net -> `player_http`, Scheduler clock/scroll/poll,
-  calm Q8 artwork -> pack66 base).
-- Dual-stack product path demoted (`retired/uimk2_paint/`); END smoke in
+- Host TaskActor suite + device fabric boot (`ta_device_boot`: KvConfig,
+  Draw bound queue, Net/player_http, `http` :80 listen, Scheduler,
+  Controller/MPD, Log rings, test).
+- Dual-stack product path demoted (`retired/uimk2_paint/`); smoke in
   `host/SMOKE.md` (`todo:3135a46a` done).
-- Controller facade is a select-N **Router** (`ta_router`); Draw is the sole
-  glass owner. Socket ownership moves to per-protocol actors
-  (`todo:b946f61f`); as-built Net is transitional.
-- Dead-simple KV image (`ta_kv`), factory roster, first-fit holes, and
-  host boot (`ta_boot_from_kv` / `ta_actor_init` / `ta_actor_exit`) on
-  `todo:afc1dc50`. ELF load is still a stub; `PUT /kv/<key>` is `ta_net_kv_http_put`.
-- **Event envelope** (`ta_event_envelope_t`): `src` / `session_id` /
-  `enqueue_time_ms` (queue-stamped) + typed `ta_event_t` body. Completions
-  default to `src`; `reply_to` is exceptional. No legacy blob arm. MVP
-  passes envelopes by value; measure copy cost later.
+- Controller **Router** + MPDController; Draw sole glass owner; hit path
+  `ta_hit_dispatch` + `ta_wire` -> ControlEvents.
+- KV image (`ta_kv`), KvConfig actor, factory defaults, host
+  `ta_boot_from_kv` / `ta_actor_init` pthread stub (`todo:afc1dc50`).
+  `ta_net_kv_http_put` parses PUT; HTTP listener does not call it yet.
+- Three-ring log store (`ta_log_rings`) + QuLog drain via Net on host;
+  `get_debug` merges rings into HTTP blob (`ta_debug.c`).
+- **Event envelope** + Python `taskevent` SoT; `ta_queue_try_*_verb`
+  implemented; actors still use FIFO unless noted.
 
 ### PLAN ratified, not yet implemented (do not read as as-built)
 
@@ -59,7 +58,10 @@ Run: `(cd spinme/host && make test)`.
   seek still unused on the wire | Follow-on when getState mapping expands |
 | **Coordinator rename** | Chat/PLAN "Coordinator" == as-built `MPDController` | Rename optional |
 | **Fork + forever `ta.init()`** | Host `ta_actor_init` registers and loops on a thread until `ta_actor_exit`; device boot still sync `*_start()` | `todo:afc1dc50` host path shipped; device fork still open |
-| **Degraded filter + selective queue take** | Process-before-emit only ordering; `peek_verb` for inform (etc.); out-of-order take = swap with front; defer non-setup msgs until setup informs land | Follow-on; queue is FIFO `pop` today |
+| **Degraded filter + selective queue take** | Process-before-emit only ordering; `peek_verb` for inform (etc.); out-of-order take = swap with front; defer non-setup msgs until setup informs land | API in `ta_queue.c`; no actor uses degraded mode yet |
+| **PUT /kv on :80** | Same listener as POST `/event` | Parser only; `ta_net_http_handle_request` is POST-only |
+| **Device roster boot** | `ta_boot_from_kv` after USB nucleus | Device uses fixed `ta_init_add_entry` list |
+| **Logger vs Log** | PLAN single Logger policy actor | Two names: Logger queue + Log rings/drain |
 | **SonosController** | Sibling route target / dialect; stub only | Deferred; non-goal of `todo:3135a46a` |
 | **Delete retired paint tree** | `retired/uimk2_paint/` and optionally `uimk2/` still on disk | Needs explicit user OK to delete |
 
@@ -69,3 +71,19 @@ Run: `(cd spinme/host && make test)`.
   events (usually to `src`; `reply_to` only for proxy).
 - LVGL: out (`PLAN.md`).
 - Gaussian calm path: removed; Q8 quadratic only.
+
+## Future directions (PLAN)
+
+Product direction lives in [`../PLAN.md`](../PLAN.md). High-signal items not
+covered in the gap table:
+
+- **UILayout vs Shape split** (display list vs generation graph) -- partial in
+  host glass code; see [`shapes-and-drawing.md`](shapes-and-drawing.md).
+- **EventRedirector vs resource owner:** Draw/Net stay singleton owners;
+  Controller and future Rotary redirect events only.
+- **Scheduler as sole timer source** posting to named actors (as-built matches
+  intent; fake time on host via `ta_sched_advance_ms`).
+- **1:1 FreeRTOS TaskActor tasks** on device (measure stacks before a shared
+  executor).
+- **Emulator tier** (QEMU / IDF linux target) after host suite is green --
+  does not block current exposition fidelity work.

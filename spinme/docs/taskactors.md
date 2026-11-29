@@ -1,40 +1,74 @@
 # TaskActors and event APIs
 
-Registered names and ownership:
+Cross-links: [`events-and-plumbing.md`](events-and-plumbing.md),
+[`isr-and-flows.md`](isr-and-flows.md), [`concepts.md`](concepts.md).
 
-| Registry name | Constant | Source | Owns type range |
-|---------------|----------|--------|-----------------|
-| `Logger` | `TA_LOGGER_NAME` | `ta_logger` | uses `TA_EV_LOG` / accept+drain (`todo:15b92eaa`) |
-| `Config` / KV | (TBD `TA_CONFIG_NAME`) | dead-simple KV store + actor face | owns packed LL KV + first-fit (`todo:afc1dc50`); get/inform for peers |
-| `Draw` | `TA_DRAW_NAME` | `ta_draw_events` | `0x200..` (6 oclock debug -> Log) |
-| `Net` | `TA_NET_NAME` | `ta_net_events` | `0x300..` (+ HTTP REST KV set; NTP) |
-| `Controller` | `TA_CONTROLLER_NAME` | `ta_router` | `TA_EV_SET_ROUTE` + forwards ControlEvents |
-| `MPDController` | `TA_MPD_NAME` | `ta_controller` | consumes ControlEvents |
-| `SonosController` | `TA_SONOS_NAME` | `ta_controller` | stub, same surface |
-| `Scheduler` | `TA_SCHED_NAME` | `ta_sched_events` | `0x500..` |
+Registered names at fabric boot (`ta_device_boot` order):
 
-ISR mail is **not** a registry actor; it only accepts `0x100`/`0x101` into
-Draw's ingress.
+| Registry name | Constant | Source | Notes |
+|---------------|----------|--------|-------|
+| `Logger` | `TA_LOGGER_NAME` | `ta_logger.c` | `TA_EV_LOG` queue + policy |
+| `KvConfig` | `TA_KVCONFIG_NAME` | `ta_kv_actor.c` | `TA_EV_KV_*`; owns `ta_kv` image |
+| `Draw` | `TA_DRAW_NAME` | `ta_draw_events.c` | `0x200..`; sole glass owner |
+| `Net` | `TA_NET_NAME` | `ta_net_events.c` | `0x300..`; player_http, drain, mDNS |
+| `http` | `TA_HTTP_NAME` | `ta_http_actor.c` | listen task; dispatches HTTP library |
+| `Scheduler` | `TA_SCHED_NAME` | `ta_sched_events.c` | `0x500..` |
+| `Controller` | `TA_CONTROLLER_NAME` | `ta_router.c` | `TA_EV_SET_ROUTE` + forward |
+| `MPDController` | `TA_MPD_NAME` | `ta_controller.c` | ControlEvents consumer |
+| `SonosController` | `TA_SONOS_NAME` | `ta_controller.c` | counting stub |
+| `test` | `TA_TEST_NAME` | `ta_test_actor.c` | `0x600..`; on-device probes |
+| `Log` | (string `"Log"`) | `ta_log_accept.c` | rings + drain ACK; not `Logger` |
 
-Helpers that are **not** actors: artwork (`ta_artwork_*`), hit walk
-(`ta_react_*`), follow chrome builder, shape/text/viewport/under-image math.
+ISR mail is **not** a registry actor; types `0x100`/`0x101` land on Draw's
+queue (via `ta_isr_mail` + `ta_draw_pump`).
+
+Helpers (not actors): `ta_artwork_*`, `ta_hit_dispatch` / `ta_react_*`,
+`ta_follow_chrome`, shape/text/viewport math, `ta_net_http_event` (shared
+HTTP codec used by the `http` listen task).
+
+Example registry post:
+
+```c
+ta_env_clear(&env);
+env.event.type = TA_EV_DRAW_PAINT;
+env.session_id = 42;
+(void)ta_env_set_src(&env, "MPDController");
+(void)ta_registry_post(TA_DRAW_NAME, &env);
+```
 
 ---
 
-### 3.1 Logger
+### 3.1 Logger and Log
 
-**Start:** `ta_logger_start()` registers `Logger`.
+**Logger** (`ta_logger_start`): queued `TA_EV_LOG` (`ta_log_emit_line_t`).
+Policies DROP / NVM / EXTERNAL per severity; `ta_logger_drain` runs on the
+device fabric task. EXTERNAL prints to stderr on host tests.
 
-| API | Role |
-|-----|------|
-| `ta_logger_enqueue` | Accept events |
-| `ta_logger_emit(...)` | Build `TA_EV_LOG` and post |
-| `ta_logger_set_policy` / `policy` | Per-severity: DROP / NVM / EXTERNAL |
-| `ta_logger_drain` | Process queued logs |
+**Log** (`ta_log_start`): synchronous handler `ta_log_handle_envelope`.
+Inserts via `ta_log_accept_level` -> `ta_log_rings`; drain posts
+`TA_EV_NET_LOG_DRAIN` to Net. On `TA_EV_ALL_PERFORM_INIT`, fetches
+`logtarget` or `log_receiver_url` through `ta_kv_actor_get`.
 
-**`TA_EV_LOG` body:** `ta_log_emit_line_t` (`severity`, `tag`, `text[TA_LOG_TEXT_MAX]`).
+```c
+(void)ta_logger_emit(session, "Draw", 3, 0, "paint done");  /* -> Logger */
+(void)ta_log_accept_level(TA_LOG_LEVEL_INFO, now_ms, "line"); /* -> rings */
+```
 
-**Callback:** none required; emit is one-way unless a future policy adds ack.
+See [`concepts.md`](concepts.md) for QuLog/ACK details.
+
+### 3.1b KvConfig
+
+**Start:** `ta_kvconfig_start()` registers `KvConfig`.
+
+| Event | Role |
+|-------|------|
+| `TA_EV_KV_GET` | Copy value out (HTTP 200 body = type byte + bytes) |
+| `TA_EV_KV_SET` | Typed put (`KvSet` form fields) |
+| `TA_EV_KV_LIST` | Comma-separated keys |
+| `TA_EV_KV_DELETE` | Remove key |
+
+Wrappers `ta_kv_actor_get` / `ta_kv_actor_put_*` post events with
+`TA_EV_ALL_INFORM_RESULT` replies for cross-actor copy-out.
 
 ---
 
@@ -112,10 +146,12 @@ outbound lane. Http progress must not wait on Mpd/Ntp/QuLog, and vice versa.
 ```
 
 **As-built (until `todo:b946f61f` finishes):** `Net` still owns Volumio
-outbound via `player_http` (lwIP select). Inbound `:80` is already the
-**Http** actor (`TA_HTTP_NAME`); Arduino `WiFiServer` is hidden behind
-`ta_http_wifi_up()` / `ta_http_listen.cpp` (device-only). Replace that glue
-with Http's own listen/`in_fd` state machine next.
+outbound via `player_http` (lwIP select), SNTP (`ta_net_sntp_after_wifi`),
+mDNS advertise (`TA_EV_NET_MDNS_ADVERTISE`), and `TA_EV_NET_LOG_DRAIN` wire
+send. Inbound `:80` is the **`http`** actor: `ta_http_wifi_up()` starts
+`ta_http_listen.cpp`, which calls `ta_net_http_handle_request` (POST
+`/event/...` today). Split listen/select into Http's own `in_fd` machine next;
+move Mpd/Ntp/QuLog off `Net`.
 
 **NTP:** Net owns SNTP. After WiFi is up, `player_http` calls
 `ta_net_sntp_after_wifi()` (device sets TZ + `configTime` to pool.ntp.org).
@@ -237,11 +273,26 @@ paint, or Net from ISR). Capacity 8; full => drop + error log, never block.
 
 | Range | Owner |
 |-------|-------|
-| 0x000.. | Foundation (`NOP`, `LOG`, `SET_ROUTE`) |
+| 0x000.. | Foundation (`NOP`, `LOG`, `SET_ROUTE`, `ALL_*`, debug/list) |
 | 0x100.. | ISR mail (`TOUCH`, `ROTARY`) |
 | 0x200.. | Draw |
-| 0x300.. | Net (+ DONE at 0x310..) |
+| 0x300.. | Net (+ DONE 0x310.., HTTP reply, log drain, mDNS) |
 | 0x400.. | ControlEvents (via Controller) |
 | 0x500.. | Scheduler |
+| 0x600.. | test |
+| 0x700.. | KvConfig |
+
+## Future directions (PLAN)
+
+From [`../PLAN.md`](../PLAN.md); contrast with sections marked as-built above.
+
+| PLAN cast | As-built today |
+|-----------|----------------|
+| **Rotary** EventRedirector (ISR -> MPDVolume) | Rotary ISR -> Draw -> Controller |
+| **MPDVolume** (target volume 50% alpha overlay) | MPDController volume model + `DRAW_UPDATE` status |
+| **Config** InformCurrent + `SetRoute` from KV | Hard-coded route in `ta_device_boot` |
+| **Init** roster-only entry list | Fixed init table + optional `ta_boot_from_kv` on host |
+| Per-protocol Http/Ntp/Mpd actors | `Net` + `http` listen glue |
+| Dedicated NTP TaskActor | `ta_net_sntp_after_wifi` inside Net/player_http |
 
 ---

@@ -1,4 +1,4 @@
-/* Follow chrome: nine UILayout slots, paint-once vs high-z title/clock. */
+/* Follow chrome: ten UILayout slots, paint-once vs high-z title/clock. */
 #include "ta_chrome_icons.h"
 #include "ta_follow_chrome.h"
 
