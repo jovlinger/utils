@@ -20,11 +20,11 @@ paint to glass. Draw is the sole glass owner (`ta_draw_glass` /
 | Table | Headers | Tags | Role |
 |-------|---------|------|------|
 | Generation | `ta_uilayout.h`, `ta_shape_l2r.h`, `ta_viewport.h`, `ta_shape_swap.h` | `TA_SHAPE_TAG_BITMAP` 1, `L2R` 2, `VIEWPORT` 3, `SWAP` 4 | How follow/local pixmaps are built |
-| Glass write (`ta_shape_draw`) | `ta_shape_draw.h` | `TA_SD_TAG_BITMAP` 1, `COMPOSITE` 2, `XY` 3 | Scratch XY push; **only XY reaches the panel** |
+| Glass write (`ta_shape_draw`) | `ta_shape_draw.h` | `TA_SD_TAG_BITMAP` 1, `COMPOSITE` 2, `XY` 3 | Optional XY/RLC helpers for tests; **follow paint does not use them** |
 
-Product paint bakes generation shapes in phase1, then loads each **dirty
-bounding exterior** into a scratch `TA_SD_TAG_XY` and pushes it
-(`ta_sd_xy_mark_full_dirty` / `ta_sd_xy_push_dirty`).
+Product paint bakes generation shapes in phase1, then
+`glass_push_xy` calls `backend->push_rect` once per dirty **bounding
+exterior** (already composited pixels + stride).
 
 ## Glass path without flicker
 
@@ -52,7 +52,7 @@ that band.
    nearer one already on glass.
 5. **TRANSPORT / NAV** never push a base-only wipe. `ta_stack_compose`
    builds one scratch: base crop + follow text under the icon + icon with
-   pack66 `over`, then one XY/RLC push of that exterior.
+   pack66 `over`, then one bounding-rect `push_rect` of that exterior.
 6. **Non-zero SwapShape page** short-circuits follow chrome: one full-panel
    push of the active child bitmap (`g.swap.active != 0`).
 
@@ -172,7 +172,7 @@ below matches the structs and switches; it is not a shipped interpreter.
 |------|------|--------------------|-----|
 | **update** (defs) | Scheduler / `ta_glass_update` cadence | **No** | Enum-dispatch per scene node; rewrite Shape **fields** (pack idxs, ox, active, ...) and set `Shape.dirty` + matching `UILayout.dirty` + static shadow |
 | **bake** (phase1) | Start of `ta_glass_paint`, farthest -> nearest | **Yes** (local pixmap only) | Tag-dispatch on dirty generation shapes; rebuild that shape's local bitmap `pixels` (or Swap alias). Never talks to QSPI |
-| **paint** (glass push) | After phase2 exteriors | Yes -- compose dst / scratch XY | **Bounding-rect** redraw: whole dirty UILayout exterior, z-order, pack66 compositing (`stack_compose` for TRANSPORT/NAV), then push |
+| **paint** (glass push) | After phase2 exteriors | Compose dst only (TRANSPORT/NAV) | **Bounding-rect** `push_rect`: whole dirty UILayout exterior, z-order, pack66 compositing, one rect per exterior |
 
 **Product contract (as-built):** update marks dirty; bake draws the local
 bitmap; paint does bounding-rect redraw with compositing. Damage choice is
@@ -181,9 +181,9 @@ the dirty exterior set is known, repair does not need former pixel values
 (full z redraw into that clip; cached layers ignored for now).
 
 BitMap usually skips bake (pixels already owned). Swap bake is `bind`
-(alias), not a pixel fill. Per-row RLC on scratch XY is today
-`ta_sd_xy_mark_full_dirty` -- equivalent to the bounding box; real bands
-are research (`todo:15ee6723`), not the follow path.
+(alias), not a pixel fill. Per-row RLC / `derive_rlc` remain in
+`ta_shape_draw` for host tests only; follow glass no longer allocates a
+scratch XY or calls `mark_full`.
 
 ### Full generation shape definitions (Python)
 
@@ -523,24 +523,21 @@ Paint does not regenerate L2R/Viewport children. It takes a shape that
 already exposes `w/h/pixels` (BitMap, baked L2R/Viewport, or bound Swap)
 and pushes the **whole exterior** (phase2 rect). TRANSPORT/NAV
 `ta_stack_compose` first (base crop + under text + icon), then one push.
-Product `glass_push_xy` copies into scratch `TA_SD_TAG_XY` and calls
-`ta_sd_xy_mark_full_dirty` (full-width ranges = the bounding box).
+Product `glass_push_xy` is a thin wrapper around `backend.push_rect`.
 
 ```python
 def paint_bitmap(
     dst: List[Pack66], dst_w: int, dst_h: int, ox: int, oy: int, src: ShapeBitMap
 ) -> None:
-    """pack66 over into a compose/scratch dst (same blit helper as bake)."""
+    """pack66 over into a compose dst (same blit helper as bake)."""
     blit_bitmap(dst, dst_w, dst_h, ox, oy, src)
 
 
-def paint_exterior_to_glass(ex: int, ey: int, hdr: ShapeBitMap) -> None:
-    """Product path: whole exterior; mark_full RLC (no granular bands yet)."""
-    assert hdr.pixels is not None
-    xy = alloc_xy(hdr.w, hdr.h)  # TA_SD_TAG_XY (+ RLC trailer today)
-    xy.pixels[:] = hdr.pixels
-    mark_full_dirty(xy)  # C: ta_sd_xy_mark_full_dirty
-    sd_xy_push_dirty(xy, panel_x=ex, panel_y=ey)
+def paint_exterior_to_glass(
+    ex: int, ey: int, ew: int, eh: int, px: List[Pack66], stride: int, backend
+) -> None:
+    """Product path: one bounding-rect push (C: glass_push_xy)."""
+    backend.push_rect(ex, ey, ew, eh, px, stride)
 ```
 
 ### Chrome icon bitmaps (play / pause / arrows)
@@ -619,15 +616,14 @@ ta_follow_chrome_place(&chrome, &m);
 Shapes do not hold function pointers. Interactive slots carry `fn_enum`;
 `ta_wire_touch` / `ta_wire_rotary` switch on it.
 
-### XYShape-only glass write (`ta_shape_draw`)
+### XY / RLC helpers (`ta_shape_draw`, test / research)
 
-Only `TA_SD_TAG_XY` reaches the glass. Product paint loads each **bounding
-exterior** into a scratch XY and pushes it (`ta_sd_xy_mark_full_dirty` +
-`ta_sd_xy_push_dirty`). The XY type also carries optional per-row RLC
-(`rlc_n`, `/2` units) and `ta_sd_xy_derive_rlc` for granular bands -- used
-by host tests (`test_xy_timed_redraw`) and badness sampling, **not** by
-follow chrome today. Whether to make bands real or simplify this trailer
-away is `todo:15ee6723`.
+Follow product paint does **not** require XYShape. Host tests still use
+`TA_SD_TAG_XY` + per-row RLC (`mark_full`, `derive_rlc`, `blit_glass`,
+badness) to exercise the optional band path (`test_xy_timed_redraw`,
+`test_shape_draw`, `test_rlc_badness`). Further delete-or-keep of that
+machinery can follow `todo:15ee6723` after product bounding-rect paint
+landed.
 
 Locked asset band: indices `1..TA_SD_LOCKED_MAX` (127) are never GC'd into.
 
@@ -648,7 +644,7 @@ glass_paint():
         base_crop(exterior),
         blit each follow slot below top_slot,
         blit hdr icon at (0,0) with a2)
-      glass_push_xy(exterior, composed)   # scratch XY + mark_full
+      glass_push_xy(exterior, composed)   # one push_rect
     else:
       glass_push_xy(exterior, hdr.pixels)
 
@@ -719,7 +715,7 @@ From [`../PLAN.md`](../PLAN.md). These are **not** as-built unless noted.
 | Volume target at 50% alpha | Rotary -> MPDVolume -> Draw Update Screen while Net set in flight | **PLAN** (`host-map-and-gaps`); transport a2 pending/settled is as-built for play glyph only |
 | Hit opacity sampling | Optional inside hit walk (pad bit reserved) | **PLAN**; accept_hit is parallel flags only |
 | Intersect damage cull | Invalidate only z+ exteriors that intersect dirty rect | **PLAN** (less naive policy) |
-| Granular RLC bands | Range push vs bounding-rect-only simplify | Research `todo:15ee6723` (groom); product is mark_full bbox today |
+| Granular RLC bands | Optional XY/RLC test APIs; product uses bounding-rect `push_rect` | **Product simplified** on `todo:15ee6723`; further RLC delete optional |
 | HW 2D accel seam | ESP32-P4 PPA fill/blend/SRM under Draw without pack66 rewrite | Research ticket `todo:1fbcad87` (groom); not in host yet |
 | Delete retired paint | Drop `retired/uimk2_paint/` / optionally `uimk2/` | Needs explicit delete OK |
 
