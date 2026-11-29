@@ -37,6 +37,9 @@ Run: `(cd spinme/host && make test)`.
   `host/SMOKE.md` (`todo:3135a46a` done).
 - Controller **Router** + MPDController; Draw sole glass owner; hit path
   `ta_hit_dispatch` + `ta_wire` -> ControlEvents.
+- Follow glass paint: update marks dirty, bake local bitmaps, paint
+  bounding-rect `push_rect` with compositing (`todo:15ee6723`). XY/RLC
+  helpers remain for host tests only.
 - KV image (`ta_kv`), KvConfig actor, factory defaults, host
   `ta_boot_from_kv` / `ta_actor_init` pthread stub (`todo:afc1dc50`).
   `ta_net_kv_http_put` parses PUT; HTTP listener does not call it yet.
