@@ -19,7 +19,7 @@ design catalog lives here as separate docs.
 | [`concepts.md`](concepts.md) | Authority table, KV/boot/OTA face, Logger/Log, high-level pointers |
 | [`events-and-plumbing.md`](events-and-plumbing.md) | Envelope, codecs, queues, selective take, init lifetime |
 | [`taskactors.md`](taskactors.md) | Registry cast, per-actor APIs, Draw/Net/Controller surfaces |
-| [`shapes-and-drawing.md`](shapes-and-drawing.md) | Shape tags, pack66 alpha, UILayout, glass path **without flicker** |
+| [`shapes-and-drawing.md`](shapes-and-drawing.md) | Shape tags, pack66, UILayout; update/bake/bounding-rect paint |
 | [`isr-and-flows.md`](isr-and-flows.md) | ISR mail, hit walk, product sequence diagrams |
 | [`host-map-and-gaps.md`](host-map-and-gaps.md) | `host/` file map, as-built vs PLAN gaps |
 

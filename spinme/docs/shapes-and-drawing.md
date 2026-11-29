@@ -616,14 +616,14 @@ ta_follow_chrome_place(&chrome, &m);
 Shapes do not hold function pointers. Interactive slots carry `fn_enum`;
 `ta_wire_touch` / `ta_wire_rotary` switch on it.
 
-### XY / RLC helpers (`ta_shape_draw`, test / research)
+### XY / RLC helpers (`ta_shape_draw`, test-only)
 
 Follow product paint does **not** require XYShape. Host tests still use
 `TA_SD_TAG_XY` + per-row RLC (`mark_full`, `derive_rlc`, `blit_glass`,
 badness) to exercise the optional band path (`test_xy_timed_redraw`,
-`test_shape_draw`, `test_rlc_badness`). Further delete-or-keep of that
-machinery can follow `todo:15ee6723` after product bounding-rect paint
-landed.
+`test_shape_draw`, `test_rlc_badness`). Product bounding-rect paint shipped
+on `todo:15ee6723` (done); deleting the unused RLC trailer APIs later is
+optional cleanup, not required for glass correctness.
 
 Locked asset band: indices `1..TA_SD_LOCKED_MAX` (127) are never GC'd into.
 
@@ -715,7 +715,7 @@ From [`../PLAN.md`](../PLAN.md). These are **not** as-built unless noted.
 | Volume target at 50% alpha | Rotary -> MPDVolume -> Draw Update Screen while Net set in flight | **PLAN** (`host-map-and-gaps`); transport a2 pending/settled is as-built for play glyph only |
 | Hit opacity sampling | Optional inside hit walk (pad bit reserved) | **PLAN**; accept_hit is parallel flags only |
 | Intersect damage cull | Invalidate only z+ exteriors that intersect dirty rect | **PLAN** (less naive policy) |
-| Granular RLC bands | Optional XY/RLC test APIs; product uses bounding-rect `push_rect` | **Product simplified** on `todo:15ee6723`; further RLC delete optional |
+| Granular RLC bands | Optional XY/RLC test APIs; product uses bounding-rect `push_rect` | **As-built** (`todo:15ee6723` done); further RLC API delete optional |
 | HW 2D accel seam | ESP32-P4 PPA fill/blend/SRM under Draw without pack66 rewrite | Research ticket `todo:1fbcad87` (groom); not in host yet |
 | Delete retired paint | Drop `retired/uimk2_paint/` / optionally `uimk2/` | Needs explicit delete OK |
 
