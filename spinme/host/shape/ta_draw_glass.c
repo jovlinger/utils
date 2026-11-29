@@ -4,16 +4,12 @@
 #include "ta_draw_phase1.h"
 #include "ta_draw_update.h"
 #include "ta_hit_dispatch.h"
-#include "ta_shape_draw.h"
 #include "ta_shape_l2r.h"
 #include "ta_shape_swap.h"
 #include "ta_runtime_cfg.h"
 #include "ta_stack_compose.h"
 #include "ta_viewport.h"
 #include "ta_wire.h"
-
-/* Scratch XY slot: glass pushes go through XY RLC (only XY reaches glass). */
-#define TA_GLASS_XY_SCRATCH 1020u
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -110,7 +106,6 @@ void ta_glass_reset(void) {
     g.transport_drawn_key = -1;
     ta_wire_reset(&g.wire);
     ta_hit_set_wire(NULL);
-    ta_sd_free(TA_GLASS_XY_SCRATCH);
 }
 
 void ta_glass_set_backend(const ta_glass_backend_t *b) {
@@ -734,48 +729,22 @@ int ta_glass_add_page(unsigned shape_idx) {
     return (int)(g.swap.n - 1);
 }
 
-typedef struct {
-    const ta_glass_backend_t *be;
-} ta_glass_push_ctx_t;
-
-static void glass_xy_push_cb(int x, int y, int w, int h, const ta_pack66_t *px,
-                             int stride_px, void *ctx) {
-    ta_glass_push_ctx_t *c = (ta_glass_push_ctx_t *)ctx;
-
-    if (c == NULL || c->be == NULL || c->be->push_rect == NULL) {
-        return;
-    }
-    c->be->push_rect(x, y, w, h, px, stride_px);
-}
-
-/* Load exterior pixels into scratch XY and push dirty RLC spans. */
+/*
+ * Paint: bounding-rect push with already-composited pixels.
+ * Update marks dirty; bake fills local bitmaps; paint does not use per-row
+ * RLC (mark_full was a no-op band). Granular RLC remains in ta_shape_draw for
+ * tests / todo:15ee6723 research -- not the follow glass path.
+ */
 static int glass_push_xy(int ex, int ey, int ew, int eh, const ta_pack66_t *px,
                          int stride_px) {
-    ta_sd_shape_t *xy;
-    ta_glass_push_ctx_t ctx;
-    int y;
-    int spans;
-
     if (px == NULL || ew <= 0 || eh <= 0) {
         return -1;
     }
-    if (ta_sd_alloc_bitmap(TA_GLASS_XY_SCRATCH, TA_SD_TAG_XY, (uint16_t)ew,
-                           (uint16_t)eh) != 0) {
+    if (g.be == NULL || g.be->push_rect == NULL) {
         return -1;
     }
-    xy = ta_sd_get(TA_GLASS_XY_SCRATCH);
-    xy->u.xy.x = (int16_t)ex;
-    xy->u.xy.y = (int16_t)ey;
-    xy->u.xy.child = 0;
-    for (y = 0; y < eh; y++) {
-        memcpy(xy->pixels + (size_t)y * (size_t)ew,
-               px + (size_t)y * (size_t)stride_px,
-               (size_t)ew * sizeof(ta_pack66_t));
-    }
-    ta_sd_xy_mark_full_dirty(xy);
-    ctx.be = g.be;
-    spans = ta_sd_xy_push_dirty(TA_GLASS_XY_SCRATCH, glass_xy_push_cb, &ctx);
-    return spans < 0 ? -1 : 0;
+    g.be->push_rect(ex, ey, ew, eh, px, stride_px);
+    return 0;
 }
 
 int ta_glass_paint(void) {
