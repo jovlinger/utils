@@ -1,0 +1,6 @@
+[Unit]
+Description=Volumio HTTP liveness watchdog
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/volumio-watchdog.sh
