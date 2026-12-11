@@ -1276,7 +1276,7 @@ def _page_data(
             "html": (
                 '<div class="note-fold"><h3>Note</h3>'
                 + _md_field_html(
-                    n["raw"], interactive=False, monospace=True, label="Note"
+                    n["raw"], monospace=True, label="Note"
                 )
                 + "</div>"
             ),
@@ -1629,6 +1629,7 @@ function select(objid){
   } else {
     fold.className = 'fold';
     fold.innerHTML = entry.html || '<p class="hint">No detail.</p>';
+    initMdToggles(fold);
   }
   return true;
 }
