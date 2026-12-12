@@ -28,18 +28,6 @@ aligned with them (stub: [`EXPOSITION.md`](EXPOSITION.md)). When told to
 Base bin loader updates are **USB-wired only** (board-marked). Do not invent
 OTA for that loader.
 
-## Python setup (volctrl)
-
-Use a project-local `.venv` (not legacy `env/`):
-
-```bash
-cd esp32/volctrl
-# from utils root:
-../../create_pipenv.sh esp32/volctrl
-. .venv/bin/activate
-python -m volctrl discover
-```
-
 ## Host layout
 
 Library: `spinme/host/{event,shape,actor,base}/`. Tests under

@@ -29,7 +29,7 @@ TESTS := $(BUILD)/test_smoke $(BUILD)/test_event_envelope $(BUILD)/test_queue \
 	$(BUILD)/test_net_http_event $(BUILD)/test_debug $(BUILD)/test_runtime_cfg \
 	$(BUILD)/test_debug_all
 
-.PHONY: test clean test-badness-music
+.PHONY: test clean test-badness-music uitest
 
 TESTS := $(TESTS) $(BUILD)/test_under_image $(BUILD)/test_draw_glass_contract \
 	$(BUILD)/test_input_isr $(BUILD)/test_mpd_net $(BUILD)/test_draw_glass_owner \
@@ -301,6 +301,20 @@ SHOT_SRCS := test_screenshots.c ta_pack66_png.c ta_glyph_bin.c ta_kv_editor.c \
 $(BUILD)/test_screenshots: $(SHOT_SRCS) ta_pack66_png.h ta_glyph_bin.h \
 		ta_kv_editor.h ta_draw_glass.h ta_follow_chrome.h ta_wire.h | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^) -lz -lpthread
+
+# Host glass capture: same ta_glass_paint / scroll_step path as device.
+UITEST_SRCS := uitest.c ta_pack66_png.c ta_glyph_bin.c ta_artwork.c \
+	ta_sched_events.c ta_kv.c ta_runtime_cfg.c ta_draw_glass.c ta_draw_update.c \
+	ta_draw_phase1.c ta_draw_phase2.c ta_follow_chrome.c ta_hit_dispatch.c \
+	ta_text.c ta_shape_l2r.c ta_shape_t2b.c ta_shape_swap.c ta_shape_draw.c \
+	ta_chrome_icons.c ta_wire.c ta_debug.c ta_log_accept.c ta_log_rings.c \
+	ta_kv_actor.c ta_stack_compose.c ta_uilayout.c ta_isr_mail.c ta_queue.c \
+	ta_viewport.c ta_registry.c $(HTTP_EVENT) ta_event.c
+$(BUILD)/uitest: $(UITEST_SRCS) ta_pack66_png.h ta_glyph_bin.h ta_artwork.h \
+		ta_draw_glass.h | $(BUILD)
+	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^) -lz -lpthread
+
+uitest: $(BUILD)/uitest
 
 XYT_SRCS := test_xy_timed_redraw.c ta_uilayout.c ta_pack66_png.c \
 	ta_glyph_bin.c ta_text.c ta_shape_l2r.c ta_shape_t2b.c ta_shape_swap.c \
