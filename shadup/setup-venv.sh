@@ -77,7 +77,20 @@ if [ -z "$PYTHON_BIN" ]; then
 fi
 
 echo "Using $PYTHON_BIN ($("$PYTHON_BIN" --version 2>&1)) to create venv."
-"$PYTHON_BIN" -m venv "$VENV_DIR"
+# Entware/OpenWrt python3 omits the stdlib venv module; fall back to virtualenv.
+if "$PYTHON_BIN" -c 'import venv' >/dev/null 2>&1; then
+  "$PYTHON_BIN" -m venv "$VENV_DIR"
+elif "$PYTHON_BIN" -c 'import virtualenv' >/dev/null 2>&1; then
+  echo "stdlib venv missing; using virtualenv."
+  "$PYTHON_BIN" -m virtualenv "$VENV_DIR"
+elif command -v virtualenv >/dev/null 2>&1; then
+  echo "stdlib venv missing; using virtualenv from PATH."
+  virtualenv -p "$PYTHON_BIN" "$VENV_DIR"
+else
+  echo "No venv creator found (stdlib venv and virtualenv both missing)." >&2
+  echo "Install one of: python3-venv / ensurepip, or: $PYTHON_BIN -m pip install --user virtualenv" >&2
+  exit 1
+fi
 ensure_venv_marker_readme
 . "$VENV_DIR/bin/activate"
 

@@ -16,7 +16,8 @@ TESTS := $(BUILD)/test_smoke $(BUILD)/test_event_envelope $(BUILD)/test_queue \
 	$(BUILD)/test_registry_logger $(BUILD)/test_router $(BUILD)/test_isr_mail \
 	$(BUILD)/test_kv $(BUILD)/test_draw_events $(BUILD)/test_net_events \
 	$(BUILD)/test_sched_events $(BUILD)/test_controller $(BUILD)/test_uilayout \
-	$(BUILD)/test_shape_l2r $(BUILD)/test_text $(BUILD)/test_draw_update \
+	$(BUILD)/test_shape_l2r $(BUILD)/test_shape_t2b $(BUILD)/test_text \
+	$(BUILD)/test_draw_update \
 	$(BUILD)/test_draw_phase1 $(BUILD)/test_draw_phase2 \
 	$(BUILD)/test_sched_cadence $(BUILD)/test_follow_chrome \
 	$(BUILD)/test_hit_dispatch $(BUILD)/test_net_mpd $(BUILD)/test_viewport \
@@ -42,13 +43,15 @@ HTTP_EVENT := ta_net_http_event.c
 # Draw is the glass owner: its actor pulls the whole glass model in.
 DRAW_CORE := ta_draw_events.c ta_draw_glass.c ta_draw_update.c \
 	ta_draw_phase1.c ta_draw_phase2.c ta_follow_chrome.c ta_hit_dispatch.c \
-	ta_text.c ta_shape_l2r.c ta_shape_swap.c ta_shape_draw.c ta_chrome_icons.c \
+	ta_text.c ta_shape_l2r.c ta_shape_t2b.c ta_shape_swap.c ta_shape_draw.c \
+	ta_chrome_icons.c \
 	ta_wire.c ta_debug.c ta_log_accept.c ta_log_rings.c ta_kv_actor.c \
 	ta_stack_compose.c ta_runtime_cfg.c ta_kv.c ta_uilayout.c ta_isr_mail.c \
 	ta_queue.c $(HTTP_EVENT)
 DRAW_HDRS := ta_draw_events.h ta_draw_glass.h ta_draw_update.h \
 	ta_draw_phase1.h ta_draw_phase2.h ta_follow_chrome.h ta_hit_dispatch.h \
-	ta_text.h ta_shape_l2r.h ta_shape_swap.h ta_shape_draw.h ta_chrome_icons.h \
+	ta_text.h ta_shape_l2r.h ta_shape_t2b.h ta_shape_swap.h ta_shape_draw.h \
+	ta_chrome_icons.h \
 	ta_wire.h ta_stack_compose.h ta_runtime_cfg.h ta_kv.h ta_uilayout.h \
 	ta_isr_mail.h ta_queue.h ta_net_http_event.h
 
@@ -167,8 +170,8 @@ $(BUILD)/test_draw_glass_owner: $(OWNER_SRCS) ta_controller.h ta_router.h \
 	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^) -lpthread
 
 GLASS_SRCS := test_draw_glass_contract.c ta_draw_update.c ta_draw_phase1.c \
-	ta_draw_phase2.c ta_under_image.c ta_shape_l2r.c ta_shape_swap.c \
-	ta_shape_draw.c ta_uilayout.c
+	ta_draw_phase2.c ta_under_image.c ta_shape_l2r.c ta_shape_t2b.c \
+	ta_shape_swap.c ta_shape_draw.c ta_uilayout.c
 $(BUILD)/test_draw_glass_contract: $(GLASS_SRCS) ta_draw_update.h \
 		ta_draw_phase1.h ta_draw_phase2.h ta_under_image.h \
 		ta_shape_swap.h ta_shape_draw.h | $(BUILD)
@@ -190,6 +193,11 @@ L2R_SRCS := test_shape_l2r.c ta_shape_l2r.c ta_uilayout.c
 $(BUILD)/test_shape_l2r: $(L2R_SRCS) ta_shape_l2r.h ta_uilayout.h | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^)
 
+T2B_SRCS := test_shape_t2b.c ta_shape_t2b.c ta_shape_l2r.c ta_uilayout.c
+$(BUILD)/test_shape_t2b: $(T2B_SRCS) ta_shape_t2b.h ta_shape_l2r.h \
+		ta_uilayout.h | $(BUILD)
+	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^)
+
 TEXT_SRCS := test_text.c ta_text.c ta_shape_l2r.c ta_uilayout.c
 $(BUILD)/test_text: $(TEXT_SRCS) ta_text.h ta_shape_l2r.h ta_uilayout.h \
 		| $(BUILD)
@@ -200,16 +208,17 @@ $(BUILD)/test_draw_update: $(UPD_SRCS) ta_draw_update.h ta_shape_l2r.h \
 		ta_uilayout.h | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^)
 
-P1_SRCS := test_draw_phase1.c ta_draw_phase1.c ta_shape_l2r.c ta_shape_swap.c \
-	ta_shape_draw.c ta_uilayout.c
+P1_SRCS := test_draw_phase1.c ta_draw_phase1.c ta_shape_l2r.c ta_shape_t2b.c \
+	ta_shape_swap.c ta_shape_draw.c ta_uilayout.c
 $(BUILD)/test_draw_phase1: $(P1_SRCS) ta_draw_phase1.h ta_draw_update.h \
-		ta_shape_l2r.h ta_shape_swap.h ta_shape_draw.h ta_uilayout.h \
-		ta_viewport.h | $(BUILD)
+		ta_shape_l2r.h ta_shape_t2b.h ta_shape_swap.h ta_shape_draw.h \
+		ta_uilayout.h ta_viewport.h | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^)
 
-P2_SRCS := test_draw_phase2.c ta_draw_phase2.c ta_uilayout.c
+P2_SRCS := test_draw_phase2.c ta_draw_phase2.c ta_shape_l2r.c ta_shape_t2b.c \
+	ta_uilayout.c
 $(BUILD)/test_draw_phase2: $(P2_SRCS) ta_draw_phase2.h ta_draw_update.h \
-		ta_uilayout.h | $(BUILD)
+		ta_shape_l2r.h ta_shape_t2b.h ta_uilayout.h | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^)
 
 $(BUILD)/test_actor: test_actor.c ta_actor.c ta_actor.h ta_registry.c \
@@ -264,9 +273,9 @@ $(BUILD)/test_net_sntp: test_net_sntp.c ta_net_sntp.c ta_runtime_cfg.c \
 	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^)
 
 $(BUILD)/test_shape_swap: test_shape_swap.c ta_shape_swap.c ta_draw_phase1.c \
-		ta_draw_phase2.c ta_shape_l2r.c ta_shape_draw.c ta_uilayout.c \
-		ta_viewport.c ta_shape_swap.h ta_draw_phase1.h ta_draw_phase2.h \
-		| $(BUILD)
+		ta_draw_phase2.c ta_shape_l2r.c ta_shape_t2b.c ta_shape_draw.c \
+		ta_uilayout.c ta_viewport.c ta_shape_swap.h ta_draw_phase1.h \
+		ta_draw_phase2.h | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^)
 
 $(BUILD)/test_kv_editor: test_kv_editor.c ta_kv_editor.c ta_kv.c \
@@ -285,20 +294,20 @@ $(BUILD)/test_debug: test_debug.c $(DRAW_CORE) ta_viewport.c ta_registry.c \
 SHOT_SRCS := test_screenshots.c ta_pack66_png.c ta_glyph_bin.c ta_kv_editor.c \
 	ta_kv.c ta_runtime_cfg.c ta_draw_glass.c ta_draw_update.c \
 	ta_draw_phase1.c ta_draw_phase2.c ta_follow_chrome.c ta_hit_dispatch.c \
-	ta_text.c ta_shape_l2r.c ta_shape_swap.c ta_shape_draw.c ta_chrome_icons.c \
-	ta_wire.c ta_debug.c ta_log_accept.c ta_log_rings.c ta_kv_actor.c \
-	ta_stack_compose.c ta_uilayout.c ta_isr_mail.c ta_queue.c ta_viewport.c \
-	ta_registry.c $(HTTP_EVENT) ta_event.c
+	ta_text.c ta_shape_l2r.c ta_shape_t2b.c ta_shape_swap.c ta_shape_draw.c \
+	ta_chrome_icons.c ta_wire.c ta_debug.c ta_log_accept.c ta_log_rings.c \
+	ta_kv_actor.c ta_stack_compose.c ta_uilayout.c ta_isr_mail.c ta_queue.c \
+	ta_viewport.c ta_registry.c $(HTTP_EVENT) ta_event.c
 $(BUILD)/test_screenshots: $(SHOT_SRCS) ta_pack66_png.h ta_glyph_bin.h \
 		ta_kv_editor.h ta_draw_glass.h ta_follow_chrome.h ta_wire.h | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^) -lz -lpthread
 
 XYT_SRCS := test_xy_timed_redraw.c ta_uilayout.c ta_pack66_png.c \
-	ta_glyph_bin.c ta_text.c ta_shape_l2r.c ta_shape_swap.c ta_shape_draw.c \
-	ta_draw_phase1.c ta_viewport.c
+	ta_glyph_bin.c ta_text.c ta_shape_l2r.c ta_shape_t2b.c ta_shape_swap.c \
+	ta_shape_draw.c ta_draw_phase1.c ta_viewport.c
 $(BUILD)/test_xy_timed_redraw: $(XYT_SRCS) ta_uilayout.h ta_pack66_png.h \
-		ta_glyph_bin.h ta_text.h ta_shape_l2r.h ta_shape_draw.h \
-		ta_draw_phase1.h | $(BUILD)
+		ta_glyph_bin.h ta_text.h ta_shape_l2r.h ta_shape_t2b.h \
+		ta_shape_draw.h ta_draw_phase1.h | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^) -lz
 
 $(BUILD)/test_shape_draw: test_shape_draw.c ta_shape_draw.c ta_uilayout.c \
@@ -312,7 +321,8 @@ $(BUILD)/test_rlc_badness: test_rlc_badness.c ta_shape_draw.c ta_uilayout.c \
 BADNESS_MUSIC_SRCS := test_badness_music_paint.c ta_pack66_png.c ta_glyph_bin.c \
 	ta_draw_glass.c ta_draw_update.c ta_draw_phase1.c ta_draw_phase2.c \
 	ta_follow_chrome.c ta_hit_dispatch.c ta_text.c ta_shape_l2r.c \
-	ta_shape_swap.c ta_shape_draw.c ta_chrome_icons.c ta_wire.c ta_debug.c \
+	ta_shape_t2b.c ta_shape_swap.c ta_shape_draw.c ta_chrome_icons.c \
+	ta_wire.c ta_debug.c \
 	ta_log_accept.c ta_log_rings.c ta_kv_actor.c ta_stack_compose.c ta_kv.c \
 	ta_runtime_cfg.c ta_uilayout.c ta_isr_mail.c ta_queue.c ta_viewport.c \
 	ta_event.c ta_registry.c $(HTTP_EVENT) ta_syslog_host.c

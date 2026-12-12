@@ -38,7 +38,9 @@ enum {
     TA_GLASS_IDX_CLOCK = 908,
     TA_GLASS_IDX_SWAP = 909, /* SwapShape root; child 0 = follow page */
     TA_GLASS_IDX_NAV = 910,  /* 12 oclock up/down solid arrow */
-    TA_GLASS_IDX_DEBUG = 911 /* 6 oclock debug control */
+    TA_GLASS_IDX_DEBUG = 911, /* 6 oclock debug control */
+    TA_GLASS_IDX_META_T2B = 912, /* zone+artist+album T2B stack */
+    TA_GLASS_IDX_EMPTY = 913     /* 1x1 hole; unused follow slots */
 };
 
 #define TA_GLASS_TEXT_MAX 96

@@ -242,9 +242,11 @@ int main(void) {
     CHECK(g_panel[0] == g_base[0]); /* base visible at origin */
     CHECK(strcmp(ta_glass_text(TA_DRAW_TEXT_ZONE), "spinme") == 0);
     chrome = ta_glass_chrome();
-    CHECK(ta_uilo_x(chrome->uilo[TA_FOLLOW_ZONE]) == 2);
+    /* ZONE is META T2B at (0, text_y); artist/album follow slots are holes. */
+    CHECK(ta_uilo_x(chrome->uilo[TA_FOLLOW_ZONE]) == 0);
     CHECK(ta_uilo_y(chrome->uilo[TA_FOLLOW_ZONE]) == 10);
-    CHECK(ta_uilo_y(chrome->uilo[TA_FOLLOW_ARTIST]) == 10 + GH + 1);
+    CHECK(ta_uilo_shape(chrome->uilo[TA_FOLLOW_ZONE]) == TA_GLASS_IDX_META_T2B);
+    CHECK(ta_uilo_shape(chrome->uilo[TA_FOLLOW_ARTIST]) == TA_GLASS_IDX_EMPTY);
     CHECK(ta_uilo_y(chrome->uilo[TA_FOLLOW_NAV]) == 1);
     CHECK(ta_uilo_x(chrome->uilo[TA_FOLLOW_TRANSPORT]) ==
           (PANEL - TA_CHROME_ICON_PX) / 2);

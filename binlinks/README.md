@@ -18,6 +18,8 @@ make binlinks
 | `shadup` | `shadup/shadup` -- content-addressed store CLI |
 | `importtags` | `shadup/importtags` -- import metatool sidecar tags into shadup DB |
 | `todo` | `skills/projectmanagement/todos/todo.py` -- branch-bound todo ticket CLI |
+| `todoweb` | `skills/projectmanagement/todos/todoweb.py` -- todo viewer and permalink server |
+| `find_stranded_todos` | `skills/projectmanagement/todos/find_stranded_todos.py` -- recover todos hidden on unmerged todo branches |
 | `manage` | `thermo/dmz/manage` -- DMZ HTTP CLI |
 | `onboardctl` | `thermo/onboard/onboardctl/onboardctl` -- direct onboard debug CLI (bypasses DMZ) |
 | `render_socks5_util` | `render_socks5/render_socks5_util.py` -- bring the Render SOCKS5 proxy up or down |

@@ -1,4 +1,7 @@
-.PHONY: test all-tests build-ext
+.PHONY: binlinks test all-tests build-ext
+
+binlinks:
+	@:
 
 VENV_PYTHON := .venv/bin/python
 BUILD_STAMP := .venv/.stack_c_built

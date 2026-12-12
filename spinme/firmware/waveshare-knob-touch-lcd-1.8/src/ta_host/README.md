@@ -28,6 +28,7 @@ for f in ta_draw_glass.c ta_draw_glass.h ta_draw_update.c ta_draw_update.h \
          ta_draw_phase1.c ta_draw_phase1.h ta_draw_phase2.c ta_draw_phase2.h \
          ta_follow_chrome.c ta_follow_chrome.h ta_hit_dispatch.c ta_hit_dispatch.h \
          ta_text.c ta_text.h ta_shape_l2r.c ta_shape_l2r.h \
+         ta_shape_t2b.c ta_shape_t2b.h \
          ta_uilayout.c ta_uilayout.h ta_stack_compose.c ta_stack_compose.h \
          ta_chrome_icons.c ta_chrome_icons.h ta_shape_swap.c ta_shape_swap.h \
          ta_shape_draw.c ta_shape_draw.h ta_wire.c ta_wire.h \

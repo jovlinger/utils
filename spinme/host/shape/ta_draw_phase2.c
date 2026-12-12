@@ -1,5 +1,8 @@
 #include "ta_draw_phase2.h"
 
+#include "ta_shape_l2r.h"
+#include "ta_shape_t2b.h"
+
 #include <string.h>
 
 static int rect_contains(const ta_rect_t *outer, const ta_rect_t *inner) {
@@ -54,6 +57,11 @@ int ta_draw_phase2(ta_draw_scene_t *scene, ta_phase2_push_t *out,
             ta_shape_l2r_t *l2r = (ta_shape_l2r_t *)(void *)hdr;
             ext.w = (int)l2r->w;
             ext.h = (int)l2r->h;
+        }
+        if (hdr->tag == TA_SHAPE_TAG_T2B) {
+            ta_shape_t2b_t *t2b = (ta_shape_t2b_t *)(void *)hdr;
+            ext.w = (int)t2b->w;
+            ext.h = (int)t2b->h;
         }
         if (fully_covered(covered, ncov, &ext)) {
             continue;

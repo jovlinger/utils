@@ -56,6 +56,32 @@ def test_extract_help_describes_copy_hardlink_and_symlink_modes() -> None:
     assert "-s, --symlink" in help_text
     assert "-p N / --strip N" in help_text
     assert "-p, --strip N" in help_text
+    assert "REGEX" in help_text
+    assert "re.search" in help_text
+    assert "'.*' for the whole DB" in help_text
+
+
+def test_matches_extract_pattern_uses_regex_search() -> None:
+    patterns = _MOD._compile_extract_patterns([r"^Photos from 2010(/|$)", r"inbox"])[0]
+    assert _MOD._matches_extract_pattern("Photos from 2010/a.jpg", patterns)
+    assert not _MOD._matches_extract_pattern("Photos from 20100/a.jpg", patterns)
+    assert _MOD._matches_extract_pattern("inbox/x.jpg", patterns)
+    assert _MOD._matches_extract_pattern("Archive/x.jpg", _MOD._compile_extract_patterns([".*"])[0])
+
+
+def test_extract_dotstar_matches_whole_db(tmp_path: Path) -> None:
+    cwd, shadir, restored, blob, content = _setup_stored_file(tmp_path)
+    restored.unlink()
+    _run(cwd, shadir, ["extract", ".*"])
+    assert restored.read_bytes() == content
+    assert os.path.samefile(restored, blob)
+
+
+def test_extract_invalid_regex_exits(tmp_path: Path) -> None:
+    cwd, shadir, _restored, _blob, _content = _setup_stored_file(tmp_path)
+    result = _run(cwd, shadir, ["extract", "["], check=False)
+    assert result.returncode != 0
+    assert "invalid path regex" in result.stderr
 
 
 def test_strip_path_components_matches_patch_p() -> None:

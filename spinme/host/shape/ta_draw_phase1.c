@@ -3,6 +3,7 @@
 #include "ta_shape_draw.h"
 #include "ta_shape_l2r.h"
 #include "ta_shape_swap.h"
+#include "ta_shape_t2b.h"
 #include "ta_viewport.h"
 
 #include <string.h>
@@ -121,6 +122,121 @@ static int rebuild_l2r(ta_shape_l2r_t *l2r, const ta_shape_bitmap_t *under,
     return 0;
 }
 
+/* Bake dirty L2R children of a T2B (transparent paper). */
+static int bake_t2b_children(ta_shape_t2b_t *t2b) {
+    size_t wi;
+    unsigned tmp[8];
+
+    if (t2b == NULL || t2b->pack == NULL) {
+        return -1;
+    }
+    wi = 0;
+    for (;;) {
+        size_t got = ta_shapepack_decode_word(t2b->pack[wi], tmp, 8);
+        size_t i;
+
+        if (got == 0) {
+            break;
+        }
+        for (i = 0; i < got; i++) {
+            ta_shape_bitmap_t *ch;
+
+            if (tmp[i] == 0) {
+                continue;
+            }
+            ch = ta_shape_table_get(tmp[i]);
+            if (ch == NULL) {
+                return -1;
+            }
+            if (ch->tag == TA_SHAPE_TAG_L2R && ch->dirty) {
+                if (rebuild_l2r((ta_shape_l2r_t *)(void *)ch, NULL, 0, 0, NULL,
+                                0, 0) != 0) {
+                    return -1;
+                }
+                ch->dirty = 0;
+            }
+        }
+        wi++;
+    }
+    return 0;
+}
+
+/* Clear, optional base crop, then children top->bottom with H justify. */
+static int rebuild_t2b(ta_shape_t2b_t *t2b, int ex, int ey,
+                       const ta_shape_bitmap_t *base, int base_x, int base_y) {
+    size_t wi;
+    unsigned tmp[8];
+    int oy = 0;
+    size_t item = 0;
+
+    if (t2b->pixels == NULL || t2b->w == 0 || t2b->h == 0) {
+        return -1;
+    }
+    if (bake_t2b_children(t2b) != 0) {
+        return -1;
+    }
+    memset(t2b->pixels, 0, (size_t)t2b->w * (size_t)t2b->h * sizeof(ta_pack66_t));
+    if (base != NULL) {
+        blit_base_crop(t2b->pixels, t2b->w, t2b->h, ex, ey, base, base_x,
+                       base_y);
+    }
+    if (t2b->pack == NULL) {
+        return 0;
+    }
+    wi = 0;
+    for (;;) {
+        size_t got;
+        size_t i;
+
+        got = ta_shapepack_decode_word(t2b->pack[wi], tmp, 8);
+        if (got == 0) {
+            break;
+        }
+        for (i = 0; i < got; i++) {
+            ta_shape_bitmap_t *ch;
+            int kern = 0;
+            int ox;
+            int cw;
+            int chh;
+            ta_shape_bitmap_t as_bm;
+
+            if (tmp[i] == 0) {
+                continue;
+            }
+            ch = ta_shape_table_get(tmp[i]);
+            if (ch == NULL || ch->pixels == NULL) {
+                return -1;
+            }
+            if (ch->tag == TA_SHAPE_TAG_L2R) {
+                ta_shape_l2r_t *l2r = (ta_shape_l2r_t *)(void *)ch;
+
+                cw = (int)l2r->w;
+                chh = (int)l2r->h;
+                as_bm.tag = TA_SHAPE_TAG_BITMAP;
+                as_bm.w = l2r->w;
+                as_bm.h = l2r->h;
+                as_bm.pixels = l2r->pixels;
+            } else if (ch->tag == TA_SHAPE_TAG_BITMAP) {
+                cw = (int)ch->w;
+                chh = (int)ch->h;
+                as_bm = *ch;
+            } else {
+                return -1;
+            }
+            ox = ta_t2b_child_ox(t2b, ex, ey + oy, cw);
+            ta_draw_blit_bitmap(t2b->pixels, t2b->w, t2b->h, ox, oy, &as_bm);
+            oy += chh;
+            if (t2b->kernings != NULL && item < t2b->n_items) {
+                kern = (int)t2b->kernings[item];
+            }
+            oy += kern;
+            item++;
+        }
+        wi++;
+    }
+    return 0;
+}
+
 /* Viewport: window = base crop + child at -ox (+ wrapped copy). */
 static int bake_viewport(ta_shape_viewport_t *vp, int ex, int ey,
                          const ta_shape_bitmap_t *base, int base_x,
@@ -210,6 +326,14 @@ int ta_draw_phase1(ta_draw_scene_t *scene, const ta_phase1_opts_t *opts) {
         if (hdr->tag == TA_SHAPE_TAG_VIEWPORT) {
             if (bake_viewport((ta_shape_viewport_t *)(void *)hdr, ta_uilo_x(w),
                               ta_uilo_y(w), base, base_x, base_y) != 0) {
+                return -1;
+            }
+            continue;
+        }
+        if (hdr->tag == TA_SHAPE_TAG_T2B) {
+            if (rebuild_t2b((ta_shape_t2b_t *)(void *)hdr, ta_uilo_x(w),
+                            ta_uilo_y(w), sidx == base_idx ? NULL : base,
+                            base_x, base_y) != 0) {
                 return -1;
             }
             continue;

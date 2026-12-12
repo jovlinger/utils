@@ -6,6 +6,7 @@
 #include "ta_hit_dispatch.h"
 #include "ta_shape_l2r.h"
 #include "ta_shape_swap.h"
+#include "ta_shape_t2b.h"
 #include "ta_runtime_cfg.h"
 #include "ta_stack_compose.h"
 #include "ta_viewport.h"
@@ -30,9 +31,10 @@ static const unsigned k_ts_idx[TS_N] = {
     TA_GLASS_IDX_ZONE,      TA_GLASS_IDX_ARTIST, TA_GLASS_IDX_ALBUM,
     TA_GLASS_IDX_TITLE_L2R, TA_GLASS_IDX_VOLUME, TA_GLASS_IDX_CLOCK};
 
-/* Follow slot that shows each text slot (title shows through the viewport). */
+/* Follow slot dirtied when each text slot changes. Zone/artist/album share
+ * the META T2B on the ZONE UILayout. */
 static const unsigned k_ts_follow[TS_N] = {
-    TA_FOLLOW_ZONE,   TA_FOLLOW_ARTIST, TA_FOLLOW_ALBUM,
+    TA_FOLLOW_ZONE,   TA_FOLLOW_ZONE,   TA_FOLLOW_ZONE,
     TA_FOLLOW_TITLE,  TA_FOLLOW_VOLUME, TA_FOLLOW_CLOCK};
 
 typedef struct text_slot {
@@ -69,6 +71,13 @@ typedef struct glass_state {
     int selecting_overlay;   /* 1 draw 100x100 chooser ring */
     ta_wire_ctx_t wire;
     text_slot_t ts[TS_N];
+    ta_shape_t2b_t meta_t2b;
+    uint32_t meta_pack[8];
+    int8_t meta_kern[4];
+    ta_pack66_t *meta_px;
+    size_t meta_px_cap;
+    ta_shape_bitmap_t empty_bm;
+    ta_pack66_t empty_px;
     ta_follow_chrome_t chrome;
     ta_draw_scene_t scene;
     ta_draw_node_t nodes[TA_FOLLOW_N];
@@ -82,6 +91,7 @@ typedef struct glass_state {
 static glass_state_t g;
 
 static void mark_all_dirty(void);
+static int meta_t2b_sync(void);
 
 static void wire_nav_glyph(int down) {
     ta_glass_set_nav_down(down);
@@ -202,6 +212,69 @@ static void mark_all_dirty(void) {
         mark_follow_dirty((unsigned)i);
     }
     g.ts[TS_TITLE].l2r.dirty = 1;
+    g.meta_t2b.dirty = 1;
+}
+
+/* Pack zone/artist/album L2Rs into the meta T2B; size h from children, w =
+ * panel when radius is on so circle-edge ox fits in the exterior. */
+static int meta_t2b_sync(void) {
+    unsigned idxs[3];
+    size_t nw = 0;
+    uint16_t need_h;
+    uint16_t want_w;
+
+    idxs[0] = TA_GLASS_IDX_ZONE;
+    idxs[1] = TA_GLASS_IDX_ARTIST;
+    idxs[2] = TA_GLASS_IDX_ALBUM;
+    g.meta_kern[0] = (int8_t)g.cfg.gap;
+    g.meta_kern[1] = (int8_t)g.cfg.gap;
+    g.meta_kern[2] = 0;
+    if (ta_shapepack_encode(g.meta_pack, 8, &nw, idxs, 3, TA_PACK_TAG_3x10) !=
+        0) {
+        return -1;
+    }
+    g.meta_t2b.tag = TA_SHAPE_TAG_T2B;
+    g.meta_t2b.pack = g.meta_pack;
+    g.meta_t2b.kernings = g.meta_kern;
+    g.meta_t2b.n_items = 3;
+    g.meta_t2b.justify = TA_T2B_JUSTIFY_LEFT;
+    g.meta_t2b.radius = 0;
+    g.meta_t2b.circle_cx = 0;
+    g.meta_t2b.circle_cy = 0;
+    if (g.cfg.panel_w > 0 && g.cfg.panel_h > 0) {
+        uint16_t r = g.cfg.panel_w < g.cfg.panel_h ? g.cfg.panel_w / 2
+                                                   : g.cfg.panel_h / 2;
+
+        g.meta_t2b.radius = r;
+        g.meta_t2b.circle_cx = (int16_t)(g.cfg.panel_w / 2);
+        g.meta_t2b.circle_cy = (int16_t)(g.cfg.panel_h / 2);
+    }
+    if (ta_shape_t2b_compute_size(&g.meta_t2b) != 0) {
+        return -1;
+    }
+    want_w = g.meta_t2b.radius > 0 ? g.cfg.panel_w : g.meta_t2b.w;
+    if (want_w == 0) {
+        want_w = 1;
+    }
+    g.meta_t2b.w = want_w;
+    need_h = g.meta_t2b.h == 0 ? 1 : g.meta_t2b.h;
+    if (g.meta_px == NULL || g.meta_px_cap < (size_t)want_w * (size_t)need_h) {
+        size_t cap = (size_t)want_w * (size_t)need_h;
+
+        if (g.be == NULL || g.be->alloc_px == NULL) {
+            return -1;
+        }
+        g.meta_px = g.be->alloc_px(cap);
+        if (g.meta_px == NULL) {
+            return -1;
+        }
+        g.meta_px_cap = cap;
+    }
+    g.meta_t2b.pixels = g.meta_px;
+    g.meta_t2b.h = need_h;
+    g.meta_t2b.dirty = 1;
+    return ta_shape_table_set(TA_GLASS_IDX_META_T2B,
+                              (ta_shape_bitmap_t *)(void *)&g.meta_t2b);
 }
 
 void ta_glass_base_dirty(void) {
@@ -304,6 +377,12 @@ static int slot_set_text(int ts, const char *ascii) {
         g.title_vp.ox = 0;
         g.title_vp.oy = 0;
         g.title_vp.dirty = 1;
+    }
+    if (ts == TS_ZONE || ts == TS_ARTIST || ts == TS_ALBUM) {
+        if (meta_t2b_sync() != 0) {
+            g.st.errors++;
+            return -1;
+        }
     }
     mark_follow_dirty(k_ts_follow[ts]);
     return 0;
@@ -551,11 +630,26 @@ int ta_glass_install_stack(void) {
     represent_transport_icon(1);
     represent_nav_icon();
 
-    /* UILayouts: follow placements from the real text metrics. */
+    memset(&g.empty_bm, 0, sizeof(g.empty_bm));
+    g.empty_bm.tag = TA_SHAPE_TAG_BITMAP;
+    g.empty_bm.w = 1;
+    g.empty_bm.h = 1;
+    g.empty_px = TA_PACK66_TRANSPARENT;
+    g.empty_bm.pixels = &g.empty_px;
+    g.empty_bm.dirty = 0;
+    if (ta_shape_table_set(TA_GLASS_IDX_EMPTY, &g.empty_bm) != 0) {
+        return -1;
+    }
+    if (meta_t2b_sync() != 0) {
+        g.st.errors++;
+        return -1;
+    }
+
+    /* UILayouts: ZONE carries META T2B; artist/album slots are empty holes. */
     shape_idx[TA_FOLLOW_BASE] = TA_GLASS_IDX_BASE;
-    shape_idx[TA_FOLLOW_ZONE] = TA_GLASS_IDX_ZONE;
-    shape_idx[TA_FOLLOW_ARTIST] = TA_GLASS_IDX_ARTIST;
-    shape_idx[TA_FOLLOW_ALBUM] = TA_GLASS_IDX_ALBUM;
+    shape_idx[TA_FOLLOW_ZONE] = TA_GLASS_IDX_META_T2B;
+    shape_idx[TA_FOLLOW_ARTIST] = TA_GLASS_IDX_EMPTY;
+    shape_idx[TA_FOLLOW_ALBUM] = TA_GLASS_IDX_EMPTY;
     shape_idx[TA_FOLLOW_TITLE] = TA_GLASS_IDX_TITLE_VP;
     shape_idx[TA_FOLLOW_VOLUME] = TA_GLASS_IDX_VOLUME;
     shape_idx[TA_FOLLOW_TRANSPORT] = TA_GLASS_IDX_TRANSPORT;
@@ -581,6 +675,30 @@ int ta_glass_install_stack(void) {
     m.debug_h = TA_CHROME_NAV_PX;
     if (ta_follow_chrome_place(&g.chrome, &m) != 0) {
         return -1;
+    }
+    /* Meta T2B: full-panel width at text_y; circle-edge justify in bake. */
+    g.chrome.uilo[TA_FOLLOW_ZONE] =
+        ta_uilo_make(1, 0, g.cfg.text_y, TA_GLASS_IDX_META_T2B);
+    g.chrome.uilo[TA_FOLLOW_ARTIST] =
+        ta_uilo_make(0, 0, 0, TA_GLASS_IDX_EMPTY);
+    g.chrome.uilo[TA_FOLLOW_ALBUM] = ta_uilo_make(0, 0, 0, TA_GLASS_IDX_EMPTY);
+    /* Volume / clock: left edge on the same circle as the meta stack. */
+    if (g.meta_t2b.radius > 0) {
+        int vol_y = ta_uilo_y(g.chrome.uilo[TA_FOLLOW_VOLUME]);
+        int clk_y = ta_uilo_y(g.chrome.uilo[TA_FOLLOW_CLOCK]);
+        int vox;
+        int cox;
+        ta_shape_t2b_t edge;
+
+        edge = g.meta_t2b;
+        edge.w = g.cfg.panel_w;
+        edge.justify = TA_T2B_JUSTIFY_LEFT;
+        vox = ta_t2b_child_ox(&edge, 0, vol_y, (int)g.ts[TS_VOLUME].l2r.w);
+        cox = ta_t2b_child_ox(&edge, 0, clk_y, (int)g.ts[TS_CLOCK].l2r.w);
+        g.chrome.uilo[TA_FOLLOW_VOLUME] = ta_uilo_make(
+            1, vox, vol_y, TA_GLASS_IDX_VOLUME);
+        g.chrome.uilo[TA_FOLLOW_CLOCK] =
+            ta_uilo_make(1, cox, clk_y, TA_GLASS_IDX_CLOCK);
     }
 
     /* Scene: one node per slot; clock is represent-time. */
@@ -610,6 +728,11 @@ int ta_glass_install_stack(void) {
     ta_hit_set_wire(&g.wire);
 
     mark_all_dirty();
+    /* Empty follow holes must not push a 1x1 wipe at the origin. */
+    g.chrome.uilo[TA_FOLLOW_ARTIST] =
+        ta_uilo_make(0, -8, -8, TA_GLASS_IDX_EMPTY);
+    g.chrome.uilo[TA_FOLLOW_ALBUM] =
+        ta_uilo_make(0, -8, -8, TA_GLASS_IDX_EMPTY);
     g.st.installs++;
     return 0;
 }

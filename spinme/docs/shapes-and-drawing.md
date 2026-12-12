@@ -81,10 +81,15 @@ into the SRAM band (or finish the span) then release. ISR never paints.
 | `TA_SHAPE_TAG_L2R` | 2 | `ta_shape_l2r_t` | Left-to-right composite of child bitmaps via shapepack |
 | `TA_SHAPE_TAG_VIEWPORT` | 3 | `ta_shape_viewport_t` | Window over a child; `ox`/`oy` scroll |
 | `TA_SHAPE_TAG_SWAP` | 4 | `ta_shape_swap_t` | N same-size children (`TA_SWAP_MAX` 8); show exactly one `active` |
+| `TA_SHAPE_TAG_T2B` | 5 | `ta_shape_t2b_t` | Top-to-bottom stack; LEFT/CENTER/RIGHT justify; optional circle-edge radius |
 
-Under-image / album art is a **BitMap** used as the panel base, not a fifth
-tag. **Text is not a Shape:** `ta_text_build` is a constructor (ASCII +
-glyph map + kerning -> L2R pack); callers then point a UILayout at that L2R.
+Under-image / album art is a **BitMap** used as the panel base. **Text is not
+a Shape:** `ta_text_build` builds an L2R; the follow meta column packs
+zone/artist/album L2Rs into a **T2B** (`TA_T2B_JUSTIFY_LEFT`, radius =
+panel/2) so each line's top-left sits on the round glass chord. CENTER
+ignores radius; LEFT/RIGHT with radius>0 do not clip the opposite edge.
+**Product:** ZONE UILayout points at `TA_GLASS_IDX_META_T2B`; ARTIST/ALBUM
+follow slots are empty holes.
 
 ### pack66 pixel word
 
