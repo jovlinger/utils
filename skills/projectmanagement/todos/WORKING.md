@@ -497,6 +497,16 @@ several days, no todo cycle in sight) needs the same two checks before "PTAL" go
 Report which threads (if any) are still unacknowledged and whether CI is green on the current
 head; only then does "tell them PTAL" become the right next message.
 
+### Human review guide (optional, before PTAL)
+
+When a human reviewer should walk the PR without already knowing the subsystem,
+produce an HTML side-by-side **review guide** via the
+[`make-review-guide`](../../make-review-guide/SKILL.md) skill (guide window +
+one shared `target="code"` PR window). Prefer mapping behavior-sized WorkItems
+to functional changes so tests named on those items feed the guide's happy-path
+list. This does not replace steps 1-5 above; it packages the branch for a
+person after the automated/HICAP cycle is clean enough to show.
+
 After the cycle:
 
 ```bash

@@ -53,6 +53,7 @@ Load **only** what the user intent needs:
 | recording a fact/finding, or citing one (`note-*` / `relto-*`) | [`BODY.md`](BODY.md#facts-and-findings-are-notes-not-body) for what goes in a Note vs a Body; [`IMPLEMENTATION.md`](IMPLEMENTATION.md#notes-and-relto) for command syntax |
 | start / resume / work / wait / finish / handoff / report | [`WORKING.md`](WORKING.md) |
 | review cycle / Copilot review / PR handoff | [`WORKING.md` section 7](WORKING.md#7-handoff-to-parent-or-pr) |
+| human HTML review guide (side-by-side PR walkthrough) | [`make-review-guide`](../../make-review-guide/SKILL.md) |
 | command syntax / schema / storage / migrate / doctor / permalinks / compatibility | [`IMPLEMENTATION.md`](IMPLEMENTATION.md) |
 
 ## Everyday quick reference
@@ -144,4 +145,5 @@ Details: [`IMPLEMENTATION.md`](IMPLEMENTATION.md#code-layout-layers-and-front-en
    ([`GROOMING.md`](GROOMING.md#workitem-vs-subtodo)).
 
 Related: `frequentcommits` (WorkItem sizing policy); `bookmark-management`;
-`project-lifecycle` (separate `TODOs.md` -- do not merge formats without user direction).
+`project-lifecycle` (separate `TODOs.md` -- do not merge formats without user direction);
+`make-review-guide` (HTML PR walkthrough for humans; WorkItem often maps to a functional change).

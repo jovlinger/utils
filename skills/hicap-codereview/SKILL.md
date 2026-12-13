@@ -153,6 +153,7 @@ if promote dropped pre-init fields, then `todo doctor self` again.
 |------|-----|
 | Branch-bound ticket + WorkItems trail | `todos` |
 | Chunk sizing / frequent commits | `frequentcommits` |
+| Human HTML PR walkthrough (side-by-side guide) | `make-review-guide` |
 | Cursor Bugbot-style local review | review-bugbot (Cursor skill) |
 
 ---
