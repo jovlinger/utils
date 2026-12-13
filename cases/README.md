@@ -23,5 +23,6 @@ Each CASE is one incident. Read the CASE skill before writing or applying one:
 | [2026-11-12-spinmecli-ehostunreach.md](2026-11-12-spinmecli-ehostunreach.md) | spinmecli errno 65 while ping works: dual-homed ifscope route |
 | [2026-11-13-spinmecli-task-list-unknown-event.md](2026-11-13-spinmecli-task-list-unknown-event.md) | task list HTTP 400 unknown event: CLI ahead of flashed list_tasks |
 | [2026-11-24-shd-deploy-getstate-not-browse.md](2026-11-24-shd-deploy-getstate-not-browse.md) | dont-walk deploy: getState 200 while browse dead (stale MpdClient) |
+| [2026-12-13-hl-2270dw-stale-subnet.md](2026-12-13-hl-2270dw-stale-subnet.md) | HL-2270DW Bonjour at 192.168.1.41 on a 192.168.88 LAN; absent from UniFi clients |
 
 Copy [TEMPLATE.md](TEMPLATE.md) for a new file. Name: `YYYY-MM-DD-short-slug.md`.
