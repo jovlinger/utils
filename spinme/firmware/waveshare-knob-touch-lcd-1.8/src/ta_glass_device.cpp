@@ -64,19 +64,6 @@ static int be_clock(char out[9]) {
 static const ta_glass_backend_t kBackend = {psram_px, be_push, be_backlight,
                                             be_clock};
 
-static inline uint8_t a2_of(uint8_t alpha) {
-  if (alpha >= 192) {
-    return 3;
-  }
-  if (alpha >= 128) {
-    return 2;
-  }
-  if (alpha >= 64) {
-    return 1;
-  }
-  return 0;
-}
-
 /* One glyph -> white pack66 bitmap in PSRAM. Space is a clear word shim. */
 static bool build_glyph(int i, uint16_t *max_h) {
   const char s[2] = {(char)(32 + i), '\0'};
@@ -107,8 +94,8 @@ static bool build_glyph(int i, uint16_t *max_h) {
   } else {
     for (int k = 0; k < w * h; ++k) {
       const uint8_t a = rgba[(size_t)k * 4u + 3u];
-      const uint8_t a2 = a2_of(a);
-      /* a2==0 must be TRANSPARENT; white+a2==0 is additive wash. */
+      const uint8_t a2 = ta_pack66_a2_from_u8(a);
+      /* Glyph AA: TRANSPARENT holes only; a2 1..3 = 25/50/100% ink. */
       if (a2 == 0u) {
         g->pixels[k] = TA_PACK66_TRANSPARENT;
       } else {

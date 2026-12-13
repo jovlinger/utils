@@ -25,8 +25,15 @@ static void blit_base_crop(ta_pack66_t *dst, uint16_t ew, uint16_t eh, int ex,
             if (sx < 0 || sx >= (int)base->w) {
                 continue;
             }
-            dst[(size_t)y * ew + x] =
-                base->pixels[(size_t)sy * base->w + (size_t)sx];
+            {
+                ta_pack66_t p =
+                    base->pixels[(size_t)sy * base->w + (size_t)sx];
+                uint8_t r, g, b, a;
+
+                ta_unpack66(p, &r, &g, &b, &a);
+                (void)a;
+                dst[(size_t)y * ew + x] = ta_pack66_rgba(r, g, b, 3);
+            }
         }
     }
 }

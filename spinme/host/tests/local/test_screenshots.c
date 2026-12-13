@@ -3,12 +3,10 @@
  * Refresh: SPINME_UI_UPDATE_GOLDEN=1 ./build/test_screenshots
  */
 #include "ta_draw_glass.h"
-#include "ta_draw_phase1.h"
 #include "ta_glyph_bin.h"
 #include "ta_kv.h"
 #include "ta_kv_editor.h"
 #include "ta_pack66_png.h"
-#include "ta_text.h"
 #include "ta_uilayout.h"
 
 #include <stdio.h>
@@ -210,45 +208,7 @@ int main(void) {
     CHECK(ta_glass_set_page(1) == 0);
     fb_clear_from_base();
     CHECK(ta_glass_paint() == 1);
-    /* Overlay real glyph lines on the KV page still (editor paint is stub). */
-    {
-        static const char *lines[2] = {"current_controller = MPD",
-                                      "log_receiver_url = http://gmk.local/logs"};
-        int li;
-
-        for (li = 0; li < 2; li++) {
-            ta_shape_l2r_t line;
-            uint32_t pack[48];
-            int8_t kern[64];
-            ta_pack66_t *line_px;
-            ta_draw_scene_t scene;
-            ta_uilayout_t uilo;
-            ta_phase1_opts_t opts;
-            int y = kTextY + li * ((int)g_gb.text_h + kGap);
-
-            memset(&line, 0, sizeof(line));
-            CHECK(ta_text_build(&line, lines[li], &g_gb.map, g_gb.kern, pack, 48,
-                                kern, 64) == 0);
-            CHECK(ta_shape_l2r_compute_size(&line) == 0);
-            /* phase1 may recompute size; keep a full-line budget. */
-            line_px = fake_alloc((size_t)PANEL * (size_t)g_gb.text_h * 2u);
-            CHECK(line_px != NULL);
-            line.pixels = line_px;
-            line.dirty = 1;
-            CHECK(ta_shape_table_set((unsigned)(930 + li),
-                                     (ta_shape_bitmap_t *)(void *)&line) == 0);
-            uilo = ta_uilo_make(1, kTextX, y, (unsigned)(930 + li));
-            memset(&scene, 0, sizeof(scene));
-            scene.uilo = &uilo;
-            scene.n_uilo = 1;
-            memset(&opts, 0, sizeof(opts));
-            opts.base_shape_idx = TA_GLASS_IDX_BASE;
-            CHECK(ta_draw_phase1(&scene, &opts) == 0);
-            ta_pack66_blit_fb(g_fb, PANEL, PANEL, kTextX, y, (int)line.w,
-                              (int)line.h, line.pixels, (int)line.w);
-            free(line_px);
-        }
-    }
+    /* Product paint only: KV editor fill_view is still a stub bitmap. */
     CHECK(check_png("kv_view.png") == 0);
 
     CHECK(ta_kv_editor_enter(&ed) == 0);

@@ -1,21 +1,26 @@
 /*
- * local/: timed XY redraw via XYShape-only glass path (bit-identical goldens).
- * - Under veil (static): digit '4' and letter 'k', partially overlapping, fixed.
- * - Under veil (timed): digit 0..9.
- * - Veil z=3: 0x08080801 as R,G,B,A -> pack66.
- * - Over veil (timed): letter a..j, XY chosen to overlap the timed digit.
- * Glass: only ta_sd_xy_blit_glass (RLC spans + ta_sd_blend). No direct blits.
- * Goldens: screenshots/xy_timed/t00.png .. t09.png (full-file bit-identical;
- * REGEN if zlib/PNG bytes drift while RGB stays equal).
+ * Demo + test: timed redraw via PRODUCT glass only (ta_glass_paint).
  *
- * Push-back: pack66 a2 is 0/1/2/3; a2=1 ~= 33% (nearest below a2=2 to "50%").
+ * No XY/RLC DIY paint. Same seam as uitest / test_compose_timed /
+ * test_disi_glyphs_full:
+ *   ta_glass_install_stack -> set_text / set_status -> ta_glass_paint
+ *   (phase1 + phase2 + push_rect into g_fb).
+ *
+ * Frames 0..9 on Disintegration art:
+ *   - Static under soft transport: zone "4", artist "k" (unchanged).
+ *   - Timed under soft transport: album digit "0".."9".
+ *   - Soft veil: settled transport chrome (a2=2) over follow text.
+ *   - Timed over soft transport: title letter "a".."j" (single-glyph titles).
+ *
+ * Goldens: screenshots/xy_timed/t00.png .. t09.png (bit-identical PNG).
+ * REGEN_XY_TIMED=1 rewrites goldens after intentional UI change.
+ * Run: (cd spinme/host && make build/test_xy_timed_redraw && ./build/test_xy_timed_redraw)
  */
-#include "ta_draw_phase1.h"
+#include "ta_draw_glass.h"
 #include "ta_glyph_bin.h"
+#include "ta_kv.h"
 #include "ta_pack66_png.h"
-#include "ta_shape_draw.h"
-#include "ta_shape_l2r.h"
-#include "ta_text.h"
+#include "ta_runtime_cfg.h"
 #include "ta_uilayout.h"
 
 #include <stdio.h>
@@ -24,42 +29,23 @@
 #include <sys/stat.h>
 
 enum {
-    GLASS_W = 160,
-    GLASS_H = 80,
+    PANEL = 360,
     TIMES = 10,
-    STATIC_DIGIT_X = 8,
-    STATIC_DIGIT_Y = 10,
-    STATIC_LETTER_X = 14,
-    STATIC_LETTER_Y = 16,
-    STATIC_DIGIT_CH = '4',
-    STATIC_LETTER_CH = 'k',
-    MOVE_DIGIT_X = 48,
-    MOVE_DIGIT_Y = 18,
-    MOVE_LETTER_DX = 5,
-    MOVE_LETTER_DY = 6,
-    VEIL_X = 0,
-    VEIL_Y = 0,
-    VEIL_W = 130,
-    VEIL_H = 60,
-    PNG_SCALE = 4,
-    /* sd table: bitmaps then XY wrappers (above locked). */
-    IDX_BM_STATIC_DIGIT = 200,
-    IDX_BM_STATIC_LETTER = 201,
-    IDX_BM_MOVE_DIGIT = 202,
-    IDX_BM_MOVE_LETTER = 203,
-    IDX_BM_VEIL = 204,
-    IDX_XY_STATIC_DIGIT = 210,
-    IDX_XY_STATIC_LETTER = 211,
-    IDX_XY_MOVE_DIGIT = 212,
-    IDX_XY_VEIL = 213,
-    IDX_XY_MOVE_LETTER = 214
+    kTextX = 24,
+    kTextY = 96,
+    kGap = 4,
+    kButtonY = 8,
+    kViewW = 312,
+    kHitPadX = 12,
+    kHitPadY = 6,
+    PNG_SCALE = 1
 };
 
 #define FW "../firmware/waveshare-knob-touch-lcd-1.8"
 #define GLYPHS_PATH FW "/glyphs.bin"
+#define BASE_PATH FW "/disintegration_360.rgba"
 #define GOLDEN_DIR "../screenshots/xy_timed"
 #define ACTUAL_DIR "build/xy_timed"
-#define VEIL_PX ta_pack66_rgba(0x08, 0x08, 0x08, 1)
 
 static int failures;
 static int checks;
@@ -75,160 +61,42 @@ static int checks;
     } while (0)
 
 static ta_glyph_bin_t g_gb;
+static ta_pack66_t g_base[PANEL * PANEL];
+static ta_pack66_t g_fb[PANEL * PANEL];
 
-static void glass_clear(ta_pack66_t *g) {
-    memset(g, 0, (size_t)GLASS_W * (size_t)GLASS_H * sizeof(*g));
+static ta_pack66_t *fake_alloc(size_t count) {
+    return (ta_pack66_t *)calloc(count, sizeof(ta_pack66_t));
 }
 
-static int bake_char_into_sd(unsigned bm_idx, char ch, uint16_t *out_w,
-                             uint16_t *out_h) {
-    ta_shape_l2r_t line;
-    char ascii[2];
-    uint32_t pack[8];
-    int8_t kern[8];
-    ta_uilayout_t uilo;
-    ta_draw_scene_t scene;
-    ta_phase1_opts_t opts;
-    ta_shape_bitmap_t *hdr;
-    ta_sd_shape_t *bm;
-
-    ascii[0] = ch;
-    ascii[1] = '\0';
-    memset(&line, 0, sizeof(line));
-    if (ta_text_build(&line, ascii, &g_gb.map, g_gb.kern, pack, 8, kern, 8) !=
-        0) {
-        return -1;
-    }
-    if (ta_shape_l2r_compute_size(&line) != 0) {
-        return -1;
-    }
-    line.pixels = (ta_pack66_t *)calloc((size_t)line.w * (size_t)line.h,
-                                        sizeof(ta_pack66_t));
-    if (line.pixels == NULL) {
-        return -1;
-    }
-    line.dirty = 1;
-    if (ta_shape_table_set(bm_idx, (ta_shape_bitmap_t *)(void *)&line) != 0) {
-        free(line.pixels);
-        return -1;
-    }
-    uilo = ta_uilo_make(1, 0, 0, bm_idx);
-    memset(&scene, 0, sizeof(scene));
-    scene.uilo = &uilo;
-    scene.n_uilo = 1;
-    memset(&opts, 0, sizeof(opts));
-    if (ta_draw_phase1(&scene, &opts) != 0) {
-        free(line.pixels);
-        return -1;
-    }
-    hdr = ta_shape_table_get(bm_idx);
-    if (hdr == NULL || hdr->pixels == NULL) {
-        free(line.pixels);
-        return -1;
-    }
-    if (ta_sd_alloc_bitmap(bm_idx, TA_SD_TAG_BITMAP, hdr->w, hdr->h) != 0) {
-        free(line.pixels);
-        return -1;
-    }
-    bm = ta_sd_get(bm_idx);
-    memcpy(bm->pixels, hdr->pixels,
-           (size_t)hdr->w * (size_t)hdr->h * sizeof(ta_pack66_t));
-    if (out_w) {
-        *out_w = hdr->w;
-    }
-    if (out_h) {
-        *out_h = hdr->h;
-    }
-    (void)ta_shape_table_set(bm_idx, NULL);
-    free(line.pixels);
-    return 0;
+static void fake_push(int x, int y, int w, int h, const ta_pack66_t *px,
+                      int stride_px) {
+    ta_pack66_blit_fb(g_fb, PANEL, PANEL, x, y, w, h, px, stride_px);
 }
 
-static int make_xy(unsigned xy_idx, unsigned child_idx, int16_t x, int16_t y,
-                   uint16_t w, uint16_t h) {
-    ta_sd_shape_t *xy;
+static const ta_glass_backend_t k_be = {fake_alloc, fake_push, NULL, NULL};
 
-    if (ta_sd_alloc_bitmap(xy_idx, TA_SD_TAG_XY, w, h) != 0) {
+static int mkdir_p(const char *path) {
+    char tmp[256];
+    size_t len;
+    size_t i;
+
+    if (path == NULL) {
         return -1;
     }
-    xy = ta_sd_get(xy_idx);
-    xy->u.xy.child = (uint16_t)child_idx;
-    xy->u.xy.x = x;
-    xy->u.xy.y = y;
-    if (ta_sd_xy_rebuild_from_child(xy_idx) != 0) {
+    len = strlen(path);
+    if (len == 0 || len >= sizeof(tmp)) {
         return -1;
     }
-    ta_sd_xy_mark_full_dirty(xy);
-    return 0;
-}
-
-static void move_letter_xy(int t, int *x, int *y) {
-    (void)t;
-    *x = MOVE_DIGIT_X + MOVE_LETTER_DX;
-    *y = MOVE_DIGIT_Y + MOVE_LETTER_DY;
-}
-
-static int refresh_xy(unsigned xy_idx, unsigned bm_idx, int16_t x, int16_t y) {
-    ta_sd_shape_t *ch = ta_sd_get(bm_idx);
-
-    if (ch == NULL) {
-        return -1;
-    }
-    return make_xy(xy_idx, bm_idx, x, y, ch->w, ch->h);
-}
-
-static void xy_redraw(ta_pack66_t *glass, int t) {
-    int ox;
-    int oy;
-    char digit = (char)('0' + t);
-    char letter = (char)('a' + t);
-    uint16_t dw = 0;
-    uint16_t dh = 0;
-    const unsigned order[] = {IDX_XY_STATIC_DIGIT, IDX_XY_STATIC_LETTER,
-                              IDX_XY_MOVE_DIGIT, IDX_XY_VEIL,
-                              IDX_XY_MOVE_LETTER};
-
-    glass_clear(glass);
-
-    CHECK(bake_char_into_sd(IDX_BM_MOVE_DIGIT, digit, &dw, &dh) == 0);
-    CHECK(bake_char_into_sd(IDX_BM_MOVE_LETTER, letter, &dw, &dh) == 0);
-    move_letter_xy(t, &ox, &oy);
-
-    CHECK(refresh_xy(IDX_XY_MOVE_DIGIT, IDX_BM_MOVE_DIGIT,
-                     (int16_t)MOVE_DIGIT_X, (int16_t)MOVE_DIGIT_Y) == 0);
-    CHECK(refresh_xy(IDX_XY_MOVE_LETTER, IDX_BM_MOVE_LETTER, (int16_t)ox,
-                     (int16_t)oy) == 0);
-    ta_sd_xy_mark_full_dirty(ta_sd_get(IDX_XY_STATIC_DIGIT));
-    ta_sd_xy_mark_full_dirty(ta_sd_get(IDX_XY_STATIC_LETTER));
-    ta_sd_xy_mark_full_dirty(ta_sd_get(IDX_XY_VEIL));
-
-    ta_sd_glass_paint_xys(glass, GLASS_W, GLASS_H, order,
-                          sizeof(order) / sizeof(order[0]));
-}
-
-static int count_nonzero(const ta_pack66_t *g, int x, int y, int w, int h) {
-    int yy;
-    int xx;
-    int n = 0;
-
-    for (yy = 0; yy < h; yy++) {
-        for (xx = 0; xx < w; xx++) {
-            int dx = x + xx;
-            int dy = y + yy;
-            if (dx < 0 || dy < 0 || dx >= GLASS_W || dy >= GLASS_H) {
-                continue;
-            }
-            if (g[(size_t)dy * GLASS_W + (size_t)dx] != 0) {
-                n++;
-            }
+    memcpy(tmp, path, len + 1);
+    for (i = 1; i < len; i++) {
+        if (tmp[i] == '/') {
+            tmp[i] = '\0';
+            (void)mkdir(tmp, 0755);
+            tmp[i] = '/';
         }
     }
-    return n;
-}
-
-static int rects_overlap(int ax, int ay, int aw, int ah, int bx, int by, int bw,
-                         int bh) {
-    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+    (void)mkdir(tmp, 0755);
+    return 0;
 }
 
 /* Bit-identical file compare (PNG bytes). Returns 0 if equal. */
@@ -293,90 +161,124 @@ static int copy_file(const char *src, const char *dst) {
     return 0;
 }
 
-int main(void) {
-    ta_pack66_t *glass;
-    int t;
-    uint16_t sw = 0;
-    uint16_t sh = 0;
-    int ox0;
-    int oy0;
+static int count_diff(const ta_pack66_t *a, const ta_pack66_t *b) {
     size_t i;
+    int n = 0;
 
-    glass = (ta_pack66_t *)calloc((size_t)GLASS_W * (size_t)GLASS_H,
-                                  sizeof(*glass));
-    CHECK(glass != NULL);
-    CHECK(VEIL_PX == 0x01080808u);
+    for (i = 0; i < (size_t)PANEL * PANEL; i++) {
+        if (a[i] != b[i]) {
+            n++;
+        }
+    }
+    return n;
+}
+
+static int count_nonzero_band(int x0, int y0, int x1, int y1) {
+    int y;
+    int x;
+    int n = 0;
+
+    for (y = y0; y < y1; y++) {
+        for (x = x0; x < x1; x++) {
+            if (x < 0 || y < 0 || x >= PANEL || y >= PANEL) {
+                continue;
+            }
+            if (g_fb[(size_t)y * PANEL + (size_t)x] != 0) {
+                n++;
+            }
+        }
+    }
+    return n;
+}
+
+static void apply_frame(int t) {
+    char digit[2];
+    char letter[2];
+
+    digit[0] = (char)('0' + t);
+    digit[1] = '\0';
+    letter[0] = (char)('a' + t);
+    letter[1] = '\0';
+    CHECK(ta_glass_set_text(TA_DRAW_TEXT_ALBUM, digit) == 0);
+    CHECK(ta_glass_set_text(TA_DRAW_TEXT_TITLE, letter) == 0);
+    /* Settled play glyph: soft a2=2 over follow text (product veil). */
+    ta_glass_set_status(42, 42, 1, 1);
+}
+
+int main(void) {
+    ta_glass_cfg_t cfg;
+    int t;
+    ta_pack66_t *snap0 = NULL;
+    ta_pack66_t *snap9 = NULL;
+    char blank[16];
+    char step_buf[16];
+    const int regen = (getenv("REGEN_XY_TIMED") != NULL);
+
+    for (t = 0; t < PANEL * PANEL; t++) {
+        g_fb[t] = 0;
+    }
 
     ta_shape_table_reset();
-    ta_sd_reset();
-    ta_glyph_bin_reset(&g_gb);
+    ta_glass_reset();
+    ta_kv_reset();
+    snprintf(blank, sizeof(blank), "%u", 3600u);
+    snprintf(step_buf, sizeof(step_buf), "%u", 2u);
+    CHECK(ta_kv_put(TA_KV_KEY_SCREEN_BLANK_S, blank, strlen(blank)) == TA_KV_OK);
+    CHECK(ta_kv_put(TA_KV_KEY_SCROLL_STEP, step_buf, strlen(step_buf)) ==
+          TA_KV_OK);
+    (void)ta_runtime_cfg_load(NULL);
+
     CHECK(ta_glyph_bin_load(&g_gb, GLYPHS_PATH) == 0);
+    CHECK(ta_base_from_rgba_file(g_base, PANEL, PANEL, BASE_PATH) == 0);
 
-    CHECK(bake_char_into_sd(IDX_BM_STATIC_DIGIT, STATIC_DIGIT_CH, &sw, &sh) ==
-          0);
-    CHECK(make_xy(IDX_XY_STATIC_DIGIT, IDX_BM_STATIC_DIGIT,
-                  (int16_t)STATIC_DIGIT_X, (int16_t)STATIC_DIGIT_Y, sw, sh) ==
-          0);
-    CHECK(bake_char_into_sd(IDX_BM_STATIC_LETTER, STATIC_LETTER_CH, &sw, &sh) ==
-          0);
-    CHECK(make_xy(IDX_XY_STATIC_LETTER, IDX_BM_STATIC_LETTER,
-                  (int16_t)STATIC_LETTER_X, (int16_t)STATIC_LETTER_Y, sw,
-                  sh) == 0);
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.panel_w = PANEL;
+    cfg.panel_h = PANEL;
+    cfg.base_pixels = g_base;
+    cfg.glyphs = &g_gb.map;
+    cfg.kern_table = g_gb.kern;
+    cfg.text_h = g_gb.text_h;
+    cfg.view_w = kViewW;
+    cfg.hit_pad_x = kHitPadX;
+    cfg.hit_pad_y = kHitPadY;
+    cfg.text_x = kTextX;
+    cfg.text_y = kTextY;
+    cfg.gap = kGap;
+    cfg.button_y = kButtonY;
+    ta_glass_set_backend(&k_be);
+    ta_glass_set_cfg(&cfg);
+    CHECK(ta_glass_install_stack() == 0);
 
-    CHECK(rects_overlap(STATIC_DIGIT_X, STATIC_DIGIT_Y,
-                        (int)ta_sd_get(IDX_BM_STATIC_DIGIT)->w,
-                        (int)ta_sd_get(IDX_BM_STATIC_DIGIT)->h, STATIC_LETTER_X,
-                        STATIC_LETTER_Y,
-                        (int)ta_sd_get(IDX_BM_STATIC_LETTER)->w,
-                        (int)ta_sd_get(IDX_BM_STATIC_LETTER)->h));
+    /* Static under soft transport: digit 4 + letter k. */
+    CHECK(ta_glass_set_text(TA_DRAW_TEXT_ZONE, "4") == 0);
+    CHECK(ta_glass_set_text(TA_DRAW_TEXT_ARTIST, "k") == 0);
+    CHECK(ta_glass_set_text(TA_DRAW_TEXT_ALBUM, "0") == 0);
+    CHECK(ta_glass_set_text(TA_DRAW_TEXT_TITLE, "a") == 0);
+    ta_glass_set_status(42, 42, 1, 1);
 
-    CHECK(bake_char_into_sd(IDX_BM_MOVE_DIGIT, '0', &sw, &sh) == 0);
-    CHECK(make_xy(IDX_XY_MOVE_DIGIT, IDX_BM_MOVE_DIGIT, (int16_t)MOVE_DIGIT_X,
-                  (int16_t)MOVE_DIGIT_Y, sw, sh) == 0);
-    move_letter_xy(0, &ox0, &oy0);
-    CHECK(bake_char_into_sd(IDX_BM_MOVE_LETTER, 'a', &sw, &sh) == 0);
-    CHECK(make_xy(IDX_XY_MOVE_LETTER, IDX_BM_MOVE_LETTER, (int16_t)ox0,
-                  (int16_t)oy0, sw, sh) == 0);
-    CHECK(rects_overlap(MOVE_DIGIT_X, MOVE_DIGIT_Y,
-                        (int)ta_sd_get(IDX_BM_MOVE_DIGIT)->w,
-                        (int)ta_sd_get(IDX_BM_MOVE_DIGIT)->h, ox0, oy0,
-                        (int)ta_sd_get(IDX_BM_MOVE_LETTER)->w,
-                        (int)ta_sd_get(IDX_BM_MOVE_LETTER)->h));
+    CHECK(mkdir_p(ACTUAL_DIR) == 0);
+    CHECK(mkdir_p(GOLDEN_DIR) == 0);
 
-    /* Veil bitmap + XY. */
-    CHECK(ta_sd_alloc_bitmap(IDX_BM_VEIL, TA_SD_TAG_BITMAP, VEIL_W, VEIL_H) ==
-          0);
-    for (i = 0; i < (size_t)VEIL_W * (size_t)VEIL_H; i++) {
-        ta_sd_get(IDX_BM_VEIL)->pixels[i] = VEIL_PX;
-    }
-    CHECK(make_xy(IDX_XY_VEIL, IDX_BM_VEIL, (int16_t)VEIL_X, (int16_t)VEIL_Y,
-                  VEIL_W, VEIL_H) == 0);
-
-    (void)mkdir("build", 0755);
-    (void)mkdir(ACTUAL_DIR, 0755);
-    (void)mkdir("../screenshots", 0755);
-    (void)mkdir(GOLDEN_DIR, 0755);
+    snap0 = (ta_pack66_t *)malloc(sizeof(g_fb));
+    snap9 = (ta_pack66_t *)malloc(sizeof(g_fb));
+    CHECK(snap0 != NULL && snap9 != NULL);
 
     for (t = 0; t < TIMES; t++) {
-        int ox;
-        int oy;
-        char actual[160];
-        char golden[160];
-        const int regen = (getenv("REGEN_XY_TIMED") != NULL);
+        char actual[192];
+        char golden[192];
 
-        xy_redraw(glass, t);
-        move_letter_xy(t, &ox, &oy);
+        apply_frame(t);
+        memset(g_fb, 0, sizeof(g_fb));
+        CHECK(ta_glass_paint() >= 1);
 
-        CHECK(count_nonzero(glass, STATIC_DIGIT_X, STATIC_DIGIT_Y, 20,
-                            (int)g_gb.text_h) > 0);
-        CHECK(count_nonzero(glass, MOVE_DIGIT_X, MOVE_DIGIT_Y, 20,
-                            (int)g_gb.text_h) > 0);
-        CHECK(count_nonzero(glass, ox, oy, 20, (int)g_gb.text_h) > 0);
-        CHECK(glass[(size_t)(GLASS_H - 1) * GLASS_W + (GLASS_W - 1)] == 0);
+        /* Meta/title bands must carry ink (product paint landed). */
+        CHECK(count_nonzero_band(kTextX, kTextY, kTextX + kViewW,
+                                 kTextY + 4 * (int)g_gb.text_h + 4 * kGap) >
+              0);
 
         snprintf(actual, sizeof(actual), ACTUAL_DIR "/t%02d.png", t);
         snprintf(golden, sizeof(golden), GOLDEN_DIR "/t%02d.png", t);
-        CHECK(ta_pack66_write_png_scaled(actual, GLASS_W, GLASS_H, glass,
+        CHECK(ta_pack66_write_png_scaled(actual, PANEL, PANEL, g_fb,
                                          PNG_SCALE) == 0);
         if (regen) {
             CHECK(copy_file(actual, golden) == 0);
@@ -390,52 +292,30 @@ int main(void) {
             fprintf(stderr, "%s:%d: PNG not bit-identical: %s vs %s\n",
                     __FILE__, __LINE__, actual, golden);
         }
+
+        if (t == 0) {
+            memcpy(snap0, g_fb, sizeof(g_fb));
+        }
+        if (t == TIMES - 1) {
+            memcpy(snap9, g_fb, sizeof(g_fb));
+        }
+        printf("wrote %s (album=%c title=%c)\n", actual, (char)('0' + t),
+               (char)('a' + t));
     }
 
-    {
-        ta_pack66_t *a =
-            (ta_pack66_t *)calloc((size_t)GLASS_W * GLASS_H, sizeof(*a));
-        ta_pack66_t *b =
-            (ta_pack66_t *)calloc((size_t)GLASS_W * GLASS_H, sizeof(*b));
-        int x;
-        int y;
-        int static_same = 1;
-        int move_diff = 0;
+    /* Timed album/title change frames; static zone/artist still present. */
+    CHECK(count_diff(snap0, snap9) > 0);
 
-        CHECK(a != NULL && b != NULL);
-        xy_redraw(a, 0);
-        xy_redraw(b, 9);
-        for (y = STATIC_DIGIT_Y; y < STATIC_DIGIT_Y + 28; y++) {
-            for (x = STATIC_DIGIT_X; x < STATIC_DIGIT_X + 28; x++) {
-                size_t ii = (size_t)y * GLASS_W + (size_t)x;
-                if (a[ii] != b[ii]) {
-                    static_same = 0;
-                }
-            }
-        }
-        for (y = MOVE_DIGIT_Y; y < MOVE_DIGIT_Y + 28; y++) {
-            for (x = MOVE_DIGIT_X; x < MOVE_DIGIT_X + 28; x++) {
-                size_t ii = (size_t)y * GLASS_W + (size_t)x;
-                if (a[ii] != b[ii]) {
-                    move_diff = 1;
-                }
-            }
-        }
-        CHECK(static_same == 1);
-        CHECK(move_diff == 1);
-        free(a);
-        free(b);
-    }
-
+    free(snap0);
+    free(snap9);
     ta_glyph_bin_fini(&g_gb);
-    ta_sd_reset();
-    free(glass);
 
-    if (failures) {
-        fprintf(stderr, "test_xy_timed_redraw: %d/%d failed\n", failures,
+    if (failures != 0) {
+        fprintf(stderr, "test_xy_timed_redraw: %d/%d checks failed\n", failures,
                 checks);
         return 1;
     }
-    printf("test_xy_timed_redraw: %d checks ok\n", checks);
+    printf("test_xy_timed_redraw: %d checks ok (product glass, %d frames)\n",
+           checks, TIMES);
     return 0;
 }

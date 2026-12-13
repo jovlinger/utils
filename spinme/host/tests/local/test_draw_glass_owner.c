@@ -318,15 +318,16 @@ int main(void) {
     CHECK(pump() == 1);
     CHECK(strcmp(ta_glass_text(TA_DRAW_TEXT_ARTIST), "abc") == 0);
 
-    /* 7. Cadence: first tick may paint clock; same second is quiet. */
+    /* 7. Cadence: app ta_ws_update (clock + title scroll). Long title
+     * advances Viewport.ox each tick, so paint may push every cadence. */
     gen = g_paint_gen;
     CHECK(post_draw_update(TA_DRAW_UPD_CADENCE) == 0);
     CHECK(pump() == 1);
-    CHECK(g_paint_gen >= gen);
+    CHECK(g_paint_gen > gen);
     gen = g_paint_gen;
     CHECK(post_draw_update(TA_DRAW_UPD_CADENCE) == 0);
     CHECK(pump() == 1);
-    CHECK(g_paint_gen == gen);
+    CHECK(g_paint_gen > gen);
 
     /* 8. Idle -> backlight off; dark keeps dirty; dark tap only wakes. */
     for (i = 0; i < TA_GLASS_SCREEN_OFF_S; i++) {

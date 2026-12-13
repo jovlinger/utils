@@ -1,7 +1,9 @@
-/* update marks defs/dirty and shadow-propagates without rewriting pixels. */
+/* update marks defs/dirty and shadow-propagates without rewriting pixels.
+ * Represent-time lives in Waveshare app ta_ws_ui (library is walk-only). */
 #include "ta_draw_update.h"
 #include "ta_shape_l2r.h"
 #include "ta_uilayout.h"
+#include "ta_ws_ui.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -66,11 +68,11 @@ int main(void) {
 
     memset(nodes, 0, sizeof(nodes));
     nodes[0].shape_idx = 10;
-    nodes[0].update_enum = TA_UPD_REPRESENT_TIME;
+    nodes[0].update_enum = (uint8_t)TA_WS_UPD_REPRESENT_TIME;
     nodes[0].shadow_higher = shadow;
     nodes[0].shadow_n = 1;
     nodes[1].shape_idx = 20;
-    nodes[1].update_enum = TA_UPD_NOOP;
+    nodes[1].update_enum = (uint8_t)TA_WS_UPD_NOOP;
 
     memset(&scene, 0, sizeof(scene));
     scene.uilo = uilo;
@@ -82,7 +84,12 @@ int main(void) {
     }
     memcpy(scene.clock_hhmmss, "12:34:56", 9);
 
-    CHECK(ta_draw_update(&scene) == 0);
+    {
+        ta_ws_update_ctx_t ws;
+
+        memset(&ws, 0, sizeof(ws));
+        CHECK(ta_draw_update(&scene, ta_ws_update_node, &ws) == 0);
+    }
     CHECK(clock.dirty == 1);
     CHECK(chrome.dirty == 1);
     CHECK(ta_uilo_dirty(uilo[0]) == 1);

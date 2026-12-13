@@ -108,12 +108,13 @@ float ta_sd_badness_slack(const ta_sd_shape_t *s);
 size_t ta_sd_format_badness_report(char *dst, size_t cap);
 
 /*
- * pack66 blend for glass write:
- * - TA_PACK66_TRANSPARENT => skip (transparent hole)
- * - a2==0 and word!=0 => clamped additive per channel (no shift)
- * - a2 1..2 => src-over; a2==3 => copy
+ * pack66 blend (one rule for all pixmaps):
+ * - TRANSPARENT (0,0,0,a2=0) only => skip
+ * - a2==0 and RGB nonzero => clamped additive (not used by glyphs)
+ * - a2 1 / 2 / 3 => 25% / 50% / 100% src-over (glyph AA, chrome, shapes)
+ * - dst TRANSPARENT => keep src (do not resolve soft a2 vs black)
+ * Album art is a2=3; glyphs emit TRANSPARENT holes + a2 1..3 ink only.
  */
-/* Raw pack66 word (allows a2==0 nonzero RGB for additive). */
 ta_pack66_t ta_sd_word(uint8_t r6, uint8_t g6, uint8_t b6, uint8_t a2);
 
 ta_pack66_t ta_sd_blend(ta_pack66_t dst, ta_pack66_t src);
