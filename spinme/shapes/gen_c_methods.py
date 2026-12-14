@@ -17,12 +17,14 @@ from shapes.l2r import (
     L2RShape,
     shapepack_encode,
 )
+from shapes.recolor import RecolorShape
 from shapes.viewport import ViewportMotion, ViewportShape
 
 _GENERATED_DIR: Path = Path(__file__).resolve().parent / "generated"
 _DEFAULT_VIEWPORT_OUT: Path = _GENERATED_DIR / "viewport_methods.gen.c"
 _DEFAULT_BITMAP_OUT: Path = _GENERATED_DIR / "bitmap_methods.gen.c"
 _DEFAULT_L2R_OUT: Path = _GENERATED_DIR / "l2r_methods.gen.c"
+_DEFAULT_RECOLOR_OUT: Path = _GENERATED_DIR / "recolor_methods.gen.c"
 
 
 def bitmap_body_fixture() -> BitMapShape:
@@ -60,6 +62,22 @@ def l2r_body_fixture() -> L2RShape:
         pack=words,
         kernings=[1, -1, 0],
         n_items=3,
+    )
+
+
+def recolor_body_fixture() -> RecolorShape:
+    """C test_shape_recolor analog: 2x2 dest, white->red, child_idx=1."""
+    return RecolorShape(
+        w=2,
+        h=2,
+        pixels=[0, 0, 0, 0],
+        child_idx=1,
+        from_r6=0x3F,
+        from_g6=0x3F,
+        from_b6=0x3F,
+        to_r6=0x3F,
+        to_g6=0,
+        to_b6=0,
     )
 
 
@@ -134,6 +152,24 @@ def render_l2r_methods() -> str:
     return "\n".join(parts)
 
 
+def render_recolor_methods() -> str:
+    rc: RecolorShape = recolor_body_fixture()
+    parts: list[str] = _preamble(
+        "RecolorShape methods: 1:1 with Python RecolorShape.update / draw."
+    )
+    parts.extend(
+        [
+            rc.struct_c().rstrip(),
+            "",
+            rc.update_c().rstrip(),
+            "",
+            rc.draw_c().rstrip(),
+            "",
+        ]
+    )
+    return "\n".join(parts)
+
+
 def render_methods() -> str:
     """Alias for viewport gen (backward compat for tests)."""
     return render_viewport_methods()
@@ -177,6 +213,8 @@ def main(argv: list[str] | None = None) -> int:
             text = render_bitmap_methods()
         elif name.startswith("l2r"):
             text = render_l2r_methods()
+        elif name.startswith("recolor"):
+            text = render_recolor_methods()
         else:
             text = render_viewport_methods()
         return _write_or_check(args.output, text, args.check)
@@ -190,7 +228,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     if rc != 0:
         return rc
-    return _write_or_check(_DEFAULT_L2R_OUT, render_l2r_methods(), args.check)
+    rc = _write_or_check(_DEFAULT_L2R_OUT, render_l2r_methods(), args.check)
+    if rc != 0:
+        return rc
+    return _write_or_check(
+        _DEFAULT_RECOLOR_OUT, render_recolor_methods(), args.check
+    )
 
 
 if __name__ == "__main__":

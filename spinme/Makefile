@@ -26,13 +26,15 @@ BUILD_DIR := $(ROOT)/build
 SHAPES_GEN := \
 	$(ROOT)/shapes/generated/viewport_methods.gen.c \
 	$(ROOT)/shapes/generated/bitmap_methods.gen.c \
-	$(ROOT)/shapes/generated/l2r_methods.gen.c
+	$(ROOT)/shapes/generated/l2r_methods.gen.c \
+	$(ROOT)/shapes/generated/recolor_methods.gen.c
 SHAPES_GEN_DEPS := \
 	$(ROOT)/shapes/gen_c_methods.py \
 	$(ROOT)/shapes/emitters_c.py \
 	$(ROOT)/shapes/viewport.py \
 	$(ROOT)/shapes/bitmap.py \
 	$(ROOT)/shapes/l2r.py \
+	$(ROOT)/shapes/recolor.py \
 	$(ROOT)/shapes/pack66.py \
 	$(ROOT)/shapes/shape.py \
 	$(ROOT)/shapes/constants.py
@@ -62,6 +64,7 @@ test-shapes: $(SHAPES_GEN)
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_viewport_shape.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_bitmap_shape.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_l2r_shape.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_recolor_shape.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_pack66.py
 	cd "$(ROOT)" && PYTHONPATH=. python3 ./shapes/gen_c_methods.py --check
 

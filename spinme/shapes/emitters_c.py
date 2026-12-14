@@ -1,8 +1,8 @@
 """C emitters bound onto shape classes as update_c / draw_c.
 
-Class defs load this module (see viewport.py, bitmap.py, l2r.py) so
-emitted C is not defined next to the Python update/draw bodies. Make
-depends on this file to regen shapes/generated/*.gen.c.
+Class defs load this module (see viewport.py, bitmap.py, l2r.py,
+recolor.py) so emitted C is not defined next to the Python update/draw
+bodies. Make depends on this file to regen shapes/generated/*.gen.c.
 """
 
 from __future__ import annotations
@@ -240,3 +240,68 @@ def install_l2r(cls: Type[Any]) -> None:
     """Bind C emitters onto L2RShape as update_c / draw_c."""
     cls.update_c = l2r_update_c
     cls.draw_c = l2r_draw_c
+
+
+def recolor_update_c(self: Any) -> str:
+    """Emit RecolorShape_update -- 1:1 with Python RecolorShape.update.
+
+    Static remap: clears dirty on entry; time_millis does not mutate fields.
+    """
+    return (
+        "/* RecolorShape_update -- 1:1 with Python RecolorShape.update.\n"
+        " * Zero Python runtime. self is a pointer into the static 10-bit\n"
+        f" * idx table (TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
+        f" * This instance: w={self.w} h={self.h} child_idx={self.child_idx}\n"
+        f" * from=({self.from_r6},{self.from_g6},{self.from_b6})"
+        f" to=({self.to_r6},{self.to_g6},{self.to_b6}).\n"
+        " * Static from/to remap: no time-driven field changes.\n"
+        " * Dirty: cleared on entry. No bool return.\n"
+        " */\n"
+        "#define RecolorShape_enum_value 6  "
+        "/* TA_SHAPE_TAG_RECOLOR; Class.enum_value */\n"
+        "\n"
+        "void RecolorShape_update(void *self, uint32_t time_millis)\n"
+        "{\n"
+        "    RecolorShape_struct *rc;\n"
+        "\n"
+        "    (void)time_millis;\n"
+        "    rc = (RecolorShape_struct *)self;\n"
+        "    if (rc == NULL || rc->tag != RecolorShape_enum_value) {\n"
+        "        return;\n"
+        "    }\n"
+        "    rc->dirty = 0;\n"
+        "}\n"
+    )
+
+
+def recolor_draw_c(self: Any) -> str:
+    """Emit RecolorShape_draw -- 1:1 with Python RecolorShape.draw."""
+    return (
+        "/* RecolorShape_draw -- 1:1 with Python RecolorShape.draw.\n"
+        " * No time_millis. Full bake twin remains C ta_shape_recolor_bake.\n"
+        " * Bbox/higher-Z skip stub (same contract as Viewport).\n"
+        " * Dirty is cleared at end of the draw phase.\n"
+        " */\n"
+        "#ifndef RecolorShape_enum_value\n"
+        "#define RecolorShape_enum_value 6  "
+        "/* TA_SHAPE_TAG_RECOLOR; Class.enum_value */\n"
+        "#endif\n"
+        "\n"
+        "void RecolorShape_draw(void *self)\n"
+        "{\n"
+        "    RecolorShape_struct *rc;\n"
+        "\n"
+        "    rc = (RecolorShape_struct *)self;\n"
+        "    if (rc == NULL || rc->tag != RecolorShape_enum_value) {\n"
+        "        return;\n"
+        "    }\n"
+        "    /* Bbox skip stub: whole-shape bbox vs higher-Z overlap. */\n"
+        "    rc->dirty = 0;\n"
+        "}\n"
+    )
+
+
+def install_recolor(cls: Type[Any]) -> None:
+    """Bind C emitters onto RecolorShape as update_c / draw_c."""
+    cls.update_c = recolor_update_c
+    cls.draw_c = recolor_draw_c
