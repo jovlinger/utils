@@ -1,5 +1,7 @@
 #include "ta_pack66_png.h"
 
+#include "ta_shape_draw.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,28 +9,6 @@
 
 static uint8_t expand6(uint8_t v6) {
     return (uint8_t)((v6 * 255u) / 63u);
-}
-
-/* a2 src-over into an already-populated pack66 fb (resolved a=3). */
-static ta_pack66_t blend_a2_pack(ta_pack66_t dst, ta_pack66_t src) {
-    uint8_t sr, sg, sb, sa;
-    uint8_t dr, dg, db, da;
-    unsigned inv;
-
-    ta_unpack66(src, &sr, &sg, &sb, &sa);
-    if (sa == 0) {
-        return dst;
-    }
-    if (sa >= 3) {
-        return src;
-    }
-    ta_unpack66(dst, &dr, &dg, &db, &da);
-    (void)da;
-    inv = 3u - (unsigned)sa;
-    return ta_pack66_rgba(
-        (uint8_t)(((unsigned)sr * sa + (unsigned)dr * inv) / 3u),
-        (uint8_t)(((unsigned)sg * sa + (unsigned)dg * inv) / 3u),
-        (uint8_t)(((unsigned)sb * sa + (unsigned)db * inv) / 3u), 3);
 }
 
 void ta_pack66_blit_fb(ta_pack66_t *fb, uint16_t panel_w, uint16_t panel_h,
@@ -50,23 +30,15 @@ void ta_pack66_blit_fb(ta_pack66_t *fb, uint16_t panel_w, uint16_t panel_h,
         for (col = 0; col < w; col++) {
             int dx = x + col;
             size_t di;
-            uint8_t r, g, b, a;
             ta_pack66_t p;
 
             if (dx < 0 || dx >= (int)panel_w) {
                 continue;
             }
             p = src[(size_t)row * (size_t)stride_px + (size_t)col];
-            ta_unpack66(p, &r, &g, &b, &a);
-            if (a == 0) {
-                continue;
-            }
+            /* TRANSPARENT skip; a2=0+RGB additive; a2 1..3 AA over. */
             di = (size_t)dy * (size_t)panel_w + (size_t)dx;
-            if (a >= 3) {
-                fb[di] = p;
-            } else {
-                fb[di] = blend_a2_pack(fb[di], p);
-            }
+            fb[di] = ta_sd_blend(fb[di], p);
         }
     }
 }

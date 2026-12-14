@@ -36,7 +36,8 @@ static void fake_push(int x, int y, int w, int h, const ta_pack66_t *px,
     ta_pack66_blit_fb(g_fb, PANEL, PANEL, x, y, w, h, px, stride_px);
 }
 
-static const ta_glass_backend_t k_be = {fake_alloc, fake_push, NULL, NULL};
+static const ta_glass_backend_t k_be = {fake_alloc, fake_push, NULL, NULL,
+                                        NULL};
 
 static int split_album_dir(const char *name, char *artist, size_t artist_cap,
                            char *album, size_t album_cap) {

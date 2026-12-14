@@ -39,8 +39,9 @@ that band.
 
 **Pipeline (`ta_glass_paint`), ordered so the user never sees a half frame:**
 
-1. **`ta_draw_update`** -- set dirty flags / defs only. Never rewrites
-   `*pixels`. Clock digit packs may change here without touching glass.
+1. **`ta_draw_update` (library walker)** + **`ta_ws_update_node` (app)** --
+   defs + dirty only; never rewrites `*pixels`. Library walks nodes;
+   Waveshare `switch (update_enum)` owns clock represent and title scroll.
 2. **`ta_draw_phase1`** -- farthest -> nearest, rebuild dirty **local**
    pixmaps only. Text paper is transparent: each dirty L2R/Viewport
    composites the matching crop of the base (artwork) under glyphs
@@ -50,17 +51,22 @@ that band.
    exterior push list; clear dirty bits.
 4. **Execute pushes farthest-first** so a farther rect never overwrites a
    nearer one already on glass.
-5. **TRANSPORT / NAV** never push a base-only wipe. `ta_stack_compose`
-   builds one scratch: base crop + follow text under the icon + icon with
-   pack66 `over`, then one bounding-rect `push_rect` of that exterior.
+5. **TRANSPORT / NAV / TITLE** never push a base-only wipe over farther
+   follow ink. `ta_stack_compose` builds one scratch: base crop + follow
+   layers under the exterior + top shape with pack66 `over`, then one
+   bounding-rect `push_rect`. TITLE bakes on transparent paper
+   (`viewport_no_base`) because it sits on the transport band and overlaps
+   META album/artist.
 6. **Non-zero SwapShape page** short-circuits follow chrome: one full-panel
    push of the active child bitmap (`g.swap.active != 0`).
 
-**Alpha:** pack66 `A2` -- 0 skip, 1..2 blend, 3 opaque. `over` runs in the
-local pixmap or compose scratch **before** the band sees bytes, so the
-panel gets already-resolved RGB (device path still pack66 until the
-driver expands). Pending vs settled chrome uses a2=1 vs a2=2 so track text
-shows through strokes without a second full-panel pass.
+**Alpha:** one blend for all pixmaps. Exactly one hole:
+`TRANSPARENT` = RGB 0,0,0 and a2=0. Nonzero RGB with a2=0 is clamped
+additive (not used by glyphs). a2 **1 / 2 / 3** = **25% / 50% / 100%**
+src-over (glyph AA, chrome, shapes). Album art is a2=3. Soft a2 must not
+resolve against transparent paper (black fringes). `over` runs in the local
+pixmap or compose scratch before the band sees bytes. Pending vs settled
+chrome uses a2=1 vs a2=2 so track text shows through strokes.
 
 **Dirty policy:** a dirty base dirties everything above it (z+). Unchanged
 cadence updates that do not mark dirty do not push. Idle backlight-off
@@ -70,8 +76,10 @@ skips paints entirely; wake marks all dirty once and repaints.
 into the SRAM band (or finish the span) then release. ISR never paints.
 
 **Host checks:** `test_draw_glass_contract`, `test_draw_glass_owner`,
-`test_under_image`, `test_xy_timed_redraw` (bit-identical RLC path),
-`test_screenshots` (pixel RGB goldens).
+`test_under_image`, `tests/ui` pytest + `build/test_driver` (product timed paint
+goldens / compose nests; stdin commands, stdout PNG paths; title ox from
+`clock` ms + `update`), `test_screenshots` (pixel RGB goldens, still a C CHECK
+binary).
 
 ### Generation tags (as-built)
 
@@ -82,6 +90,7 @@ into the SRAM band (or finish the span) then release. ISR never paints.
 | `TA_SHAPE_TAG_VIEWPORT` | 3 | `ta_shape_viewport_t` | Window over a child; `ox`/`oy` scroll |
 | `TA_SHAPE_TAG_SWAP` | 4 | `ta_shape_swap_t` | N same-size children (`TA_SWAP_MAX` 8); show exactly one `active` |
 | `TA_SHAPE_TAG_T2B` | 5 | `ta_shape_t2b_t` | Top-to-bottom stack; LEFT/CENTER/RIGHT justify; optional circle-edge radius |
+| `TA_SHAPE_TAG_RECOLOR` | 6 | `ta_shape_recolor_t` | Wrap a child; remap exact from RGB -> to RGB; keep a2 |
 
 Under-image / album art is a **BitMap** used as the panel base. **Text is not
 a Shape:** `ta_text_build` builds an L2R; the follow meta column packs
@@ -621,14 +630,14 @@ ta_follow_chrome_place(&chrome, &m);
 Shapes do not hold function pointers. Interactive slots carry `fn_enum`;
 `ta_wire_touch` / `ta_wire_rotary` switch on it.
 
-### XY / RLC helpers (`ta_shape_draw`, test-only)
+### XY / RLC helpers (`ta_shape_draw`, mechanism-only)
 
-Follow product paint does **not** require XYShape. Host tests still use
-`TA_SD_TAG_XY` + per-row RLC (`mark_full`, `derive_rlc`, `blit_glass`,
-badness) to exercise the optional band path (`test_xy_timed_redraw`,
-`test_shape_draw`, `test_rlc_badness`). Product bounding-rect paint shipped
-on `todo:15ee6723` (done); deleting the unused RLC trailer APIs later is
-optional cleanup, not required for glass correctness.
+Follow product paint does **not** require XYShape. Layout / golden demos
+paint only through `ta_glass_paint`. `TA_SD_TAG_XY` + per-row RLC remain
+as mechanism unit coverage in `test_shape_draw` and `test_rlc_badness`
+(API contracts, not a parallel render path). Product bounding-rect paint
+shipped on `todo:15ee6723` (done); deleting unused RLC trailer APIs later
+is optional cleanup.
 
 Locked asset band: indices `1..TA_SD_LOCKED_MAX` (127) are never GC'd into.
 
@@ -671,8 +680,11 @@ make build/test_screenshots && ./build/test_screenshots
 # after intentional UI change:
 SPINME_UI_UPDATE_GOLDEN=1 ./build/test_screenshots
 
-make build/test_xy_timed_redraw && ./build/test_xy_timed_redraw
-REGEN_XY_TIMED=1 ./build/test_xy_timed_redraw
+# UI demos: Python runner + C test_driver (stdin cmds, stdout PNG paths)
+make build/test_driver
+.venv/bin/pytest -q tests/ui
+REGEN_XY_TIMED=1 .venv/bin/pytest -q tests/ui/test_xy_timed_redraw.py
+
 ```
 
 `test_screenshots` loads device `glyphs.bin` + `disintegration_360.rgba`,
@@ -681,17 +693,28 @@ paints 360 glass into `build/ui_actual/`, and compares RGB to goldens
 
 ### Host unit tests (shape / glass)
 
-Live under `spinme/host/tests/local/`. Full suite: `(cd spinme/host && make test)`.
-Broader inventory: [`../host/tests/README.md`](../host/tests/README.md).
+C units: `spinme/host/tests/local/`. UI demos: `spinme/host/tests/ui/`
+(pytest driving `build/test_driver`). Full suite: `(cd spinme/host && make test)`.
+Inventory: [`../host/tests/README.md`](../host/tests/README.md).
+
+All pixel demos use product `ta_glass_paint` only. Start with
+`tests/ui/test_compose_timed.py` (title Recolor nests + scroll), then
+`tests/ui/test_xy_timed_redraw.py` (timed digit/letter goldens), then
+focused C constructors (`test_text`, `test_viewport`, `test_shape_swap`,
+`test_shape_recolor`).
 
 | File | Contract |
 |------|----------|
 | `test_uilayout.c` | UILayout 32-bit dirty/x/y/shape word; pack66 BitMap in the shape table |
 | `test_shape_l2r.c` | Shapepack tag densities (6x5..3x10) and L2R width/height from children |
-| `test_shape_swap.c` | SwapShape binds n equal-size children and shows exactly one active |
+| `test_shape_swap.c` | Demo: SwapShape binds n equal-size children and shows exactly one active |
+| `test_shape_recolor.c` | Demo: RecolorShape remaps from RGB -> to RGB; a2 unchanged |
 | `test_shape_draw.c` | SD tagged union + XY RLC glass helpers |
-| `test_text.c` | `ta_text_build` ASCII+glyph map -> ShapeL2R pack+kern stream |
-| `test_viewport.c` | Viewport ox scroll bakes child window; under-image buffer stays intact |
+| `test_text.c` | Demo: `ta_text_build` ASCII+glyph map -> ShapeL2R pack+kern stream |
+| `test_viewport.c` | Demo: Viewport ox scroll bakes child window; under-image buffer stays intact |
+| `tests/ui/test_compose_timed.py` | Demo: test_driver + pytest; title Recolor OUTSIDE(red)/INSIDE(blue) + clock ox |
+| `tests/ui/test_title_clock_update.py` | Demo: clock ms => title dirty vs quiet (no repaint) |
+| `test_disi_glyphs_full.c` | Demo: follow glass meta T2B; album `s` top ink matches bottom within RGB tol |
 | `test_follow_chrome.c` | Follow chrome: ten UILayout slots, paint-once vs high-z title/clock |
 | `test_draw_update.c` | update marks defs/dirty and shadow-propagates without rewriting pixels |
 | `test_draw_phase1.c` | phase1 bakes dirty L2R/viewport farthest-to-nearest (no LCD push) |
@@ -703,7 +726,7 @@ Broader inventory: [`../host/tests/README.md`](../host/tests/README.md).
 | `test_wire.c` | fn_enum wire: nav select and swap step without function pointers on shapes |
 | `test_artwork.c` | Calm Q8 upscale to pack66, skip default art, oneshot album change |
 | `test_screenshots.c` | Pixel-perfect glass UI vs PNG goldens |
-| `test_xy_timed_redraw.c` | Bit-identical RLC XY path vs `screenshots/xy_timed/` |
+| `tests/ui/test_xy_timed_redraw.py` | Demo: test_driver + pytest; album 0-9 + title a-j vs `screenshots/xy_timed/` |
 
 ## Future directions (PLAN)
 

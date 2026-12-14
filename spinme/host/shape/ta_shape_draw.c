@@ -244,10 +244,6 @@ ta_sd_rlc_word_t *ta_sd_xy_rlc(ta_sd_shape_t *xy) {
     return (ta_sd_rlc_word_t *)(xy->pixels + (size_t)xy->w * (size_t)xy->h);
 }
 
-static uint8_t clamp6(unsigned v) {
-    return (uint8_t)(v > 63u ? 63u : v);
-}
-
 ta_pack66_t ta_sd_word(uint8_t r6, uint8_t g6, uint8_t b6, uint8_t a2) {
     return ((ta_pack66_t)(r6 & 0x3f)) | ((ta_pack66_t)(g6 & 0x3f) << 8) |
            ((ta_pack66_t)(b6 & 0x3f) << 16) |
@@ -260,31 +256,60 @@ static void raw_rgb(ta_pack66_t px, uint8_t *r, uint8_t *g, uint8_t *b) {
     *b = (uint8_t)((px >> 16) & 0x3fu);
 }
 
+static uint8_t clamp6(unsigned v) {
+    return (uint8_t)(v > 63u ? 63u : v);
+}
+
 ta_pack66_t ta_sd_blend(ta_pack66_t dst, ta_pack66_t src) {
     uint8_t sr, sg, sb, sa;
-    uint8_t dr, dg, db;
-    unsigned inv;
+    uint8_t dr, dg, db, da;
+    unsigned ws;
+    unsigned wd;
+    unsigned inv_s;
+    unsigned out_w;
+    unsigned num_r;
+    unsigned num_g;
+    unsigned num_b;
 
+    /* Exactly one transparent pixel. */
     if (src == TA_PACK66_TRANSPARENT) {
         return dst;
     }
     sa = (uint8_t)((src >> TA_PACK66_A2_SHIFT) & 3u);
-    raw_rgb(src, &sr, &sg, &sb);
-    raw_rgb(dst, &dr, &dg, &db);
-    /* a2==0 and nonzero word: clamped additive (design). */
-    if (sa == 0) {
-        return ta_sd_word(clamp6((unsigned)dr + (unsigned)sr),
-                          clamp6((unsigned)dg + (unsigned)sg),
-                          clamp6((unsigned)db + (unsigned)sb), 3);
-    }
-    if (sa >= 3) {
+    /* Transparent paper keeps true src (incl. a2 1..3); no resolve vs black. */
+    if (dst == TA_PACK66_TRANSPARENT) {
         return src;
     }
-    inv = 3u - (unsigned)sa;
-    return ta_sd_word((uint8_t)(((unsigned)sr * sa + (unsigned)dr * inv) / 3u),
-                      (uint8_t)(((unsigned)sg * sa + (unsigned)dg * inv) / 3u),
-                      (uint8_t)(((unsigned)sb * sa + (unsigned)db * inv) / 3u),
-                      3);
+    da = (uint8_t)((dst >> TA_PACK66_A2_SHIFT) & 3u);
+    raw_rgb(src, &sr, &sg, &sb);
+    raw_rgb(dst, &dr, &dg, &db);
+    /* a2==0 and RGB nonzero: clamped additive (glyphs never emit this). */
+    if (sa == 0u) {
+        return ta_sd_word(clamp6((unsigned)dr + (unsigned)sr),
+                          clamp6((unsigned)dg + (unsigned)sg),
+                          clamp6((unsigned)db + (unsigned)sb),
+                          da >= 3u ? 3u : da);
+    }
+    ws = ta_pack66_a2_weight(sa);
+    wd = ta_pack66_a2_weight(da);
+    if (ws >= TA_PACK66_A2_WEIGHT_MAX) {
+        return src;
+    }
+    /* a2 1..2: 25%/50% src-over (glyph AA); a2 3 already returned above. */
+    inv_s = TA_PACK66_A2_WEIGHT_MAX - ws;
+    out_w = ws + (wd * inv_s) / TA_PACK66_A2_WEIGHT_MAX;
+    if (out_w == 0u) {
+        return TA_PACK66_TRANSPARENT;
+    }
+    num_r = (unsigned)sr * ws +
+            (unsigned)dr * wd * inv_s / TA_PACK66_A2_WEIGHT_MAX;
+    num_g = (unsigned)sg * ws +
+            (unsigned)dg * wd * inv_s / TA_PACK66_A2_WEIGHT_MAX;
+    num_b = (unsigned)sb * ws +
+            (unsigned)db * wd * inv_s / TA_PACK66_A2_WEIGHT_MAX;
+    return ta_sd_word((uint8_t)(num_r / out_w), (uint8_t)(num_g / out_w),
+                      (uint8_t)(num_b / out_w),
+                      ta_pack66_a2_from_weight(out_w));
 }
 
 void ta_sd_blit(ta_pack66_t *dst, uint16_t dw, uint16_t dh, int ox, int oy,

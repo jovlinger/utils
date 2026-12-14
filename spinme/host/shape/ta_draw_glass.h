@@ -40,7 +40,15 @@ enum {
     TA_GLASS_IDX_NAV = 910,  /* 12 oclock up/down solid arrow */
     TA_GLASS_IDX_DEBUG = 911, /* 6 oclock debug control */
     TA_GLASS_IDX_META_T2B = 912, /* zone+artist+album T2B stack */
-    TA_GLASS_IDX_EMPTY = 913     /* 1x1 hole; unused follow slots */
+    TA_GLASS_IDX_EMPTY = 913,    /* 1x1 hole; unused follow slots */
+    TA_GLASS_IDX_TITLE_RC = 914  /* optional Recolor on the title graph */
+};
+
+/* Title Recolor nest (product TITLE graph). */
+enum {
+    TA_GLASS_TITLE_RC_OFF = 0,     /* viewport o title_l2r (default) */
+    TA_GLASS_TITLE_RC_OUTSIDE = 1, /* recolor o viewport o title_l2r */
+    TA_GLASS_TITLE_RC_INSIDE = 2   /* viewport o recolor o title_l2r */
 };
 
 #define TA_GLASS_TEXT_MAX 96
@@ -70,6 +78,10 @@ typedef struct ta_glass_backend {
     void (*set_backlight)(int on);
     /* Optional: "HH:MM:SS" into out (9 bytes). Return 0 on success. */
     int (*clock_hhmmss)(char out[9]);
+    /* Optional: millis since epoch (or any shared origin). Title ox and
+     * timed update read this each ta_glass_update. NULL => use
+     * ta_glass_set_now_ms / last injected value (host tests). */
+    uint64_t (*now_ms)(void);
 } ta_glass_backend_t;
 
 typedef struct ta_glass_cfg {
@@ -113,21 +125,39 @@ int ta_glass_installed(void);
 
 /* Text / status mutate definitions and dirty; they do not paint. */
 int ta_glass_set_text(uint8_t field, const char *ascii);
+/*
+ * Wire Recolor into the product TITLE graph (see TA_GLASS_TITLE_RC_*).
+ * from/to are pack66 r6/g6/b6; a2 is preserved. nest=OFF clears the wrapper.
+ * Returns 0 ok, -1 if not installed / bad nest / alloc.
+ */
+int ta_glass_set_title_recolor(uint8_t nest, uint8_t from_r6, uint8_t from_g6,
+                               uint8_t from_b6, uint8_t to_r6, uint8_t to_g6,
+                               uint8_t to_b6);
+uint8_t ta_glass_title_recolor_nest(void);
 /* 0xFF = leave unchanged. playing / playing_polled: 0/1.
  * Desired transport glyph leads; low a2 until playing_polled agrees. */
 void ta_glass_set_status(uint8_t polled, uint8_t desired, uint8_t playing,
                          uint8_t playing_polled);
 void ta_glass_base_dirty(void);
+
+/* Timed-update clock input (millis). Prod: usually from backend->now_ms().
+ * Host tests: set explicitly, then ta_glass_update recalculates title ox. */
+void ta_glass_set_now_ms(uint64_t ms);
+uint64_t ta_glass_now_ms(void);
+
+/* Legacy: force Viewport.ox (prefer clock + update). Returns 1 if applied. */
 int ta_glass_scroll_ox(int16_t ox);
-/* Scheduler tick without payload: advance the title by TA_GLASS_SCROLL_STEP
- * px, wrapping at content width + gap. Returns 1 when something moved. */
+/* Recalculate title ox from current now_ms. Returns 1 if ox changed. */
 int ta_glass_scroll_step(void);
 #ifndef TA_GLASS_SCROLL_STEP
 #define TA_GLASS_SCROLL_STEP 2
 #endif
 
-/* Cadence update (clock represent-time + idle/backlight). */
+/* Cadence update: read clock, recompute title ox / clock digits, idle. */
 int ta_glass_update(void);
+/* Last update: 1 if title ox changed (repaint may be needed). */
+int ta_glass_last_did_title(void);
+int ta_glass_last_did_clock(void);
 /* phase1 + phase2 + farthest-first pushes. Returns pushes or -1. */
 int ta_glass_paint(void);
 

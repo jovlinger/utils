@@ -1,4 +1,11 @@
-/* SwapShape binds n equal-size children and shows exactly one active. */
+/*
+ * Demo + test: SwapShape (TA_SHAPE_TAG_SWAP).
+ *
+ * Bind n BitMaps of identical w/h; swap.pixels aliases the active child.
+ * ta_shape_swap_set_active marks dirty and rebinds. phase1 binds; phase2
+ * pushes the swap exterior (active pixels only).
+ * Multi-swap timed demo on album art: test_compose_timed.c.
+ */
 #include "ta_draw_phase1.h"
 #include "ta_draw_phase2.h"
 #include "ta_shape_swap.h"

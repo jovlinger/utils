@@ -25,9 +25,10 @@ SPINME_UI_UPDATE_GOLDEN=1 ./build/test_screenshots
 | `kv_view.png` | KV page still |
 | `kv_edit.png` | KV edit still |
 
-## Timed XY veil stills (`xy_timed/`)
+## Timed product glass stills (`xy_timed/`)
 
-Produced by `spinme/host/tests/local/test_xy_timed_redraw.c` (bit-identical goldens):
+Produced by `spinme/host/tests/local/test_xy_timed_redraw.c` via product
+`ta_glass_paint` only (bit-identical goldens):
 
 ```bash
 cd spinme/host
@@ -36,6 +37,5 @@ make build/test_xy_timed_redraw && ./build/test_xy_timed_redraw
 REGEN_XY_TIMED=1 ./build/test_xy_timed_redraw
 ```
 
-Static under-veil overlapping `4`+`k`; timed under-veil digit `0..9` with
-over-veil letter `a..j` overlapping that digit; z=3 veil pack66 from
-RGBA `0x08080801` (`a2=1`).
+Static zone `4` + artist `k`; timed album digit `0..9` and title letter
+`a..j`; soft transport chrome (settled a2=2) over follow text.

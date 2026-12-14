@@ -5,12 +5,14 @@
 #include "ta_draw_update.h"
 #include "ta_hit_dispatch.h"
 #include "ta_shape_l2r.h"
+#include "ta_shape_recolor.h"
 #include "ta_shape_swap.h"
 #include "ta_shape_t2b.h"
 #include "ta_runtime_cfg.h"
 #include "ta_stack_compose.h"
 #include "ta_viewport.h"
 #include "ta_wire.h"
+#include "ta_ws_ui.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -57,8 +59,16 @@ typedef struct glass_state {
     unsigned uptime_s;
     unsigned screen_blank_s; /* from KV screen_blank_s */
     unsigned scroll_step;    /* from KV title_scroll_step */
+    unsigned scroll_ms;      /* from KV title_scroll_ms */
+    uint64_t now_ms;         /* last clock input (backend or set_now_ms) */
+    int last_did_title;
+    int last_did_clock;
     ta_shape_bitmap_t base;
     ta_shape_viewport_t title_vp;
+    ta_shape_recolor_t title_rc;
+    ta_pack66_t *title_rc_px;
+    size_t title_rc_px_cap;
+    uint8_t title_rc_nest; /* TA_GLASS_TITLE_RC_* */
     ta_shape_swap_t swap;
     ta_shape_bitmap_t transport_icon;
     ta_shape_bitmap_t nav_icon;
@@ -92,6 +102,7 @@ static glass_state_t g;
 
 static void mark_all_dirty(void);
 static int meta_t2b_sync(void);
+static int title_wire_graph(void);
 
 static void wire_nav_glyph(int down) {
     ta_glass_set_nav_down(down);
@@ -109,6 +120,7 @@ void ta_glass_reset(void) {
     g.lit = 1;
     g.screen_blank_s = (unsigned)atoi(TA_KV_DEF_SCREEN_BLANK_S);
     g.scroll_step = (unsigned)atoi(TA_KV_DEF_SCROLL_STEP);
+    g.scroll_ms = (unsigned)atoi(TA_KV_DEF_SCROLL_MS);
     g.polled = TA_GLASS_UNKNOWN;
     g.desired = TA_GLASS_UNKNOWN;
     g.playing = TA_GLASS_UNKNOWN;
@@ -377,6 +389,7 @@ static int slot_set_text(int ts, const char *ascii) {
         g.title_vp.ox = 0;
         g.title_vp.oy = 0;
         g.title_vp.dirty = 1;
+        g.title_rc.dirty = 1;
     }
     if (ts == TS_ZONE || ts == TS_ARTIST || ts == TS_ALBUM) {
         if (meta_t2b_sync() != 0) {
@@ -530,6 +543,7 @@ int ta_glass_install_stack(void) {
         (void)ta_runtime_cfg_load(&rc);
         g.screen_blank_s = rc.screen_blank_s;
         g.scroll_step = rc.scroll_step;
+        g.scroll_ms = rc.scroll_ms;
     }
     /* Shapes into the table (glyph bitmaps are the glue's entries). */
     memset(&g.base, 0, sizeof(g.base));
@@ -583,6 +597,28 @@ int ta_glass_install_stack(void) {
     g.title_vp.dirty = 1;
     if (ta_shape_table_set(TA_GLASS_IDX_TITLE_VP,
                            (ta_shape_bitmap_t *)(void *)&g.title_vp) != 0) {
+        return -1;
+    }
+    /* Recolor pixmap sized for inside nest (full title L2R) or outside (vp). */
+    {
+        size_t rc_cap = (size_t)TA_GLASS_LINE_W_MAX * (size_t)g.cfg.text_h;
+
+        g.title_rc_px = g.be->alloc_px(rc_cap);
+        if (g.title_rc_px == NULL) {
+            g.st.errors++;
+            return -1;
+        }
+        g.title_rc_px_cap = rc_cap;
+    }
+    memset(&g.title_rc, 0, sizeof(g.title_rc));
+    g.title_rc.tag = TA_SHAPE_TAG_RECOLOR;
+    g.title_rc.pixels = g.title_rc_px;
+    g.title_rc_nest = TA_GLASS_TITLE_RC_OFF;
+    if (ta_shape_table_set(TA_GLASS_IDX_TITLE_RC,
+                           (ta_shape_bitmap_t *)(void *)&g.title_rc) != 0) {
+        return -1;
+    }
+    if (title_wire_graph() != 0) {
         return -1;
     }
 
@@ -706,9 +742,11 @@ int ta_glass_install_stack(void) {
     memset(g.nodes, 0, sizeof(g.nodes));
     for (i = 0; i < TA_FOLLOW_N; i++) {
         g.nodes[i].shape_idx = shape_idx[i];
-        g.nodes[i].update_enum = TA_UPD_NOOP;
+        g.nodes[i].update_enum = (uint8_t)TA_WS_UPD_NOOP;
     }
-    g.nodes[TA_FOLLOW_CLOCK].update_enum = TA_UPD_REPRESENT_TIME;
+    /* App timed-update enums (ta_ws_ui): clock pack + title viewport scroll. */
+    g.nodes[TA_FOLLOW_CLOCK].update_enum = (uint8_t)TA_WS_UPD_REPRESENT_TIME;
+    g.nodes[TA_FOLLOW_TITLE].update_enum = (uint8_t)TA_WS_UPD_TITLE_SCROLL;
     g.scene.uilo = g.chrome.uilo;
     g.scene.accept_hit = g.chrome.accept_hit;
     g.scene.n_uilo = g.chrome.n;
@@ -754,7 +792,14 @@ static void backlight(int on) {
     }
 }
 
-static void clock_string(char out[9]) {
+static uint64_t read_now_ms(void) {
+    if (g.be != NULL && g.be->now_ms != NULL) {
+        g.now_ms = g.be->now_ms();
+    }
+    return g.now_ms;
+}
+
+static void clock_string(char out[9], uint64_t ms) {
     unsigned s;
 
     if (g.be != NULL && g.be->clock_hhmmss != NULL &&
@@ -762,13 +807,37 @@ static void clock_string(char out[9]) {
         out[8] = '\0';
         return;
     }
-    s = g.uptime_s;
+    /* Prefer injected / wall millis; else cadence uptime. */
+    if (ms != 0u) {
+        s = (unsigned)((ms / 1000u) % 86400u);
+    } else {
+        s = g.uptime_s;
+    }
     snprintf(out, 9, "%02u:%02u:%02u", (s / 3600u) % 100u, (s / 60u) % 60u,
              s % 60u);
 }
 
+void ta_glass_set_now_ms(uint64_t ms) {
+    g.now_ms = ms;
+}
+
+uint64_t ta_glass_now_ms(void) {
+    return g.now_ms;
+}
+
+int ta_glass_last_did_title(void) {
+    return g.last_did_title;
+}
+
+int ta_glass_last_did_clock(void) {
+    return g.last_did_clock;
+}
+
 int ta_glass_update(void) {
     char hhmmss[9];
+    ta_ws_update_ctx_t ws;
+    static char s_clock_prev[9];
+    uint64_t ms;
 
     g.uptime_s++;
     if (g.lit) {
@@ -780,17 +849,29 @@ int ta_glass_update(void) {
     if (!g.installed) {
         return 0;
     }
-    clock_string(hhmmss);
-    if (strcmp(hhmmss, g.scene.clock_hhmmss) == 0 &&
-        strcmp(hhmmss, g.ts[TS_CLOCK].text) == 0) {
-        return 0; /* same second: nothing to represent */
-    }
+    ms = read_now_ms();
+    clock_string(hhmmss, ms);
     memcpy(g.scene.clock_hhmmss, hhmmss, 9);
-    memcpy(g.ts[TS_CLOCK].text, hhmmss, 9);
-    /* Defs + dirty only; the clock L2R pack is rewritten, pixels untouched. */
-    if (ta_draw_update(&g.scene) != 0) {
+
+    /* Application timed-update: switch(update_enum) -- not library code. */
+    memset(&ws, 0, sizeof(ws));
+    ws.now_ms = ms;
+    memcpy(ws.clock_prev, s_clock_prev, 9);
+    ws.clock_text_mirror = g.ts[TS_CLOCK].text;
+    ws.title_vp = &g.title_vp;
+    ws.title_content_w = g.ts[TS_TITLE].l2r.w;
+    ws.title_view_w = g.title_vp.w;
+    ws.scroll_ms = g.scroll_ms;
+    ws.scroll_step_px = g.scroll_step;
+    if (ta_draw_update(&g.scene, ta_ws_update_node, &ws) != 0) {
         g.st.errors++;
         return -1;
+    }
+    memcpy(s_clock_prev, ws.clock_prev, 9);
+    g.last_did_clock = ws.did_clock;
+    g.last_did_title = ws.did_title;
+    if (ws.did_title) {
+        g.st.scrolls++;
     }
     return 0;
 }
@@ -909,6 +990,9 @@ int ta_glass_paint(void) {
     opts.base_shape_idx = TA_GLASS_IDX_BASE;
     opts.base_x = ta_uilo_x(g.chrome.uilo[TA_FOLLOW_BASE]);
     opts.base_y = ta_uilo_y(g.chrome.uilo[TA_FOLLOW_BASE]);
+    /* TITLE overlaps META on the transport band; transparent title paper +
+     * stack_compose keeps album/artist ink under soft title glyphs. */
+    opts.viewport_no_base = 1;
     if (ta_draw_phase1(&g.scene, &opts) != 0) {
         g.st.errors++;
         return -1;
@@ -934,14 +1018,17 @@ int ta_glass_paint(void) {
         ey = pushes[i].exterior.y;
         ew = pushes[i].exterior.w;
         eh = pushes[i].exterior.h;
-        /* Transparent chrome: base + every farther follow layer (text) +
-         * glyph, pack66 a2, then one resolved push. Base-only wipe left
-         * hollow pixels as album art and erased track listing. */
+        /* Compose under soft/overlapping exteriors: base + every farther
+         * follow layer + this shape. TITLE sits on the transport band and
+         * overlaps META album/artist; a bare title push with base crop
+         * wiped that listing. Same for TRANSPORT/NAV hollow chrome. */
         if ((pushes[i].shape_idx == TA_GLASS_IDX_TRANSPORT ||
-             pushes[i].shape_idx == TA_GLASS_IDX_NAV) &&
+             pushes[i].shape_idx == TA_GLASS_IDX_NAV ||
+             pushes[i].shape_idx == TA_GLASS_IDX_TITLE_VP ||
+             pushes[i].shape_idx == TA_GLASS_IDX_TITLE_RC) &&
             ew > 0 && eh > 0 &&
             (size_t)ew * (size_t)eh <=
-                (size_t)TA_CHROME_ICON_PX * (size_t)TA_CHROME_ICON_PX) {
+                (size_t)g.cfg.panel_w * (size_t)g.cfg.panel_h) {
             ta_pack66_t *composed;
             size_t top_slot = TA_FOLLOW_TRANSPORT;
             size_t slot;
@@ -1029,24 +1116,91 @@ int ta_glass_scroll_ox(int16_t ox) {
     }
     g.title_vp.ox = ox;
     g.title_vp.dirty = 1;
+    g.title_rc.dirty = 1;
     mark_follow_dirty(TA_FOLLOW_TITLE);
     g.st.scrolls++;
     return 1;
 }
 
-int ta_glass_scroll_step(void) {
-    int period;
-    int ox;
+/*
+ * Product TITLE graph:
+ *   OFF:     follow TITLE -> VP -> L2R
+ *   OUTSIDE: follow TITLE -> Recolor -> VP -> L2R
+ *   INSIDE:  follow TITLE -> VP -> Recolor -> L2R
+ */
+static int title_wire_graph(void) {
+    unsigned title_root = TA_GLASS_IDX_TITLE_VP;
 
-    if (!g.installed || g.ts[TS_TITLE].l2r.w <= g.title_vp.w) {
+    if (g.title_rc_nest == TA_GLASS_TITLE_RC_OUTSIDE) {
+        g.title_vp.child_idx = TA_GLASS_IDX_TITLE_L2R;
+        g.title_rc.child_idx = TA_GLASS_IDX_TITLE_VP;
+        title_root = TA_GLASS_IDX_TITLE_RC;
+    } else if (g.title_rc_nest == TA_GLASS_TITLE_RC_INSIDE) {
+        g.title_rc.child_idx = TA_GLASS_IDX_TITLE_L2R;
+        g.title_vp.child_idx = TA_GLASS_IDX_TITLE_RC;
+        title_root = TA_GLASS_IDX_TITLE_VP;
+    } else {
+        g.title_vp.child_idx = TA_GLASS_IDX_TITLE_L2R;
+        g.title_rc.child_idx = TA_GLASS_IDX_TITLE_L2R;
+        title_root = TA_GLASS_IDX_TITLE_VP;
+    }
+    g.title_vp.dirty = 1;
+    g.title_rc.dirty = 1;
+    g.ts[TS_TITLE].l2r.dirty = 1;
+    if (ta_shape_table_set(TA_GLASS_IDX_TITLE_VP,
+                           (ta_shape_bitmap_t *)(void *)&g.title_vp) != 0 ||
+        ta_shape_table_set(TA_GLASS_IDX_TITLE_RC,
+                           (ta_shape_bitmap_t *)(void *)&g.title_rc) != 0) {
+        return -1;
+    }
+    if (g.installed) {
+        g.chrome.uilo[TA_FOLLOW_TITLE] = ta_uilo_make(
+            1, ta_uilo_x(g.chrome.uilo[TA_FOLLOW_TITLE]),
+            ta_uilo_y(g.chrome.uilo[TA_FOLLOW_TITLE]), title_root);
+        g.nodes[TA_FOLLOW_TITLE].shape_idx = title_root;
+        mark_follow_dirty(TA_FOLLOW_TITLE);
+    }
+    return 0;
+}
+
+int ta_glass_set_title_recolor(uint8_t nest, uint8_t from_r6, uint8_t from_g6,
+                               uint8_t from_b6, uint8_t to_r6, uint8_t to_g6,
+                               uint8_t to_b6) {
+    if (!g.installed || g.title_rc_px == NULL) {
+        return -1;
+    }
+    if (nest != TA_GLASS_TITLE_RC_OFF && nest != TA_GLASS_TITLE_RC_OUTSIDE &&
+        nest != TA_GLASS_TITLE_RC_INSIDE) {
+        return -1;
+    }
+    g.title_rc_nest = nest;
+    g.title_rc.from_r6 = (uint8_t)(from_r6 & 63u);
+    g.title_rc.from_g6 = (uint8_t)(from_g6 & 63u);
+    g.title_rc.from_b6 = (uint8_t)(from_b6 & 63u);
+    g.title_rc.to_r6 = (uint8_t)(to_r6 & 63u);
+    g.title_rc.to_g6 = (uint8_t)(to_g6 & 63u);
+    g.title_rc.to_b6 = (uint8_t)(to_b6 & 63u);
+    return title_wire_graph();
+}
+
+uint8_t ta_glass_title_recolor_nest(void) { return g.title_rc_nest; }
+
+int ta_glass_scroll_step(void) {
+    int before;
+
+    if (!g.installed) {
         return 0;
     }
-    period = (int)g.ts[TS_TITLE].l2r.w + TA_PHASE1_SCROLL_GAP;
-    ox = (int)g.title_vp.ox + (int)g.scroll_step;
-    if (ox >= period) {
-        ox -= period;
+    /* Legacy empty SCROLL_OX: advance injected clock one scroll_ms tick when
+     * there is no wall-clock backend, then recompute ox from time. */
+    if (g.be == NULL || g.be->now_ms == NULL) {
+        g.now_ms += (g.scroll_ms != 0u) ? (uint64_t)g.scroll_ms : 40u;
     }
-    return ta_glass_scroll_ox((int16_t)ox);
+    before = (int)g.title_vp.ox;
+    if (ta_glass_update() != 0) {
+        return 0;
+    }
+    return g.last_did_title && (int)g.title_vp.ox != before ? 1 : g.last_did_title;
 }
 
 /* ---- input ------------------------------------------------------------- */

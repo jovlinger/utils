@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review guide -- spinme glass product compose / ws update</title>
+  <style>
+    :root {
+      --fg: #1a1a1a;
+      --muted: #555;
+      --border: #ccc;
+      --bg: #fafafa;
+      --code-bg: #f0f0f0;
+    }
+    body {
+      font-family: Georgia, "Times New Roman", serif;
+      line-height: 1.45;
+      color: var(--fg);
+      background: var(--bg);
+      max-width: 46rem;
+      margin: 1.5rem auto;
+      padding: 0 1rem 3rem;
+    }
+    h1, h2, h3 { font-family: Helvetica, Arial, sans-serif; line-height: 1.2; }
+    h1 { font-size: 1.6rem; }
+    h2 { font-size: 1.25rem; margin-top: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.25rem; }
+    h3 { font-size: 1.05rem; margin-top: 1.25rem; }
+    .meta { color: var(--muted); font-size: 0.95rem; }
+    .howto, .wipnote {
+      border: 1px solid var(--border);
+      padding: 0.75rem 1rem;
+      margin: 1rem 0 1.5rem;
+      background: #fff;
+    }
+    .wipnote { border-left: 4px solid #c47d00; }
+    ol.fc-index > li { margin: 0.35rem 0; }
+    a { color: #0645ad; }
+    a:visited { color: #6b4ea3; }
+    code, .path {
+      font-family: Menlo, Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--code-bg);
+      padding: 0.05em 0.25em;
+    }
+    .tier-must { border-left: 4px solid #b00020; padding-left: 0.75rem; }
+    .tier-skim { border-left: 4px solid #c47d00; padding-left: 0.75rem; }
+    .tier-skip { border-left: 4px solid #888; padding-left: 0.75rem; }
+    nav.toc ul { padding-left: 1.25rem; }
+    .file-ov { margin: 0.35rem 0 0.5rem; }
+    .regions { margin: 0.25rem 0 0.75rem; font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+  <h1>Review guide -- spinme glass product compose / ws update</h1>
+  <p class="meta">
+    Branch: <code>spinme-glass-product-compose-ws-update</code> into <code>master</code>.
+    PR: <a href="https://github.com/jovlinger/utils/pull/13" target="code">pr:13</a>.
+    Tip: <code>sha:20413e7</code>.
+  </p>
+
+  <div class="howto">
+    <strong>How to read.</strong> Keep this page in one browser window.
+    The first time you click a code link, a second window opens; put it beside
+    this one. Every later code link reuses that same window
+    (<code>target=&quot;code&quot;</code>). Section links stay in this window.
+  </div>
+
+  <div class="wipnote">
+    <strong>Tip vs WIP.</strong> Region links open GitHub blobs at
+    <code>sha:20413e7</code> (what pr:13 currently shows). Local uncommitted
+    work (clock-ms title ox, <code>test_driver</code>, pytest <code>tests/ui</code>)
+    is <strong>WIP</strong>: open via <code>file://</code> links; cite
+    function / line in prose (no tip <code>#L</code> anchors).
+  </div>
+
+  <nav class="toc" aria-label="Contents">
+    <h2>Contents</h2>
+    <ul>
+      <li><a href="#overview">1. Overview</a></li>
+      <li><a href="#functional-changes">2. Functional changes</a></li>
+      <li><a href="#operational">3. Operational requirements</a></li>
+      <li><a href="#fc-1">4. FC 1 -- TITLE does not wipe META</a></li>
+      <li><a href="#fc-2">5. FC 2 -- Recolor + title nest</a></li>
+      <li><a href="#fc-3">6. FC 3 -- Timed update: walk vs app switch</a></li>
+      <li><a href="#fc-4">7. FC 4 -- Host UI test_driver + pytest (WIP)</a></li>
+      <li><a href="#fc-5">8. FC 5 -- Demos, goldens, docs, firmware links</a></li>
+    </ul>
+  </nav>
+
+  <h2 id="overview">1. High-level overview</h2>
+  <p>
+    This branch makes Waveshare product glass the only demo/paint path for
+    layout work: demos call <code>ta_glass_paint</code> instead of alternate
+    chrome painters. It fixes TITLE overlapping META (album/artist) by baking
+    the title viewport on transparent paper and composing TITLE with
+    <code>stack_compose</code>. It adds Recolor (TAG 6) for title tint nests,
+    and splits timed update so the library only walks nodes while Waveshare
+    app code (<code>ta_ws_ui</code>) owns the <code>update_enum</code> switch
+    (clock digits + title scroll).
+  </p>
+  <p>
+    <strong>WIP on top of the tip (not in pr:13 yet):</strong> title
+    Viewport.ox is recalculated from clock millis
+    (<code>ox = f(now_ms)</code>), not moved by a px step action. Host
+    <code>test_driver</code> + pytest under <code>tests/ui</code> drive that
+    model and assert dirty vs quiet updates.
+  </p>
+  <p>
+    Out of scope: unrelated <code>cases/</code>, base-bin OTA, a full declarative
+    shape table rewrite.
+  </p>
+
+  <h2 id="functional-changes">2. Functional changes</h2>
+  <ol class="fc-index">
+    <li><a href="#fc-1">TITLE does not wipe META</a> -- transparent title paper + stack_compose under soft glyphs.</li>
+    <li><a href="#fc-2">Recolor + title nest</a> -- TAG 6 remap; OFF/OUTSIDE/INSIDE wiring into TITLE.</li>
+    <li><a href="#fc-3">Timed update: walk vs app switch</a> -- lib walker; <code>ta_ws_ui</code> owns clock/title; WIP clock-ms ox.</li>
+    <li><a href="#fc-4">Host UI test_driver + pytest (WIP)</a> -- stdin REPL, stdout PNG paths, quiet-update coverage.</li>
+    <li><a href="#fc-5">Demos, goldens, docs, firmware links</a> -- product-glass demos, screenshots, Makefile, ta_host symlinks.</li>
+  </ol>
+
+  <h2 id="operational">3. Operational requirements observed</h2>
+  <ul>
+    <li>Host Python UI: once from utils root,
+      <code>./create_pipenv.sh spinme/host</code>; then
+      <code>make test</code> runs C then <code>.venv/bin/pytest tests/ui</code>
+      (WIP Makefile target <code>test-py</code>).</li>
+    <li>Regen xy goldens: <code>REGEN_XY_TIMED=1</code> on the pytest path; screenshot goldens via
+      <code>SPINME_UI_UPDATE_GOLDEN=1 ./build/test_screenshots</code>.</li>
+    <li>Firmware: new shape sources need flat symlinks under
+      <code>firmware/.../src/ta_host/</code> (README link list);
+      <code>be_now_ms</code> is WIP on the device backend.</li>
+    <li>Flash/OTA unchanged: prefer spinme Makefile install targets; no new
+      base-bin OTA.</li>
+  </ul>
+
+  <h2 id="fc-1">4. FC 1 -- TITLE does not wipe META</h2>
+  <h3>Intent</h3>
+  <p>
+    TITLE sits on the transport band over META (zone/artist/album). If TITLE
+    bakes with an opaque base crop, it erases album/artist ink under soft
+    glyphs. Product paint sets <code>viewport_no_base</code> so Viewport/Recolor
+    bake on transparent paper, then TITLE exteriors are pushed via
+    <code>ta_stack_compose_exterior</code> (base + farther layers + top).
+  </p>
+
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p class="file-ov"><span class="path">spinme/host/shape/ta_draw_glass.c</span> (updated) --
+        Product glass install/paint owner. For this FC, read the paint path that
+        sets transparent title paper and composes TITLE exteriors instead of a
+        naked pixmap push.</p>
+      <p class="regions">Regions:
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_glass.c#L953-L956" target="code">viewport_no_base = 1 (L953-L956)</a>,
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_glass.c#L980-L1022" target="code">stack_compose TITLE push (L980-L1022)</a>.
+      </p>
+    </li>
+    <li>
+      <p class="file-ov"><span class="path">spinme/host/shape/ta_draw_phase1.h</span> /
+        <span class="path">ta_draw_phase1.c</span> (updated) --
+        Phase1 rebuilds dirty local pixmaps. New opt
+        <code>viewport_no_base</code> skips the base crop under Viewport/Recolor
+        so soft title ink can composite later.</p>
+      <p class="regions">Regions:
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_phase1.h#L27-L32" target="code">opts.viewport_no_base (L27-L32)</a>,
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_phase1.c#L359-L398" target="code">apply vp_base null (L359-L398)</a>,
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_phase1.c#L255-L330" target="code">bake_gen_child nests (L255-L330)</a>.
+      </p>
+    </li>
+    <li>
+      <p class="file-ov"><span class="path">spinme/host/shape/ta_stack_compose.c</span> (updated) --
+        Builds one exterior buffer: base crop, then follow layers farther than
+        the top slot, then the top shape. Used so TITLE soft ink sits on live
+        META/chrome instead of wiping them.</p>
+      <p class="regions">Regions:
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_stack_compose.c#L41-L81" target="code">ta_stack_compose_exterior (L41-L81)</a>.
+      </p>
+    </li>
+  </ol>
+
+  <h3 class="tier-must">Must review</h3>
+  <ul>
+    <li><a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_glass.c#L953-L956" target="code">viewport_no_base = 1 (L953-L956)</a> -- without this, TITLE bake stamps base and kills META.</li>
+    <li><a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_glass.c#L1008-L1021" target="code">compose then push (L1008-L1021)</a> -- TITLE/TRANSPORT/NAV path; failure falls back to raw push.</li>
+    <li><a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_phase1.c#L398-L398" target="code">vp_base = NULL when no_base (L398)</a> -- mechanism that keeps title paper transparent.</li>
+  </ul>
+
+  <h3 class="tier-skim">Should skim</h3>
+  <ul>
+    <li><a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_stack_compose.c#L41-L81" target="code">compose layering (L41-L81)</a> -- confirm farther-before-top order.</li>
+    <li><a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/tests/local/test_disi_glyphs_full.c#L330-L400" target="code">test_disi_glyphs_full main (L330-L400)</a> -- album <code>s</code> top/bottom ink parity catches TITLE wipe.</li>
+  </ul>
+
+  <h3 class="tier-skip">Can skip</h3>
+  <ul>
+    <li>Comment-only wording in docs that only restates this FC.</li>
+  </ul>
+
+  <h3>Tests</h3>
+  <ul>
+    <li>Happy path:
+      <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/tests/local/test_disi_glyphs_full.c#L330-L400" target="code">test_disi_glyphs_full (L330-L400)</a>
+      -- product glass; solid album <code>s</code> rows match top vs bottom.</li>
+  </ul>
+
+  <h2 id="fc-2">5. FC 2 -- Recolor + title nest</h2>
+  <h3>Intent</h3>
+  <p>
+    RecolorShape (TAG 6) wraps a child and remaps exact from-RGB to to-RGB
+    while preserving a2. Product TITLE can nest Recolor OUTSIDE (Recolor over
+    Viewport) or INSIDE (Viewport over Recolor), or OFF.
+  </p>
+
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p class="file-ov"><span class="path">spinme/host/shape/ta_shape_recolor.h</span> (new) --
+        Declares TAG 6, the recolor struct (from/to r6g6b6, child idx, pixels),
+        and <code>ta_shape_recolor_bake</code>.</p>
+      <p class="regions">Regions:
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_shape_recolor.h#L12-L43" target="code">tag + struct + bake (L12-L43)</a>.
+      </p>
+    </li>
+    <li>
+      <p class="file-ov"><span class="path">spinme/host/shape/ta_shape_recolor.c</span> (new) --
+        Bake walks child pixels; TRANSPARENT and non-matching RGB pass through;
+        matching RGB gets to_* with a2 preserved.</p>
+      <p class="regions">Regions:
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_shape_recolor.c#L3-L50" target="code">ta_shape_recolor_bake (L3-L50)</a>.
+      </p>
+    </li>
+    <li>
+      <p class="file-ov"><span class="path">spinme/host/shape/ta_draw_glass.h</span> /
+        <span class="path">ta_draw_glass.c</span> (updated) --
+        Title nest API and <code>title_wire_graph</code> rewire follow TITLE root
+        among VP / Recolor / L2R.</p>
+      <p class="regions">Regions:
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_glass.h#L49-L55" target="code">TA_GLASS_TITLE_RC_* (L49-L55)</a>,
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_glass.h#L129-L136" target="code">set_title_recolor decl (L129-L136)</a>,
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_glass.c#L1091-L1124" target="code">title_wire_graph (L1091-L1124)</a>,
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_glass.c#L1126-L1144" target="code">ta_glass_set_title_recolor (L1126-L1144)</a>.
+      </p>
+    </li>
+    <li>
+      <p class="file-ov"><span class="path">spinme/host/shape/ta_draw_phase1.c</span> (updated) --
+        Bakes Recolor like Viewport (child first, then remap).</p>
+      <p class="regions">Regions:
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_phase1.c#L287-L330" target="code">RECOLOR in bake_gen_child (L287-L330)</a>,
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_phase1.c#L406-L420" target="code">top-level RECOLOR walk (L406+)</a>.
+      </p>
+    </li>
+  </ol>
+
+  <h3 class="tier-must">Must review</h3>
+  <ul>
+    <li><a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_shape_recolor.c#L3-L50" target="code">bake remap + a2 preserve (L3-L50)</a> -- contract: holes and non-matches unchanged.</li>
+    <li><a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_glass.c#L1091-L1124" target="code">title_wire_graph nests (L1091-L1124)</a> -- OUTSIDE vs INSIDE child pointers; wrong order inverts tint geometry.</li>
+  </ul>
+
+  <h3 class="tier-skim">Should skim</h3>
+  <ul>
+    <li><a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/tests/local/test_shape_recolor.c#L27-L87" target="code">unit bake checks (L27-L87)</a>.</li>
+    <li>Firmware <span class="path">ta_host/ta_shape_recolor.*</span> symlinks (one-line paths).</li>
+  </ul>
+
+  <h3 class="tier-skip">Can skip</h3>
+  <ul>
+    <li>Makefile DRAW_CORE list additions once you accept the new .c is linked.</li>
+  </ul>
+
+  <h3>Tests</h3>
+  <ul>
+    <li>Happy path:
+      <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/tests/local/test_shape_recolor.c#L27-L87" target="code">test_shape_recolor (L27-L87)</a>.</li>
+    <li>Demo (tip C; WIP also pytest): compose timed OUTSIDE red / INSIDE blue -- see FC 4/5.</li>
+  </ul>
+
+  <h2 id="fc-3">6. FC 3 -- Timed update: walk vs app switch</h2>
+  <h3>Intent</h3>
+  <p>
+    Library <code>ta_draw_update</code> only walks scene nodes and exposes dirty
+    helpers. Waveshare app <code>ta_ws_ui</code> owns
+    <code>switch (update_enum)</code>: represent clock HH:MM:SS into an L2R pack,
+    and title Viewport.ox. Glass fills a ctx and calls the walker with
+    <code>ta_ws_update_node</code>.
+  </p>
+  <p>
+    <strong>On tip (pr:13):</strong> title scroll increments ox by
+    <code>scroll_step_px</code> each update (move model).
+    <strong>WIP:</strong> ox is recalculated from <code>now_ms</code>
+    (<code>((now_ms/scroll_ms)*step)%period</code>); same clock means quiet
+    (<code>did_title=0</code>, no title repaint). Device supplies
+    <code>backend-&gt;now_ms</code>; host injects via <code>ta_glass_set_now_ms</code>.
+  </p>
+
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p class="file-ov"><span class="path">spinme/host/shape/ta_draw_update.h</span> /
+        <span class="path">ta_draw_update.c</span> (updated) --
+        Walk-only library: mark dirty, shadow propagate, call per-node fn.
+        Product enums and clock/title logic were removed from here.</p>
+      <p class="regions">Regions:
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_update.h#L38-L50" target="code">scene + update_fn (L38-L50)</a>,
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_update.c#L3-L44" target="code">mark / shadow / walk (L3-L44)</a>.
+      </p>
+    </li>
+    <li>
+      <p class="file-ov"><span class="path">spinme/host/shape/ta_ws_ui.h</span> /
+        <span class="path">ta_ws_ui.c</span> (new on tip; WIP edits) --
+        App update enums and switch. Tip: incremental ox. WIP:
+        <code>update_title_scroll</code> is pure function of <code>now_ms</code>.</p>
+      <p class="regions">Tip regions:
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_ws_ui.h#L18-L42" target="code">enums + ctx + entry (L18-L42)</a>,
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_ws_ui.c#L8-L66" target="code">update_represent_time (L8-L66)</a>,
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_ws_ui.c#L68-L96" target="code">update_title_scroll tip increment (L68-L96)</a>,
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_ws_ui.c#L98-L114" target="code">ta_ws_update_node switch (L98-L114)</a>.
+      </p>
+      <p class="regions">WIP: <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/shape/ta_ws_ui.c" target="code"><span class="path">spinme/host/shape/ta_ws_ui.c</span></a> -- <code>update_title_scroll</code> around
+        lines 72-99 -- ox from <code>now_ms</code>; quiet when ox unchanged;
+        flag renamed <code>did_title</code>.</p>
+    </li>
+    <li>
+      <p class="file-ov"><span class="path">spinme/host/shape/ta_draw_glass.c</span> (updated; WIP clock API) --
+        <code>ta_glass_update</code> fills ctx and walks. WIP adds
+        <code>read_now_ms</code> / <code>ta_glass_set_now_ms</code> /
+        <code>last_did_*</code>.</p>
+      <p class="regions">Tip:
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_glass.c#L802-L837" target="code">ta_glass_update tip (L802-L837)</a>,
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_glass.c#L743-L743" target="code">TITLE node TITLE_SCROLL enum (L743)</a>.
+      </p>
+      <p class="regions">WIP: <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/shape/ta_draw_glass.c" target="code"><span class="path">spinme/host/shape/ta_draw_glass.c</span></a> -- <code>ta_glass_set_now_ms</code> (~820),
+        <code>ta_glass_update</code> (~836-877) passes <code>ws.now_ms</code> and
+        records <code>last_did_title</code> / <code>last_did_clock</code>.</p>
+    </li>
+    <li>
+      <p class="file-ov"><a href="file:///Users/johan/github.com/jovlinger/utils/spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_glass_device.cpp" target="code"><span class="path">spinme/firmware/.../ta_glass_device.cpp</span></a> (updated; WIP now_ms) --
+        Device backend. Tip already had clock string; WIP adds
+        <code>be_now_ms</code> (wall ms or <code>millis()</code>).</p>
+      <p class="regions">WIP: <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_glass_device.cpp" target="code"><span class="path">ta_glass_device.cpp</span></a> -- <code>be_now_ms</code> around line 65; backend
+        initializer includes it as 5th field.</p>
+    </li>
+  </ol>
+
+  <h3 class="tier-must">Must review</h3>
+  <ul>
+    <li><a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_draw_update.c#L32-L44" target="code">walker has no product switch (L32-L44)</a> -- boundary the FC claims.</li>
+    <li><a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/shape/ta_ws_ui.c#L68-L96" target="code">tip title scroll (L68-L96)</a> -- know what pr:13 still ships (increment).</li>
+    <li>WIP: <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/shape/ta_ws_ui.c" target="code"><span class="path">spinme/host/shape/ta_ws_ui.c</span></a> -- <code>update_title_scroll</code> (lines 72-99) -- recalculate ox; quiet path when unchanged.</li>
+    <li>WIP: <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/shape/ta_draw_glass.c" target="code"><span class="path">spinme/host/shape/ta_draw_glass.c</span></a> -- <code>ta_glass_update</code> (lines 836-877) -- clock input into ctx; dirty flags out.</li>
+  </ul>
+
+  <h3 class="tier-skim">Should skim</h3>
+  <ul>
+    <li><a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/tests/local/test_draw_update.c" target="code">test_draw_update</a> -- tip: represent-time dirty without rewriting pixels. WIP adds TITLE_SCROLL quiet/dirty cases after that.</li>
+    <li>WIP: <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/tests/local/test_draw_glass_owner.c" target="code"><span class="path">spinme/host/tests/local/test_draw_glass_owner.c</span></a> -- cadence block advances
+      <code>ta_glass_set_now_ms</code> between CADENCE posts.</li>
+  </ul>
+
+  <h3 class="tier-skip">Can skip</h3>
+  <ul>
+    <li>Firmware <span class="path">ta_host/ta_ws_ui.*</span> symlink stubs.</li>
+  </ul>
+
+  <h3>Tests</h3>
+  <ul>
+    <li>Tip happy path:
+      <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/tests/local/test_draw_update.c" target="code">test_draw_update</a>
+      (represent-time / dirty / no pixel rewrite).</li>
+    <li>WIP: <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/tests/ui/test_title_clock_update.py" target="code"><span class="path">spinme/host/tests/ui/test_title_clock_update.py</span></a> -- <code>test_title_update_dirty_vs_quiet</code>
+      (line 16) -- same clock quiet; +scroll_ms dirty.</li>
+  </ul>
+
+  <h2 id="fc-4">7. FC 4 -- Host UI test_driver + pytest (WIP)</h2>
+  <h3>Intent</h3>
+  <p>
+    Host-only C REPL owns install/mutate/paint; Python owns the script and
+    asserts. Stdin commands; each <code>snap</code> prints one absolute PNG path
+    on stdout; OK/ERR on stderr. Clock input is millis; <code>update</code>
+    reports <code>title=</code>/<code>clock=</code> dirty flags. Replaces the old
+    idea of <code>timestep</code> px as a scroll action.
+  </p>
+
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p class="file-ov"><a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/test_driver.c" target="code"><span class="path">spinme/host/test_driver.c</span></a> (WIP new) --
+        Boot product glass with Disintegration base; line-oriented REPL.
+        Entry: <code>main</code>; command dispatch: <code>handle_line</code>;
+        clock/update around the former timestep/step site.</p>
+      <p class="regions">WIP: <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/test_driver.c" target="code"><span class="path">spinme/host/test_driver.c</span></a> -- header command list (~lines 11-25);
+        <code>handle_line</code> (~383); <code>clock</code> / <code>update</code>
+        (~432-450); <code>main</code> (~479).</p>
+    </li>
+    <li>
+      <p class="file-ov"><a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/tests/ui/client_for_test_driver.py" target="code"><span class="path">spinme/host/tests/ui/client_for_test_driver.py</span></a> (WIP new) --
+        <code>UiDriver</code> subprocess wrapper (<code>Test*</code> avoided so
+        pytest does not collect the client). Methods: <code>clock</code>,
+        <code>update</code> -&gt; <code>(did_title, did_clock)</code>,
+        <code>snap</code>, recolor/probes.</p>
+      <p class="regions">WIP: <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/tests/ui/client_for_test_driver.py" target="code"><span class="path">spinme/host/tests/ui/client_for_test_driver.py</span></a> -- class <code>UiDriver</code> (line 16);
+        <code>clock</code> (114); <code>update</code> (118).</p>
+    </li>
+    <li>
+      <p class="file-ov"><a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/tests/ui/test_compose_timed.py" target="code"><span class="path">spinme/host/tests/ui/test_compose_timed.py</span></a> (WIP) --
+        Recolor OUTSIDE/INSIDE demo; drives <code>clock(t * SCROLL_MS)</code>
+        then <code>update</code> before paint/snap.</p>
+      <p class="regions">WIP: <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/tests/ui/test_compose_timed.py" target="code"><span class="path">spinme/host/tests/ui/test_compose_timed.py</span></a> -- <code>test_compose_timed_nests</code> (line 26).</p>
+    </li>
+    <li>
+      <p class="file-ov"><a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/tests/ui/test_xy_timed_redraw.py" target="code"><span class="path">spinme/host/tests/ui/test_xy_timed_redraw.py</span></a> (WIP) --
+        Album 0..9 / title a..j vs <code>screenshots/xy_timed/</code> goldens.</p>
+      <p class="regions">WIP: <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/tests/ui/test_xy_timed_redraw.py" target="code"><span class="path">spinme/host/tests/ui/test_xy_timed_redraw.py</span></a> -- <code>test_xy_timed_redraw_goldens</code> (line 18).</p>
+    </li>
+    <li>
+      <p class="file-ov"><a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/tests/ui/test_title_clock_update.py" target="code"><span class="path">spinme/host/tests/ui/test_title_clock_update.py</span></a> (WIP new) --
+        Dirty vs quiet title update without requiring PNG goldens.</p>
+      <p class="regions">WIP: <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/tests/ui/test_title_clock_update.py" target="code"><span class="path">spinme/host/tests/ui/test_title_clock_update.py</span></a> -- <code>test_title_update_dirty_vs_quiet</code> (line 16).</p>
+    </li>
+    <li>
+      <p class="file-ov"><a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/pytest.ini" target="code"><span class="path">spinme/host/pytest.ini</span></a>,
+        <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/requirements.txt" target="code"><span class="path">requirements.txt</span></a>,
+        <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/tests/ui/conftest.py" target="code"><span class="path">tests/ui/conftest.py</span></a> (WIP) --
+        pytest discovery + fixtures that build <code>build/test_driver</code>.</p>
+    </li>
+  </ol>
+
+  <h3 class="tier-must">Must review</h3>
+  <ul>
+    <li>WIP: <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/test_driver.c" target="code"><span class="path">spinme/host/test_driver.c</span></a> -- <code>clock</code> / <code>update</code> in <code>handle_line</code>
+      (~432-450) -- protocol surface for all UI tests.</li>
+    <li>WIP: <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/tests/ui/client_for_test_driver.py" target="code"><span class="path">spinme/host/tests/ui/client_for_test_driver.py</span></a> -- <code>UiDriver.update</code> parsing <code>OK update title=</code>
+      (~118) -- dirty contract tests depend on this.</li>
+    <li>WIP: <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/tests/ui/test_title_clock_update.py" target="code"><span class="path">spinme/host/tests/ui/test_title_clock_update.py</span></a> -- <code>test_title_update_dirty_vs_quiet</code> (line 16) -- locks
+      quiet-when-unchanged.</li>
+  </ul>
+
+  <h3 class="tier-skim">Should skim</h3>
+  <ul>
+    <li>WIP: <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/tests/ui/test_compose_timed.py" target="code"><span class="path">spinme/host/tests/ui/test_compose_timed.py</span></a> -- <code>test_compose_timed_nests</code>; <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/tests/ui/test_xy_timed_redraw.py" target="code"><span class="path">spinme/host/tests/ui/test_xy_timed_redraw.py</span></a> -- <code>test_xy_timed_redraw_goldens</code>.</li>
+    <li>WIP: <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/Makefile" target="code"><span class="path">spinme/host/Makefile</span></a> -- <code>build/test_driver</code> + <code>test-py</code> wiring.</li>
+  </ul>
+
+  <h3 class="tier-skip">Can skip</h3>
+  <ul>
+    <li><a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/tests/ui/__init__.py" target="code"><span class="path">tests/ui/__init__.py</span></a> empty marker.</li>
+  </ul>
+
+  <h3>Tests</h3>
+  <ul>
+    <li>Happy path (WIP): <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/tests/ui/test_xy_timed_redraw.py" target="code"><span class="path">spinme/host/tests/ui/test_xy_timed_redraw.py</span></a> -- <code>test_xy_timed_redraw_goldens</code> -- bit-identical goldens.</li>
+    <li>Also (WIP): <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/tests/ui/test_title_clock_update.py" target="code"><span class="path">spinme/host/tests/ui/test_title_clock_update.py</span></a> -- <code>test_title_update_dirty_vs_quiet</code>;
+      <a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/tests/ui/test_compose_timed.py" target="code"><span class="path">spinme/host/tests/ui/test_compose_timed.py</span></a> -- <code>test_compose_timed_nests</code>.</li>
+  </ul>
+
+  <h2 id="fc-5">8. FC 5 -- Demos, goldens, docs, firmware links</h2>
+  <h3>Intent</h3>
+  <p>
+    Layout demos and goldens move onto product glass. Docs describe the as-built
+    compose / update split. Firmware <code>ta_host</code> gains symlinks for new
+    shape sources. Tip still ships C <code>test_compose_timed</code> /
+    <code>test_xy_timed_redraw</code>; WIP treats those C files as reference and
+    prefers pytest.
+  </p>
+
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p class="file-ov"><span class="path">spinme/host/tests/local/test_compose_timed.c</span> (new on tip) --
+        C demo of nest + scroll; Makefile may stop building it under WIP.</p>
+      <p class="regions">
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/tests/local/test_compose_timed.c#L176-L275" target="code">main loop (L176+)</a>.
+      </p>
+    </li>
+    <li>
+      <p class="file-ov"><span class="path">spinme/host/tests/local/test_xy_timed_redraw.c</span> (updated) --
+        Product-glass timed frames; goldens under <code>screenshots/xy_timed/</code>.</p>
+      <p class="regions">
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/tests/local/test_xy_timed_redraw.c#L208-L321" target="code">main (L208+)</a>.
+      </p>
+    </li>
+    <li>
+      <p class="file-ov"><span class="path">spinme/host/tests/local/test_screenshots.c</span> (updated) --
+        Product paint goldens; DIY KV overlay removed.</p>
+      <p class="regions">
+        <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/tests/local/test_screenshots.c" target="code">test_screenshots</a>.
+      </p>
+    </li>
+    <li>
+      <p class="file-ov"><span class="path">spinme/docs/shapes-and-drawing.md</span>,
+        <span class="path">spinme/host/tests/README.md</span>,
+        <span class="path">spinme/AGENTS.md</span> (updated; WIP clock wording) --
+        As-built catalog and agent notes for runners.</p>
+    </li>
+    <li>
+      <p class="file-ov"><span class="path">spinme/host/Makefile</span> (updated) --
+        DRAW_CORE includes recolor/ws_ui; WIP adds test_driver / test-py.</p>
+    </li>
+    <li>
+      <p class="file-ov"><span class="path">spinme/screenshots/*.png</span> /
+        <span class="path">xy_timed/*.png</span> (updated) --
+        Pixel goldens after product paint / scale-1 xy frames.</p>
+    </li>
+    <li>
+      <p class="file-ov">Firmware <span class="path">ta_host/README.md</span> +
+        recolor/ws_ui symlinks; tip <span class="path">ta_glass_device.cpp</span>
+        layout cleanup; WIP <code>be_now_ms</code>.</p>
+    </li>
+    <li>
+      <p class="file-ov"><a href="file:///Users/johan/github.com/jovlinger/utils/spinme/host/uitest.c" target="code"><span class="path">spinme/host/uitest.c</span></a> (WIP) --
+        Spec-driven capture; backend <code>fake_now_ms</code> from
+        <code>g_sim_ms</code>.</p>
+    </li>
+  </ol>
+
+  <h3 class="tier-must">Must review</h3>
+  <ul>
+    <li>None beyond accepting that goldens changed because paint path changed --
+      spot-check
+      <a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/screenshots/main_playing.png" target="code">main_playing.png</a>
+      if you review pixels.</li>
+  </ul>
+
+  <h3 class="tier-skim">Should skim</h3>
+  <ul>
+    <li><a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/docs/shapes-and-drawing.md" target="code">shapes-and-drawing.md</a> -- update_enum / compose story.</li>
+    <li><a href="https://github.com/jovlinger/utils/blob/20413e741177c62e81402de159114da855c56e32/spinme/host/Makefile" target="code">Makefile</a> -- what <code>make test</code> builds.</li>
+  </ul>
+
+  <h3 class="tier-skip">Can skip</h3>
+  <ul>
+    <li>Mechanical comment tweaks in small constructor tests
+      (<code>test_text</code>, <code>test_viewport</code>, ...).</li>
+    <li>pack66/glyph minor cleanups unrelated to TITLE/Recolor/update.</li>
+  </ul>
+
+  <h3>Tests</h3>
+  <ul>
+    <li><code>make test</code> in <span class="path">spinme/host</span> (C + WIP pytest).</li>
+    <li>Tip C demos above; WIP prefers <span class="path">tests/ui</span>.</li>
+  </ul>
+
+</body>
+</html>

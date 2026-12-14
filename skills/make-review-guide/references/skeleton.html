@@ -52,7 +52,11 @@
     LINK RULES (normative; see make-review-guide SKILL.md):
     - In-document: href="#anchor" only (no target, or target="_self").
     - All code / PR / blob links: target="code" (same window name everywhere).
-    - Prefer PR file URLs when a PR exists; else blob at tip with #Lstart-Lend.
+    - Committed on tip/PR: blob at tip SHA with #Lstart-Lend; multiple region
+      links per file when several foci matter.
+    - WIP / uncommitted: file:// absolute path (clickable, target=code); no tip
+      #L anchors; name function and/or line in prose beside the link.
+    - Each new or updated file gets a short overview (file-header style).
   -->
 
   <h1>Review guide -- TITLE</h1>
@@ -99,34 +103,55 @@
 
   <h3>Affected files</h3>
   <ol>
-    <li><a href="CODE_URL_FILE_1" target="code"><span class="path">path/one.ext</span></a></li>
-    <li><a href="CODE_URL_FILE_2" target="code"><span class="path">path/two.ext</span></a></li>
+    <li>
+      <p><span class="path">path/one.ext</span> (new) -- overview: what this file
+        owns and the first entry point to read.</p>
+      <p>Regions:
+        <a href="BLOB_TIP/.../one.ext#L10-L40" target="code">entry_fn (L10-L40)</a>,
+        <a href="BLOB_TIP/.../one.ext#L80-L120" target="code">helper (L80-L120)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">path/two.ext</span> (updated) -- overview: how its role
+        changed for this FC.</p>
+      <p>Regions:
+        <a href="BLOB_TIP/.../two.ext#L200-L250" target="code">hotspot (L200-L250)</a>.
+      </p>
+    </li>
+    <li>
+      <p><a href="file:///ABS/PATH/to/path/wip_only.ext" target="code"><span class="path">path/wip_only.ext</span></a>
+        (WIP, not on PR) -- overview. Read <code>some_fn</code> around line 42
+        (line numbers are manual; link opens the file).</p>
+    </li>
   </ol>
 
   <h3 class="tier-must">Must review</h3>
-  <p>Critical logic, with links:</p>
+  <p>Critical logic, with tip region links (or WIP file:// + function/line):</p>
   <ul>
-    <li><a href="CODE_URL_WITH_LINES" target="code">symbol or region</a> -- why it matters.</li>
+    <li><a href="BLOB_TIP/.../one.ext#L10-L40" target="code">entry_fn (L10-L40)</a> -- why it matters.</li>
+    <li>WIP: <a href="file:///ABS/PATH/to/path/wip_only.ext" target="code"><span class="path">path/wip_only.ext</span></a>
+      -- <code>other_fn</code> (line 99).</li>
   </ul>
 
   <h3 class="tier-skim">Should skim</h3>
   <ul>
-    <li><a href="CODE_URL" target="code">wiring / adjacent test</a> -- what to notice.</li>
+    <li><a href="BLOB_TIP/.../two.ext#L200-L250" target="code">wiring hotspot (L200-L250)</a> -- what to notice.</li>
   </ul>
 
   <h3 class="tier-skip">Can skip</h3>
   <ul>
-    <li><a href="CODE_URL" target="code">mechanical / generated</a> -- listed so the diff is not mysterious.</li>
+    <li><a href="BLOB_TIP/.../gen.ext#L1-L5" target="code">mechanical / generated (L1-L5)</a> -- listed so the diff is not mysterious.</li>
   </ul>
 
   <h3>Tests</h3>
   <p>Happy path (preferred):</p>
   <ul>
-    <li><a href="TEST_URL" target="code"><span class="path">tests/.../test_foo.py</span>::test_happy</a> -- common simple flow.</li>
+    <li><a href="BLOB_TIP/.../test_foo.py#L20-L60" target="code"><span class="path">tests/.../test_foo.py</span>::test_happy (L20-L60)</a> -- common simple flow.</li>
   </ul>
   <p>Also:</p>
   <ul>
-    <li><a href="TEST_URL_2" target="code">edge / regression</a></li>
+    <li>WIP: <a href="file:///ABS/PATH/to/tests/ui/test_edge.py" target="code"><span class="path">tests/ui/test_edge.py</span></a>
+      -- <code>test_edge</code> (line 16).</li>
   </ul>
 
   <!-- repeat h2#fc-N blocks -->

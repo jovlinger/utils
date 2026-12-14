@@ -23,8 +23,22 @@ extern "C" {
 typedef uint32_t ta_pack66_t;
 
 #define TA_PACK66_A2_SHIFT 24
-/* Exact skip / hole. Nonzero RGB with a2==0 is clamped-additive, not this. */
+/* The only fully transparent hole: RGB 0,0,0 and a2 0. */
 #define TA_PACK66_TRANSPARENT ((ta_pack66_t)0u)
+
+/*
+ * a2 meaning:
+ *   word == TRANSPARENT (0,0,0,a2=0) => skip (hole)
+ *   a2==0 and RGB nonzero => clamped additive (not used by glyphs)
+ *   a2 1 / 2 / 3 => 25% / 50% / 100% src-over (glyph AA / chrome / shapes)
+ * Every alpha-aware pixmap uses the same 25/50/100 map for a2 1..3.
+ */
+#define TA_PACK66_A2_WEIGHT_MAX 4u
+
+unsigned ta_pack66_a2_weight(uint8_t a2);
+uint8_t ta_pack66_a2_from_weight(unsigned w4);
+/* Quantize 8-bit coverage (0..255) to a2 0/1/2/3 at 0/25/50/100%. */
+uint8_t ta_pack66_a2_from_u8(uint8_t alpha8);
 
 ta_pack66_t ta_pack66_rgba(uint8_t r6, uint8_t g6, uint8_t b6, uint8_t a2);
 void ta_unpack66(ta_pack66_t px, uint8_t *r6, uint8_t *g6, uint8_t *b6,
