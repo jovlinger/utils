@@ -131,3 +131,4 @@ class ViewportShape(Shape):
 from .emitters_c import install_viewport  # noqa: E402
 
 install_viewport(ViewportShape)
+Shape.register(ViewportShape)

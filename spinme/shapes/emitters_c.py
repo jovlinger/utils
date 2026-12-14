@@ -2,8 +2,8 @@
 
 Class defs load this module (see viewport.py, bitmap.py, l2r.py,
 recolor.py, swap.py, t2b.py) so emitted C is not defined next to the
-Python update/draw bodies. Make depends on this file to regen
-shapes/generated/*.gen.c.
+Python update/draw bodies. Shape loads emit_*_dispatch_c from here too.
+Make depends on this file to regen shapes/generated/*.gen.c.
 """
 
 from __future__ import annotations
@@ -434,3 +434,129 @@ def install_t2b(cls: Type[Any]) -> None:
     """Bind C emitters onto T2BShape as update_c / draw_c."""
     cls.update_c = t2b_update_c
     cls.draw_c = t2b_draw_c
+
+
+def _enum_define(leaf: Type[Any]) -> str:
+    name: str = leaf.__name__
+    value: int = int(leaf.enum_value)
+    return (
+        f"#ifndef {name}_enum_value\n"
+        f"#define {name}_enum_value {value}  "
+        f"/* Class.enum_value */\n"
+        f"#endif\n"
+    )
+
+
+def _forward_decls(leaf: Type[Any]) -> str:
+    name: str = leaf.__name__
+    update_name: str = str(leaf.c_update_name)
+    draw_name: str = str(leaf.c_draw_name)
+    return (
+        f"void {update_name}(void *self, uint32_t time_millis);\n"
+        f"void {draw_name}(void *self);\n"
+    )
+
+
+def emit_update_dispatch_c(cls: Type[Any]) -> str:
+    """Emit Shape_update_dispatch -- 1:1 with Python Shape.dispatch_update.
+
+    Walks cls.walk_registered() and switches on Class.enum_value.
+    """
+    leaves: list[Type[Any]] = list(cls.walk_registered())
+    cases: list[str] = []
+    for leaf in leaves:
+        name = leaf.__name__
+        update_name = str(leaf.c_update_name)
+        value = int(leaf.enum_value)
+        cases.append(
+            f"    case {name}_enum_value: /* {value} */\n"
+            f"        {update_name}(self, time_millis);\n"
+            f"        break;"
+        )
+    body: str = "\n".join(cases) if cases else "    /* no registered shape classes */"
+    return (
+        "/* Shape_update_dispatch -- 1:1 with Python Shape.dispatch_update.\n"
+        " * Switch on tag == Class.enum_value; call that class's update.\n"
+        " * self is a pointer into the static 10-bit idx table "
+        f"(TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
+        " * Dirty is a per-class field (cleared in the callee). No bool return.\n"
+        " */\n"
+        "void Shape_update_dispatch(void *self, uint32_t time_millis)\n"
+        "{\n"
+        "    Shape_struct *s;\n"
+        "\n"
+        "    s = (Shape_struct *)self;\n"
+        "    if (s == NULL) {\n"
+        "        return;\n"
+        "    }\n"
+        "    switch (s->tag) {\n"
+        f"{body}\n"
+        "    default:\n"
+        "        break;\n"
+        "    }\n"
+        "}\n"
+    )
+
+
+def emit_draw_dispatch_c(cls: Type[Any]) -> str:
+    """Emit Shape_draw_dispatch -- 1:1 with Python Shape.dispatch_draw.
+
+    No time_millis. Walks cls.walk_registered().
+    """
+    leaves: list[Type[Any]] = list(cls.walk_registered())
+    cases: list[str] = []
+    for leaf in leaves:
+        name = leaf.__name__
+        draw_name = str(leaf.c_draw_name)
+        value = int(leaf.enum_value)
+        cases.append(
+            f"    case {name}_enum_value: /* {value} */\n"
+            f"        {draw_name}(self);\n"
+            f"        break;"
+        )
+    body: str = "\n".join(cases) if cases else "    /* no registered shape classes */"
+    return (
+        "/* Shape_draw_dispatch -- 1:1 with Python Shape.dispatch_draw.\n"
+        " * No time_millis. Switch on tag == Class.enum_value.\n"
+        " * Dirty is cleared at end of the per-class draw phase.\n"
+        " */\n"
+        "void Shape_draw_dispatch(void *self)\n"
+        "{\n"
+        "    Shape_struct *s;\n"
+        "\n"
+        "    s = (Shape_struct *)self;\n"
+        "    if (s == NULL) {\n"
+        "        return;\n"
+        "    }\n"
+        "    switch (s->tag) {\n"
+        f"{body}\n"
+        "    default:\n"
+        "        break;\n"
+        "    }\n"
+        "}\n"
+    )
+
+
+def emit_dispatch_c(cls: Type[Any]) -> str:
+    """Emit the dispatch compilation unit (struct + forwards + switches)."""
+    inst: Any = cls()
+    parts: list[str] = [
+        inst.struct_c().rstrip(),
+        "",
+    ]
+    for leaf in cls.walk_registered():
+        parts.append(_enum_define(leaf).rstrip())
+        parts.append(_forward_decls(leaf).rstrip())
+        parts.append("")
+    parts.append(emit_update_dispatch_c(cls).rstrip())
+    parts.append("")
+    parts.append(emit_draw_dispatch_c(cls).rstrip())
+    parts.append("")
+    return "\n".join(parts)
+
+
+def install_dispatch(cls: Type[Any]) -> None:
+    """Bind dispatch emitters onto Shape as classmethods."""
+    cls.emit_update_dispatch_c = classmethod(emit_update_dispatch_c)
+    cls.emit_draw_dispatch_c = classmethod(emit_draw_dispatch_c)
+    cls.emit_dispatch_c = classmethod(emit_dispatch_c)

@@ -6,6 +6,8 @@ exemplar is ViewportShape. Live objects are 10-bit idx table slots
 
 Python update(self, time_millis) / draw(self) own behavior. C emitters live
 in emitters_c.py and are loaded onto classes as update_c / draw_c.
+Shape.walk_registered emits core update/draw dispatch switches; C library
+wrappers are shapes/lib/ta_shape_dispatch.c (ta_shape_update / ta_shape_draw).
 """
 
 from .bitmap import BitMapShape
