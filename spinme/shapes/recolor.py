@@ -145,3 +145,4 @@ class RecolorShape(Shape):
 from .emitters_c import install_recolor  # noqa: E402
 
 install_recolor(RecolorShape)
+Shape.register(RecolorShape)

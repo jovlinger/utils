@@ -213,3 +213,4 @@ class L2RShape(Shape):
 from .emitters_c import install_l2r  # noqa: E402
 
 install_l2r(L2RShape)
+Shape.register(L2RShape)

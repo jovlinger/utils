@@ -190,3 +190,4 @@ class T2BShape(Shape):
 from .emitters_c import install_t2b  # noqa: E402
 
 install_t2b(T2BShape)
+Shape.register(T2BShape)

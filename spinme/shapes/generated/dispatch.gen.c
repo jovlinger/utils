@@ -18,11 +18,41 @@ typedef struct Shape_struct {
     uint8_t dirty;
 } Shape_struct;
 
+#ifndef BitMapShape_enum_value
+#define BitMapShape_enum_value 1  /* Class.enum_value */
+#endif
+void BitMapShape_update(void *self, uint32_t time_millis);
+void BitMapShape_draw(void *self);
+
+#ifndef L2RShape_enum_value
+#define L2RShape_enum_value 2  /* Class.enum_value */
+#endif
+void L2RShape_update(void *self, uint32_t time_millis);
+void L2RShape_draw(void *self);
+
 #ifndef ViewportShape_enum_value
 #define ViewportShape_enum_value 3  /* Class.enum_value */
 #endif
 void ViewportShape_update(void *self, uint32_t time_millis);
 void ViewportShape_draw(void *self);
+
+#ifndef SwapShape_enum_value
+#define SwapShape_enum_value 4  /* Class.enum_value */
+#endif
+void SwapShape_update(void *self, uint32_t time_millis);
+void SwapShape_draw(void *self);
+
+#ifndef T2BShape_enum_value
+#define T2BShape_enum_value 5  /* Class.enum_value */
+#endif
+void T2BShape_update(void *self, uint32_t time_millis);
+void T2BShape_draw(void *self);
+
+#ifndef RecolorShape_enum_value
+#define RecolorShape_enum_value 6  /* Class.enum_value */
+#endif
+void RecolorShape_update(void *self, uint32_t time_millis);
+void RecolorShape_draw(void *self);
 
 /* Shape_update_dispatch -- 1:1 with Python Shape.dispatch_update.
  * Switch on tag == Class.enum_value; call that class's update.
@@ -38,8 +68,23 @@ void Shape_update_dispatch(void *self, uint32_t time_millis)
         return;
     }
     switch (s->tag) {
+    case BitMapShape_enum_value: /* 1 */
+        BitMapShape_update(self, time_millis);
+        break;
+    case L2RShape_enum_value: /* 2 */
+        L2RShape_update(self, time_millis);
+        break;
     case ViewportShape_enum_value: /* 3 */
         ViewportShape_update(self, time_millis);
+        break;
+    case SwapShape_enum_value: /* 4 */
+        SwapShape_update(self, time_millis);
+        break;
+    case T2BShape_enum_value: /* 5 */
+        T2BShape_update(self, time_millis);
+        break;
+    case RecolorShape_enum_value: /* 6 */
+        RecolorShape_update(self, time_millis);
         break;
     default:
         break;
@@ -59,8 +104,23 @@ void Shape_draw_dispatch(void *self)
         return;
     }
     switch (s->tag) {
+    case BitMapShape_enum_value: /* 1 */
+        BitMapShape_draw(self);
+        break;
+    case L2RShape_enum_value: /* 2 */
+        L2RShape_draw(self);
+        break;
     case ViewportShape_enum_value: /* 3 */
         ViewportShape_draw(self);
+        break;
+    case SwapShape_enum_value: /* 4 */
+        SwapShape_draw(self);
+        break;
+    case T2BShape_enum_value: /* 5 */
+        T2BShape_draw(self);
+        break;
+    case RecolorShape_enum_value: /* 6 */
+        RecolorShape_draw(self);
         break;
     default:
         break;

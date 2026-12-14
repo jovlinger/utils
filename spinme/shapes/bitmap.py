@@ -76,3 +76,4 @@ class BitMapShape(Shape):
 from .emitters_c import install_bitmap  # noqa: E402
 
 install_bitmap(BitMapShape)
+Shape.register(BitMapShape)

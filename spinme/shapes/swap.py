@@ -158,3 +158,4 @@ class SwapShape(Shape):
 from .emitters_c import install_swap  # noqa: E402
 
 install_swap(SwapShape)
+Shape.register(SwapShape)
