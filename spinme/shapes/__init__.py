@@ -16,6 +16,7 @@ from .constants import (
     TA_SHAPE_TAG_L2R,
     TA_SHAPE_TAG_RECOLOR,
     TA_SHAPE_TAG_SWAP,
+    TA_SHAPE_TAG_T2B,
     TA_SHAPE_TAG_VIEWPORT,
     TA_SWAP_MAX,
 )
@@ -23,6 +24,7 @@ from .l2r import L2RShape
 from .recolor import RecolorShape
 from .shape import Shape
 from .swap import SwapShape
+from .t2b import T2BShape
 from .viewport import ViewportMotion, ViewportShape
 
 __all__ = [
@@ -30,12 +32,14 @@ __all__ = [
     "L2RShape",
     "RecolorShape",
     "SwapShape",
+    "T2BShape",
     "TA_SD_SLOTS",
     "TA_SHAPE_MAX",
     "TA_SHAPE_TAG_BITMAP",
     "TA_SHAPE_TAG_L2R",
     "TA_SHAPE_TAG_RECOLOR",
     "TA_SHAPE_TAG_SWAP",
+    "TA_SHAPE_TAG_T2B",
     "TA_SHAPE_TAG_VIEWPORT",
     "TA_SWAP_MAX",
     "Shape",

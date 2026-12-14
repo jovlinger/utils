@@ -1,8 +1,8 @@
 """C emitters bound onto shape classes as update_c / draw_c.
 
 Class defs load this module (see viewport.py, bitmap.py, l2r.py,
-recolor.py, swap.py) so emitted C is not defined next to the Python
-update/draw bodies. Make depends on this file to regen
+recolor.py, swap.py, t2b.py) so emitted C is not defined next to the
+Python update/draw bodies. Make depends on this file to regen
 shapes/generated/*.gen.c.
 """
 
@@ -370,3 +370,67 @@ def install_swap(cls: Type[Any]) -> None:
     """Bind C emitters onto SwapShape as update_c / draw_c."""
     cls.update_c = swap_update_c
     cls.draw_c = swap_draw_c
+
+
+def t2b_update_c(self: Any) -> str:
+    """Emit T2BShape_update -- 1:1 with Python T2BShape.update.
+
+    Static stack: clears dirty on entry; time_millis does not mutate fields.
+    """
+    return (
+        "/* T2BShape_update -- 1:1 with Python T2BShape.update.\n"
+        " * Zero Python runtime. self is a pointer into the static 10-bit\n"
+        f" * idx table (TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
+        f" * This instance: w={self.w} h={self.h} n_items={self.n_items} "
+        f"justify={self.justify}.\n"
+        " * Static child stack: no time-driven field changes.\n"
+        " * Dirty: cleared on entry. No bool return.\n"
+        " */\n"
+        "#define T2BShape_enum_value 5  "
+        "/* TA_SHAPE_TAG_T2B; Class.enum_value */\n"
+        "\n"
+        "void T2BShape_update(void *self, uint32_t time_millis)\n"
+        "{\n"
+        "    T2BShape_struct *t2b;\n"
+        "\n"
+        "    (void)time_millis;\n"
+        "    t2b = (T2BShape_struct *)self;\n"
+        "    if (t2b == NULL || t2b->tag != T2BShape_enum_value) {\n"
+        "        return;\n"
+        "    }\n"
+        "    t2b->dirty = 0;\n"
+        "}\n"
+    )
+
+
+def t2b_draw_c(self: Any) -> str:
+    """Emit T2BShape_draw -- 1:1 with Python T2BShape.draw."""
+    return (
+        "/* T2BShape_draw -- 1:1 with Python T2BShape.draw.\n"
+        " * No time_millis. Size twin remains C ta_shape_t2b_compute_size.\n"
+        " * Bbox/higher-Z skip stub (same contract as Viewport).\n"
+        " * Dirty is cleared at end of the draw phase.\n"
+        " */\n"
+        "#ifndef T2BShape_enum_value\n"
+        "#define T2BShape_enum_value 5  "
+        "/* TA_SHAPE_TAG_T2B; Class.enum_value */\n"
+        "#endif\n"
+        "\n"
+        "void T2BShape_draw(void *self)\n"
+        "{\n"
+        "    T2BShape_struct *t2b;\n"
+        "\n"
+        "    t2b = (T2BShape_struct *)self;\n"
+        "    if (t2b == NULL || t2b->tag != T2BShape_enum_value) {\n"
+        "        return;\n"
+        "    }\n"
+        "    /* Bbox skip stub: whole-shape bbox vs higher-Z overlap. */\n"
+        "    t2b->dirty = 0;\n"
+        "}\n"
+    )
+
+
+def install_t2b(cls: Type[Any]) -> None:
+    """Bind C emitters onto T2BShape as update_c / draw_c."""
+    cls.update_c = t2b_update_c
+    cls.draw_c = t2b_draw_c

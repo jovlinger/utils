@@ -19,6 +19,7 @@ from shapes.l2r import (
 )
 from shapes.recolor import RecolorShape
 from shapes.swap import SwapShape
+from shapes.t2b import T2BShape
 from shapes.viewport import ViewportMotion, ViewportShape
 
 _GENERATED_DIR: Path = Path(__file__).resolve().parent / "generated"
@@ -27,6 +28,7 @@ _DEFAULT_BITMAP_OUT: Path = _GENERATED_DIR / "bitmap_methods.gen.c"
 _DEFAULT_L2R_OUT: Path = _GENERATED_DIR / "l2r_methods.gen.c"
 _DEFAULT_RECOLOR_OUT: Path = _GENERATED_DIR / "recolor_methods.gen.c"
 _DEFAULT_SWAP_OUT: Path = _GENERATED_DIR / "swap_methods.gen.c"
+_DEFAULT_T2B_OUT: Path = _GENERATED_DIR / "t2b_methods.gen.c"
 
 
 def bitmap_body_fixture() -> BitMapShape:
@@ -96,6 +98,24 @@ def swap_body_fixture() -> SwapShape:
         n=2,
         active=0,
         child_idx=idxs,
+    )
+
+
+def t2b_body_fixture() -> T2BShape:
+    """C test_shape_t2b analog: idxs 1,2,3 tag 3x10, kernings 2/1/0, w=10 h=27."""
+    from shapes.l2r import TA_PACK_TAG_3x10, shapepack_encode
+    from shapes.t2b import TA_T2B_JUSTIFY_LEFT
+
+    words: Optional[List[int]] = shapepack_encode([1, 2, 3], TA_PACK_TAG_3x10, 8)
+    if words is None:
+        raise RuntimeError("t2b_body_fixture: shapepack_encode failed")
+    return T2BShape(
+        w=10,
+        h=27,
+        pack=words,
+        kernings=[2, 1, 0],
+        n_items=3,
+        justify=TA_T2B_JUSTIFY_LEFT,
     )
 
 
@@ -206,6 +226,24 @@ def render_swap_methods() -> str:
     return "\n".join(parts)
 
 
+def render_t2b_methods() -> str:
+    t2b: T2BShape = t2b_body_fixture()
+    parts: list[str] = _preamble(
+        "T2BShape methods: 1:1 with Python T2BShape.update / draw."
+    )
+    parts.extend(
+        [
+            t2b.struct_c().rstrip(),
+            "",
+            t2b.update_c().rstrip(),
+            "",
+            t2b.draw_c().rstrip(),
+            "",
+        ]
+    )
+    return "\n".join(parts)
+
+
 def render_methods() -> str:
     """Alias for viewport gen (backward compat for tests)."""
     return render_viewport_methods()
@@ -253,6 +291,8 @@ def main(argv: list[str] | None = None) -> int:
             text = render_recolor_methods()
         elif name.startswith("swap"):
             text = render_swap_methods()
+        elif name.startswith("t2b"):
+            text = render_t2b_methods()
         else:
             text = render_viewport_methods()
         return _write_or_check(args.output, text, args.check)
@@ -274,7 +314,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     if rc != 0:
         return rc
-    return _write_or_check(_DEFAULT_SWAP_OUT, render_swap_methods(), args.check)
+    rc = _write_or_check(_DEFAULT_SWAP_OUT, render_swap_methods(), args.check)
+    if rc != 0:
+        return rc
+    return _write_or_check(_DEFAULT_T2B_OUT, render_t2b_methods(), args.check)
 
 
 if __name__ == "__main__":
