@@ -29,15 +29,18 @@ TESTS := $(BUILD)/test_smoke $(BUILD)/test_event_envelope $(BUILD)/test_queue \
 	$(BUILD)/test_net_http_event $(BUILD)/test_debug $(BUILD)/test_runtime_cfg \
 	$(BUILD)/test_debug_all
 
-.PHONY: test clean test-badness-music uitest
+.PHONY: test test-py clean test-badness-music uitest test_driver
 
 TESTS := $(TESTS) $(BUILD)/test_under_image $(BUILD)/test_draw_glass_contract \
 	$(BUILD)/test_input_isr $(BUILD)/test_mpd_net $(BUILD)/test_draw_glass_owner \
-	$(BUILD)/test_xy_timed_redraw $(BUILD)/test_shape_draw \
+	$(BUILD)/test_shape_draw \
 	$(BUILD)/test_test_actor $(BUILD)/test_log_rings \
 	$(BUILD)/test_http_actor $(BUILD)/test_rlc_badness \
-	$(BUILD)/test_disi_glyphs_full $(BUILD)/test_compose_timed \
+	$(BUILD)/test_disi_glyphs_full \
 	$(BUILD)/test_shape_recolor
+
+# UI layout demos (xy_timed, compose_timed) run via tests/ui + build/test_driver.
+PYTEST := .venv/bin/pytest
 
 # ListEvents offers HTTP bodies via ta_net_http_event.
 HTTP_EVENT := ta_net_http_event.c
@@ -59,8 +62,16 @@ DRAW_HDRS := ta_draw_events.h ta_draw_glass.h ta_draw_update.h ta_ws_ui.h \
 	ta_wire.h ta_stack_compose.h ta_runtime_cfg.h ta_kv.h ta_uilayout.h \
 	ta_isr_mail.h ta_queue.h ta_net_http_event.h
 
-test: $(TESTS)
+test: $(TESTS) $(BUILD)/test_driver
 	@set -e; for t in $(TESTS); do ./$$t; done
+	$(MAKE) test-py
+
+test-py: $(BUILD)/test_driver
+	@test -x $(PYTEST) || { \
+	  echo "missing $(PYTEST); from utils root: ./create_pipenv.sh spinme/host" >&2; \
+	  exit 1; \
+	}
+	$(PYTEST) -q tests/ui
 
 $(BUILD)/test_smoke: test_smoke.c | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^)
@@ -329,8 +340,8 @@ $(BUILD)/uitest: $(UITEST_SRCS) ta_pack66_png.h ta_glyph_bin.h ta_artwork.h \
 
 uitest: $(BUILD)/uitest
 
-# Timed redraw: product glass only (digits/letters via set_text + paint).
-XYT_SRCS := test_xy_timed_redraw.c ta_pack66_png.c ta_glyph_bin.c \
+# Host-only test driver: stdin commands, stdout PNG paths (driven by tests/ui).
+TEST_DRIVER_SRCS := test_driver.c ta_pack66_png.c ta_glyph_bin.c \
 	ta_kv.c ta_runtime_cfg.c ta_draw_glass.c ta_draw_update.c ta_ws_ui.c \
 	ta_draw_phase1.c ta_draw_phase2.c ta_follow_chrome.c ta_hit_dispatch.c \
 	ta_text.c ta_shape_l2r.c ta_shape_t2b.c ta_shape_swap.c \
@@ -338,9 +349,11 @@ XYT_SRCS := test_xy_timed_redraw.c ta_pack66_png.c ta_glyph_bin.c \
 	ta_debug.c ta_log_accept.c ta_log_rings.c ta_kv_actor.c \
 	ta_stack_compose.c ta_uilayout.c ta_isr_mail.c ta_queue.c ta_viewport.c \
 	ta_registry.c $(HTTP_EVENT) ta_event.c
-$(BUILD)/test_xy_timed_redraw: $(XYT_SRCS) ta_draw_glass.h ta_pack66_png.h \
+$(BUILD)/test_driver: $(TEST_DRIVER_SRCS) ta_draw_glass.h ta_pack66_png.h \
 		ta_glyph_bin.h | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^) -lz -lpthread
+
+test_driver: $(BUILD)/test_driver
 
 $(BUILD)/test_shape_draw: test_shape_draw.c ta_shape_draw.c ta_uilayout.c \
 		ta_shape_draw.h ta_uilayout.h | $(BUILD)
@@ -361,19 +374,6 @@ DISI_SRCS := test_disi_glyphs_full.c ta_pack66_png.c ta_glyph_bin.c \
 	ta_viewport.c ta_registry.c $(HTTP_EVENT) ta_event.c
 $(BUILD)/test_disi_glyphs_full: $(DISI_SRCS) ta_draw_glass.h ta_glyph_bin.h \
 		ta_pack66_png.h | $(BUILD)
-	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^) -lz -lpthread
-
-# Timed compose: product glass only (title recolor nests + scroll + swaps).
-COMPOSE_TIMED_SRCS := test_compose_timed.c ta_pack66_png.c ta_glyph_bin.c \
-	ta_kv.c ta_runtime_cfg.c ta_draw_glass.c ta_draw_update.c ta_ws_ui.c \
-	ta_draw_phase1.c ta_draw_phase2.c ta_follow_chrome.c ta_hit_dispatch.c \
-	ta_text.c ta_shape_l2r.c ta_shape_t2b.c ta_shape_swap.c \
-	ta_shape_recolor.c ta_shape_draw.c ta_chrome_icons.c ta_wire.c \
-	ta_debug.c ta_log_accept.c ta_log_rings.c ta_kv_actor.c \
-	ta_stack_compose.c ta_uilayout.c ta_isr_mail.c ta_queue.c ta_viewport.c \
-	ta_registry.c $(HTTP_EVENT) ta_event.c
-$(BUILD)/test_compose_timed: $(COMPOSE_TIMED_SRCS) ta_draw_glass.h \
-		ta_pack66_png.h ta_glyph_bin.h | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^) -lz -lpthread
 
 BADNESS_MUSIC_SRCS := test_badness_music_paint.c ta_pack66_png.c ta_glyph_bin.c \

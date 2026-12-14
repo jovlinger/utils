@@ -1,4 +1,7 @@
 /*
+ * SUPERSEDED: runner is tests/ui/test_xy_timed_redraw.py + build/test_driver.
+ * Kept as reference only; not built by make test.
+ *
  * Demo + test: timed redraw via PRODUCT glass only (ta_glass_paint).
  *
  * No XY/RLC DIY paint. Same seam as uitest / test_compose_timed /
@@ -73,7 +76,8 @@ static void fake_push(int x, int y, int w, int h, const ta_pack66_t *px,
     ta_pack66_blit_fb(g_fb, PANEL, PANEL, x, y, w, h, px, stride_px);
 }
 
-static const ta_glass_backend_t k_be = {fake_alloc, fake_push, NULL, NULL};
+static const ta_glass_backend_t k_be = {fake_alloc, fake_push, NULL, NULL,
+                                        NULL};
 
 static int mkdir_p(const char *path) {
     char tmp[256];

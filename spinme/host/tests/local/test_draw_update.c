@@ -3,6 +3,7 @@
 #include "ta_draw_update.h"
 #include "ta_shape_l2r.h"
 #include "ta_uilayout.h"
+#include "ta_viewport.h"
 #include "ta_ws_ui.h"
 
 #include <stdio.h>
@@ -97,6 +98,61 @@ int main(void) {
     CHECK(memcmp(clock_px, clock_px_before, sizeof(clock_px)) == 0);
     CHECK(clock.pixels == clock_px);
     CHECK(clock.n_items == 8);
+
+    /* Title ox = f(now_ms): dirty when ox changes, quiet when same clock. */
+    {
+        ta_shape_viewport_t title_vp;
+        ta_uilayout_t title_uilo[1];
+        ta_draw_node_t title_nodes[1];
+        ta_draw_scene_t title_scene;
+        ta_ws_update_ctx_t ws;
+        ta_pack66_t title_px = ta_pack66_rgba(1, 1, 1, 3);
+
+        memset(&title_vp, 0, sizeof(title_vp));
+        title_vp.tag = TA_SHAPE_TAG_VIEWPORT;
+        title_vp.w = 40;
+        title_vp.h = 8;
+        title_vp.ox = 0;
+        title_vp.pixels = &title_px;
+        CHECK(ta_shape_table_set(30, (ta_shape_bitmap_t *)(void *)&title_vp) ==
+              0);
+
+        title_uilo[0] = ta_uilo_make(0, 0, 0, 30);
+        memset(title_nodes, 0, sizeof(title_nodes));
+        title_nodes[0].shape_idx = 30;
+        title_nodes[0].update_enum = (uint8_t)TA_WS_UPD_TITLE_SCROLL;
+
+        memset(&title_scene, 0, sizeof(title_scene));
+        title_scene.uilo = title_uilo;
+        title_scene.n_uilo = 1;
+        title_scene.nodes = title_nodes;
+        title_scene.n_nodes = 1;
+
+        memset(&ws, 0, sizeof(ws));
+        ws.now_ms = 80; /* 80/40 * 2 = ox 4 */
+        ws.title_vp = &title_vp;
+        ws.title_content_w = 100;
+        ws.title_view_w = 40;
+        ws.scroll_ms = 40;
+        ws.scroll_step_px = 2;
+        CHECK(ta_draw_update(&title_scene, ta_ws_update_node, &ws) == 0);
+        CHECK(ws.did_title == 1);
+        CHECK(title_vp.ox == 4);
+        CHECK(title_vp.dirty == 1);
+
+        title_vp.dirty = 0;
+        memset(&ws, 0, sizeof(ws));
+        ws.now_ms = 80; /* same clock => quiet */
+        ws.title_vp = &title_vp;
+        ws.title_content_w = 100;
+        ws.title_view_w = 40;
+        ws.scroll_ms = 40;
+        ws.scroll_step_px = 2;
+        CHECK(ta_draw_update(&title_scene, ta_ws_update_node, &ws) == 0);
+        CHECK(ws.did_title == 0);
+        CHECK(title_vp.ox == 4);
+        CHECK(title_vp.dirty == 0);
+    }
 
     if (failures != 0) {
         fprintf(stderr, "%d/%d checks failed\n", failures, checks);

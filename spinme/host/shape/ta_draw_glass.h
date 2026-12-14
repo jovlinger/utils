@@ -78,6 +78,10 @@ typedef struct ta_glass_backend {
     void (*set_backlight)(int on);
     /* Optional: "HH:MM:SS" into out (9 bytes). Return 0 on success. */
     int (*clock_hhmmss)(char out[9]);
+    /* Optional: millis since epoch (or any shared origin). Title ox and
+     * timed update read this each ta_glass_update. NULL => use
+     * ta_glass_set_now_ms / last injected value (host tests). */
+    uint64_t (*now_ms)(void);
 } ta_glass_backend_t;
 
 typedef struct ta_glass_cfg {
@@ -135,16 +139,25 @@ uint8_t ta_glass_title_recolor_nest(void);
 void ta_glass_set_status(uint8_t polled, uint8_t desired, uint8_t playing,
                          uint8_t playing_polled);
 void ta_glass_base_dirty(void);
+
+/* Timed-update clock input (millis). Prod: usually from backend->now_ms().
+ * Host tests: set explicitly, then ta_glass_update recalculates title ox. */
+void ta_glass_set_now_ms(uint64_t ms);
+uint64_t ta_glass_now_ms(void);
+
+/* Legacy: force Viewport.ox (prefer clock + update). Returns 1 if applied. */
 int ta_glass_scroll_ox(int16_t ox);
-/* Scheduler tick without payload: advance the title by TA_GLASS_SCROLL_STEP
- * px, wrapping at content width + gap. Returns 1 when something moved. */
+/* Recalculate title ox from current now_ms. Returns 1 if ox changed. */
 int ta_glass_scroll_step(void);
 #ifndef TA_GLASS_SCROLL_STEP
 #define TA_GLASS_SCROLL_STEP 2
 #endif
 
-/* Cadence update (clock represent-time + idle/backlight). */
+/* Cadence update: read clock, recompute title ox / clock digits, idle. */
 int ta_glass_update(void);
+/* Last update: 1 if title ox changed (repaint may be needed). */
+int ta_glass_last_did_title(void);
+int ta_glass_last_did_clock(void);
 /* phase1 + phase2 + farthest-first pushes. Returns pushes or -1. */
 int ta_glass_paint(void);
 

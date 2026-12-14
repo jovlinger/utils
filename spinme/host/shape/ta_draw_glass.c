@@ -59,6 +59,10 @@ typedef struct glass_state {
     unsigned uptime_s;
     unsigned screen_blank_s; /* from KV screen_blank_s */
     unsigned scroll_step;    /* from KV title_scroll_step */
+    unsigned scroll_ms;      /* from KV title_scroll_ms */
+    uint64_t now_ms;         /* last clock input (backend or set_now_ms) */
+    int last_did_title;
+    int last_did_clock;
     ta_shape_bitmap_t base;
     ta_shape_viewport_t title_vp;
     ta_shape_recolor_t title_rc;
@@ -116,6 +120,7 @@ void ta_glass_reset(void) {
     g.lit = 1;
     g.screen_blank_s = (unsigned)atoi(TA_KV_DEF_SCREEN_BLANK_S);
     g.scroll_step = (unsigned)atoi(TA_KV_DEF_SCROLL_STEP);
+    g.scroll_ms = (unsigned)atoi(TA_KV_DEF_SCROLL_MS);
     g.polled = TA_GLASS_UNKNOWN;
     g.desired = TA_GLASS_UNKNOWN;
     g.playing = TA_GLASS_UNKNOWN;
@@ -538,6 +543,7 @@ int ta_glass_install_stack(void) {
         (void)ta_runtime_cfg_load(&rc);
         g.screen_blank_s = rc.screen_blank_s;
         g.scroll_step = rc.scroll_step;
+        g.scroll_ms = rc.scroll_ms;
     }
     /* Shapes into the table (glyph bitmaps are the glue's entries). */
     memset(&g.base, 0, sizeof(g.base));
@@ -786,7 +792,14 @@ static void backlight(int on) {
     }
 }
 
-static void clock_string(char out[9]) {
+static uint64_t read_now_ms(void) {
+    if (g.be != NULL && g.be->now_ms != NULL) {
+        g.now_ms = g.be->now_ms();
+    }
+    return g.now_ms;
+}
+
+static void clock_string(char out[9], uint64_t ms) {
     unsigned s;
 
     if (g.be != NULL && g.be->clock_hhmmss != NULL &&
@@ -794,15 +807,37 @@ static void clock_string(char out[9]) {
         out[8] = '\0';
         return;
     }
-    s = g.uptime_s;
+    /* Prefer injected / wall millis; else cadence uptime. */
+    if (ms != 0u) {
+        s = (unsigned)((ms / 1000u) % 86400u);
+    } else {
+        s = g.uptime_s;
+    }
     snprintf(out, 9, "%02u:%02u:%02u", (s / 3600u) % 100u, (s / 60u) % 60u,
              s % 60u);
+}
+
+void ta_glass_set_now_ms(uint64_t ms) {
+    g.now_ms = ms;
+}
+
+uint64_t ta_glass_now_ms(void) {
+    return g.now_ms;
+}
+
+int ta_glass_last_did_title(void) {
+    return g.last_did_title;
+}
+
+int ta_glass_last_did_clock(void) {
+    return g.last_did_clock;
 }
 
 int ta_glass_update(void) {
     char hhmmss[9];
     ta_ws_update_ctx_t ws;
     static char s_clock_prev[9];
+    uint64_t ms;
 
     g.uptime_s++;
     if (g.lit) {
@@ -814,23 +849,28 @@ int ta_glass_update(void) {
     if (!g.installed) {
         return 0;
     }
-    clock_string(hhmmss);
+    ms = read_now_ms();
+    clock_string(hhmmss, ms);
     memcpy(g.scene.clock_hhmmss, hhmmss, 9);
 
     /* Application timed-update: switch(update_enum) -- not library code. */
     memset(&ws, 0, sizeof(ws));
+    ws.now_ms = ms;
     memcpy(ws.clock_prev, s_clock_prev, 9);
     ws.clock_text_mirror = g.ts[TS_CLOCK].text;
     ws.title_vp = &g.title_vp;
     ws.title_content_w = g.ts[TS_TITLE].l2r.w;
     ws.title_view_w = g.title_vp.w;
-    ws.scroll_step_px = (int16_t)g.scroll_step;
+    ws.scroll_ms = g.scroll_ms;
+    ws.scroll_step_px = g.scroll_step;
     if (ta_draw_update(&g.scene, ta_ws_update_node, &ws) != 0) {
         g.st.errors++;
         return -1;
     }
     memcpy(s_clock_prev, ws.clock_prev, 9);
-    if (ws.did_scroll) {
+    g.last_did_clock = ws.did_clock;
+    g.last_did_title = ws.did_title;
+    if (ws.did_title) {
         g.st.scrolls++;
     }
     return 0;
@@ -1146,18 +1186,21 @@ int ta_glass_set_title_recolor(uint8_t nest, uint8_t from_r6, uint8_t from_g6,
 uint8_t ta_glass_title_recolor_nest(void) { return g.title_rc_nest; }
 
 int ta_glass_scroll_step(void) {
-    int period;
-    int ox;
+    int before;
 
-    if (!g.installed || g.ts[TS_TITLE].l2r.w <= g.title_vp.w) {
+    if (!g.installed) {
         return 0;
     }
-    period = (int)g.ts[TS_TITLE].l2r.w + TA_PHASE1_SCROLL_GAP;
-    ox = (int)g.title_vp.ox + (int)g.scroll_step;
-    if (ox >= period) {
-        ox -= period;
+    /* Legacy empty SCROLL_OX: advance injected clock one scroll_ms tick when
+     * there is no wall-clock backend, then recompute ox from time. */
+    if (g.be == NULL || g.be->now_ms == NULL) {
+        g.now_ms += (g.scroll_ms != 0u) ? (uint64_t)g.scroll_ms : 40u;
     }
-    return ta_glass_scroll_ox((int16_t)ox);
+    before = (int)g.title_vp.ox;
+    if (ta_glass_update() != 0) {
+        return 0;
+    }
+    return g.last_did_title && (int)g.title_vp.ox != before ? 1 : g.last_did_title;
 }
 
 /* ---- input ------------------------------------------------------------- */

@@ -76,8 +76,10 @@ skips paints entirely; wake marks all dirty once and repaints.
 into the SRAM band (or finish the span) then release. ISR never paints.
 
 **Host checks:** `test_draw_glass_contract`, `test_draw_glass_owner`,
-`test_under_image`, `test_xy_timed_redraw` (product timed paint goldens),
-`test_screenshots` (pixel RGB goldens).
+`test_under_image`, `tests/ui` pytest + `build/test_driver` (product timed paint
+goldens / compose nests; stdin commands, stdout PNG paths; title ox from
+`clock` ms + `update`), `test_screenshots` (pixel RGB goldens, still a C CHECK
+binary).
 
 ### Generation tags (as-built)
 
@@ -678,11 +680,10 @@ make build/test_screenshots && ./build/test_screenshots
 # after intentional UI change:
 SPINME_UI_UPDATE_GOLDEN=1 ./build/test_screenshots
 
-make build/test_xy_timed_redraw && ./build/test_xy_timed_redraw
-REGEN_XY_TIMED=1 ./build/test_xy_timed_redraw
-
-# Layout demo: scroll + SwapShapes on Disintegration art
-make build/test_compose_timed && ./build/test_compose_timed
+# UI demos: Python runner + C test_driver (stdin cmds, stdout PNG paths)
+make build/test_driver
+.venv/bin/pytest -q tests/ui
+REGEN_XY_TIMED=1 .venv/bin/pytest -q tests/ui/test_xy_timed_redraw.py
 
 ```
 
@@ -692,14 +693,14 @@ paints 360 glass into `build/ui_actual/`, and compares RGB to goldens
 
 ### Host unit tests (shape / glass)
 
-Live under `spinme/host/tests/local/`. Full suite: `(cd spinme/host && make test)`.
-Broader inventory: [`../host/tests/README.md`](../host/tests/README.md).
+C units: `spinme/host/tests/local/`. UI demos: `spinme/host/tests/ui/`
+(pytest driving `build/test_driver`). Full suite: `(cd spinme/host && make test)`.
+Inventory: [`../host/tests/README.md`](../host/tests/README.md).
 
-Several locals are **layout-engine demos** as well as contracts: file headers
-walk the APIs. All pixel demos use product `ta_glass_paint` only. Start with
-`test_compose_timed.c` (title Recolor nests + scroll + transport/album on
-Disintegration art), then `test_xy_timed_redraw.c` (timed digit/letter),
-then focused constructors (`test_text`, `test_viewport`, `test_shape_swap`,
+All pixel demos use product `ta_glass_paint` only. Start with
+`tests/ui/test_compose_timed.py` (title Recolor nests + scroll), then
+`tests/ui/test_xy_timed_redraw.py` (timed digit/letter goldens), then
+focused C constructors (`test_text`, `test_viewport`, `test_shape_swap`,
 `test_shape_recolor`).
 
 | File | Contract |
@@ -711,7 +712,8 @@ then focused constructors (`test_text`, `test_viewport`, `test_shape_swap`,
 | `test_shape_draw.c` | SD tagged union + XY RLC glass helpers |
 | `test_text.c` | Demo: `ta_text_build` ASCII+glyph map -> ShapeL2R pack+kern stream |
 | `test_viewport.c` | Demo: Viewport ox scroll bakes child window; under-image buffer stays intact |
-| `test_compose_timed.c` | Demo: product `ta_glass_paint` only; title Recolor OUTSIDE(red)/INSIDE(blue) + scroll + transport/album swaps |
+| `tests/ui/test_compose_timed.py` | Demo: test_driver + pytest; title Recolor OUTSIDE(red)/INSIDE(blue) + clock ox |
+| `tests/ui/test_title_clock_update.py` | Demo: clock ms => title dirty vs quiet (no repaint) |
 | `test_disi_glyphs_full.c` | Demo: follow glass meta T2B; album `s` top ink matches bottom within RGB tol |
 | `test_follow_chrome.c` | Follow chrome: ten UILayout slots, paint-once vs high-z title/clock |
 | `test_draw_update.c` | update marks defs/dirty and shadow-propagates without rewriting pixels |
@@ -724,7 +726,7 @@ then focused constructors (`test_text`, `test_viewport`, `test_shape_swap`,
 | `test_wire.c` | fn_enum wire: nav select and swap step without function pointers on shapes |
 | `test_artwork.c` | Calm Q8 upscale to pack66, skip default art, oneshot album change |
 | `test_screenshots.c` | Pixel-perfect glass UI vs PNG goldens |
-| `test_xy_timed_redraw.c` | Demo: product `ta_glass_paint` timed album 0-9 + title a-j vs `screenshots/xy_timed/` |
+| `tests/ui/test_xy_timed_redraw.py` | Demo: test_driver + pytest; album 0-9 + title a-j vs `screenshots/xy_timed/` |
 
 ## Future directions (PLAN)
 

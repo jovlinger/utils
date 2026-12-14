@@ -19,23 +19,27 @@ extern "C" {
 enum {
     TA_WS_UPD_NOOP = TA_UPD_NOOP,
     TA_WS_UPD_REPRESENT_TIME = 1, /* rewrite clock L2R pack from hhmmss */
-    TA_WS_UPD_TITLE_SCROLL = 2    /* advance title Viewport.ox only */
+    TA_WS_UPD_TITLE_SCROLL = 2    /* recompute title Viewport.ox from now_ms */
     /* Future: TA_WS_UPD_BIND_ZONE / ARTIST / ALBUM / TITLE from globals */
 };
 
 typedef struct ta_ws_update_ctx {
-    /* Clock: scene->clock_hhmmss is source; optional mirror for glass slot. */
+    /* Wall / test clock: millis since epoch (or any monotonic ms origin). */
+    uint64_t now_ms;
+
+    /* Clock digits: scene->clock_hhmmss is source; optional mirror for glass. */
     char *clock_text_mirror; /* 9 bytes or NULL */
     char clock_prev[9];      /* last applied; skip pack rewrite if equal */
 
-    /* Title scroll (product TITLE viewport over wide L2R). */
+    /* Title viewport: ox = f(now_ms); never "moved", only recalculated. */
     ta_shape_viewport_t *title_vp;
     uint16_t title_content_w; /* child L2R width; 0 = no scroll */
     uint16_t title_view_w;
-    int16_t scroll_step_px;
+    unsigned scroll_ms;      /* KV title_scroll_ms; ms per scroll tick */
+    unsigned scroll_step_px; /* KV title_scroll_step; px per tick */
     /* Out: set by handler when defs changed (glass may bump stats). */
     int did_clock;
-    int did_scroll;
+    int did_title; /* ox changed -> dirty; 0 means no title repaint needed */
 } ta_ws_update_ctx_t;
 
 /* One node: switch(update_enum). Defs + dirty only. */

@@ -79,7 +79,12 @@ static int fake_clock(char out[9]) {
     return 0;
 }
 
-static const ta_glass_backend_t k_be = {fake_alloc, fake_push, NULL, fake_clock};
+static uint64_t fake_now_ms(void) {
+    return (uint64_t)g_sim_ms;
+}
+
+static const ta_glass_backend_t k_be = {fake_alloc, fake_push, NULL, fake_clock,
+                                        fake_now_ms};
 
 static int ends_with_ci(const char *path, const char *suf) {
     size_t n;

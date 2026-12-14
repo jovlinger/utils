@@ -47,8 +47,12 @@ Resolve these once; ask only if a required one cannot be inferred:
 | Optional PR URL | `gh pr view --json url` when a PR exists |
 | Output path | user, else `<gitroot>/review-guide.html` |
 
-Prefer a live PR URL for code links. Without a PR, use GitHub (or host) blob
-URLs at `<tip>` with `#Lstart`-`#Lend` when line ranges are known.
+Prefer a live PR URL for the PR itself. For **committed** paths on the PR tip,
+use GitHub blob URLs at `<tip>` with **line regions** (`#Lstart-Lend`) -- see
+[Code link depth](#code-link-depth-pr-vs-wip). Without a PR, same blob form at
+tip. For **WIP / uncommitted** paths: clickable **`file://` absolute path** to
+the working-tree file (`target="code"`); do **not** invent tip-SHA / PR
+`#Lstart-Lend` anchors -- name function / line in prose beside the file link.
 
 ## Browser contract (non-negotiable)
 
@@ -93,20 +97,58 @@ explicitly (`None.`).
 For each functional change `N` (1-based):
 
 1. **Intent** -- what this FC does, in ignorant-reviewer prose.
-2. **Affected files** -- numbered list; each item is a hyperlink with
-   `target="code"` into the PR/blob. Prefer deep links (file + line range) over
-   directory roots.
+2. **Affected files** -- numbered list. For each **new** file and each
+   **materially updated** file, write a short **overview** (2-5 sentences)
+   like a detailed file-header comment: what the file owns, how it fits the
+   FC, what a reviewer should learn before diving. Then attach navigation:
+   - **On the PR / tip (committed):** one or more `target="code"` hyperlinks
+     into **line regions** (`#Lstart-Lend`) for the interesting parts -- not a
+     single bare file link when several regions matter.
+   - **WIP local only (uncommitted):** still a clickable `target="code"` link
+     via **`file://` absolute path** to the working-tree file (required). Do
+     **not** add tip/PR `#L` anchors. Beside the link, name the **function**
+     and/or **line number** in prose so the reviewer can jump manually.
 3. **Risk tiers** -- three subsections (required headings):
    - **Must review** -- correctness / security / data-loss / API contract risk.
-     Quote or paraphrase the critical logic; link every claim to code.
+     Quote or paraphrase the critical logic; for committed code, link every
+     claim to a **line region**; for WIP, `file://` the file and cite function
+     / line in prose.
    - **Should skim** -- wiring, renames with behavior, tests adjacent to the
      change, glue that can hide bugs.
    - **Can skip** -- pure formatting, generated blobs, mechanical renames with
      no behavior, unrelated drive-bys (still list them so the reader knows).
 4. **Tests** -- name the tests that lock this FC. Prefer a **happy-path** test:
-   the common simple flow that must stay green. Link test files/functions with
-   `target="code"`. If missing, say so and point at the closest substitute (or
-   the gap).
+   the common simple flow that must stay green. Committed tests: region links.
+   WIP tests: `file://` the test file + function name (and line if helpful). If
+   missing, say so and point at the closest substitute (or the gap).
+
+## Code link depth (PR vs WIP)
+
+| Path state | How to point the reviewer |
+|------------|---------------------------|
+| Committed on PR tip | Blob (or PR) URL + **`#Lstart-Lend`**. Prefer **multiple** region links when a file has several review foci (e.g. bake vs paint vs API). File-only links are a last resort. |
+| Mixed (file on tip, hunk WIP) | Tip regions for the committed story; for WIP hunks also `file://` the working-tree file and cite function / line in prose. |
+| WIP / untracked only | **Required:** `file://` absolute path (`target="code"`). **No** fabricated tip `#L` anchors. Prose e.g. `handle_line` (around line 383) or `test_title_update_dirty_vs_quiet`. |
+
+Region tips:
+
+- Prefer one contiguous region per claim (function body, struct, switch arm).
+- Label tip link text with the symbol: `update_title_scroll (L68-L96)`.
+- Tip SHA in the blob URL must match the PR head (or the commit you document).
+- WIP `file://` links: absolute path only (no `#L`); line/function stays manual
+  in the surrounding sentence.
+- When the guide includes both tip and WIP, put a header note that separates
+  "on pr:N @ sha:..." from "local WIP not on the PR yet".
+
+## File overview rules
+
+- **New file:** overview must say what problem it introduces, public surface,
+  and the one or two entry points to read first.
+- **Updated file:** overview must say what changed in role (not a line laundry
+  list): before/after responsibility in one breath, then region links for the
+  delta hotspots.
+- Overviews live under **Affected files** (and may be echoed briefly in Must
+  review). Do not dump only bare paths.
 
 ## Risk tier rules
 
@@ -136,9 +178,13 @@ diff hunks.
 3. Draft the FC list (from todo WorkItems when available, else from behavior).
 4. Assign every changed path to an FC and a risk tier.
 5. Write the HTML from [`references/skeleton.html`](references/skeleton.html);
-   keep one `target="code"` for all code links.
+   keep one `target="code"` for all code links; give file overviews; use tip
+   line regions for committed code; for WIP use `file://` file links plus
+   function/line prose (no tip `#L`).
 6. Sanity-check: every `#fc-N` is linked from `#functional-changes`; every code
-   `href` uses `target="code"`; in-doc links have no foreign target.
+   `href` uses `target="code"`; in-doc links have no foreign target; every WIP
+   path has a `file://` link; no tip `#L` on uncommitted-only paths; each
+   new/updated file has an overview blurb.
 7. Tell the user the output path and to open the guide, then open any code link
    once so the second window exists beside it.
 

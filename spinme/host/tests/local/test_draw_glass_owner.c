@@ -79,7 +79,7 @@ static int fake_clock(char out[9]) {
 }
 
 static const ta_glass_backend_t k_be = {fake_alloc, fake_push, fake_backlight,
-                                        fake_clock};
+                                        fake_clock, NULL};
 
 /* ---- fake Net backend (deferred) --------------------------------------- */
 
@@ -318,16 +318,26 @@ int main(void) {
     CHECK(pump() == 1);
     CHECK(strcmp(ta_glass_text(TA_DRAW_TEXT_ARTIST), "abc") == 0);
 
-    /* 7. Cadence: app ta_ws_update (clock + title scroll). Long title
-     * advances Viewport.ox each tick, so paint may push every cadence. */
-    gen = g_paint_gen;
-    CHECK(post_draw_update(TA_DRAW_UPD_CADENCE) == 0);
-    CHECK(pump() == 1);
-    CHECK(g_paint_gen > gen);
-    gen = g_paint_gen;
-    CHECK(post_draw_update(TA_DRAW_UPD_CADENCE) == 0);
-    CHECK(pump() == 1);
-    CHECK(g_paint_gen > gen);
+    /* 7. Cadence: app ta_ws_update (clock + title ox from now_ms).
+     * Each CADENCE sees a new injected millis so ox recalculates. */
+    {
+        uint64_t ms0 = ta_glass_now_ms();
+
+        ta_glass_set_now_ms(ms0 + 40u);
+        gen = g_paint_gen;
+        CHECK(post_draw_update(TA_DRAW_UPD_CADENCE) == 0);
+        CHECK(pump() == 1);
+        CHECK(g_paint_gen > gen);
+        ta_glass_set_now_ms(ms0 + 80u);
+        gen = g_paint_gen;
+        CHECK(post_draw_update(TA_DRAW_UPD_CADENCE) == 0);
+        CHECK(pump() == 1);
+        CHECK(g_paint_gen > gen);
+        /* Rest ox at 0 so TITLE viewport left edge has ink for a2 check. */
+        ta_glass_set_now_ms(0);
+        CHECK(post_draw_update(TA_DRAW_UPD_CADENCE) == 0);
+        CHECK(pump() == 1);
+    }
 
     /* 8. Idle -> backlight off; dark keeps dirty; dark tap only wakes. */
     for (i = 0; i < TA_GLASS_SCREEN_OFF_S; i++) {

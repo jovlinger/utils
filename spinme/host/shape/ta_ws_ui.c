@@ -65,31 +65,35 @@ static int update_represent_time(ta_draw_scene_t *scene, ta_draw_node_t *n,
     return 0;
 }
 
+/*
+ * Title Viewport.ox from clock: ox = ((now_ms / scroll_ms) * step) % period.
+ * No incremental "move"; same now_ms => same ox => no dirty.
+ */
 static int update_title_scroll(ta_draw_scene_t *scene, ta_draw_node_t *n,
                                ta_ws_update_ctx_t *ws) {
     int period;
     int ox;
+    uint64_t ticks;
 
     if (ws == NULL || ws->title_vp == NULL) {
         return 0;
     }
-    if (ws->title_content_w <= ws->title_view_w || ws->scroll_step_px == 0) {
+    if (ws->title_content_w <= ws->title_view_w || ws->scroll_ms == 0u ||
+        ws->scroll_step_px == 0u) {
         return 0;
     }
     period = (int)ws->title_content_w + TA_PHASE1_SCROLL_GAP;
-    ox = (int)ws->title_vp->ox + (int)ws->scroll_step_px;
-    if (ox >= period) {
-        ox -= period;
-    }
-    if (ox < 0) {
-        ox = 0;
-    }
-    if ((int16_t)ox == ws->title_vp->ox) {
+    if (period <= 0) {
         return 0;
+    }
+    ticks = ws->now_ms / (uint64_t)ws->scroll_ms;
+    ox = (int)((ticks * (uint64_t)ws->scroll_step_px) % (uint64_t)period);
+    if ((int16_t)ox == ws->title_vp->ox) {
+        return 0; /* nothing changed: caller may skip title repaint */
     }
     ws->title_vp->ox = (int16_t)ox;
     ws->title_vp->dirty = 1;
-    ws->did_scroll = 1;
+    ws->did_title = 1;
     ta_draw_mark_dirty(scene, n->shape_idx);
     ta_draw_propagate_shadow(scene, n);
     return 0;

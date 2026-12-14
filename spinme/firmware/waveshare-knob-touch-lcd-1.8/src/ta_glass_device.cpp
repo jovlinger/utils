@@ -61,8 +61,17 @@ static int be_clock(char out[9]) {
   return 0;
 }
 
+/* Title ox / timed update: wall millis when NTP-synced, else uptime ms. */
+static uint64_t be_now_ms(void) {
+  time_t now = time(nullptr);
+  if (now >= 1600000000) {
+    return (uint64_t)now * 1000ull + (uint64_t)(millis() % 1000u);
+  }
+  return (uint64_t)millis();
+}
+
 static const ta_glass_backend_t kBackend = {psram_px, be_push, be_backlight,
-                                            be_clock};
+                                            be_clock, be_now_ms};
 
 /* One glyph -> white pack66 bitmap in PSRAM. Space is a clear word shim. */
 static bool build_glyph(int i, uint16_t *max_h) {
