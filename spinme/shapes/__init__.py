@@ -3,6 +3,9 @@
 Library layer (this package) stays separate from application UI. Iteration 1
 exemplar is ViewportShape. Live objects are 10-bit idx table slots
 (TA_SHAPE_MAX = TA_SD_SLOTS = 1024), not PyObjects.
+
+Python update(self, time_millis) / draw(self) own behavior. C emitters live
+in emitters_c.py and are loaded onto classes as update_c / draw_c.
 """
 
 from .constants import (

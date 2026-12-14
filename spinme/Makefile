@@ -20,6 +20,16 @@ BUILD_DIR := $(ROOT)/build
 .PHONY: build build-nucleus build-tasks
 .PHONY: clean distclean
 .PHONY: usbinstallall usbinstalltasks otainstalltasks
+.PHONY: shapes-c-methods
+
+# Emitted C from Python IR. Regen when emitter sources change.
+SHAPES_GEN := $(ROOT)/shapes/generated/viewport_methods.gen.c
+SHAPES_GEN_DEPS := \
+	$(ROOT)/shapes/gen_c_methods.py \
+	$(ROOT)/shapes/emitters_c.py \
+	$(ROOT)/shapes/viewport.py \
+	$(ROOT)/shapes/shape.py \
+	$(ROOT)/shapes/constants.py
 
 binlinks:
 	mkdir -p $(BINLINKS)
@@ -37,8 +47,14 @@ test-taskevent:
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest taskevent/test_taskevent.py
 	cd "$(ROOT)" && PYTHONPATH=. ./taskevent/gen_c_header.py --check
 
-test-shapes:
+shapes-c-methods: $(SHAPES_GEN)
+
+$(SHAPES_GEN): $(SHAPES_GEN_DEPS)
+	cd "$(ROOT)" && PYTHONPATH=. python3 ./shapes/gen_c_methods.py -o "$@"
+
+test-shapes: $(SHAPES_GEN)
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_viewport_shape.py
+	cd "$(ROOT)" && PYTHONPATH=. python3 ./shapes/gen_c_methods.py --check
 
 all-tests: test
 

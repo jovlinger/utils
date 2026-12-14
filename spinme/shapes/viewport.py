@@ -5,8 +5,10 @@ Name mangling (1:1):
                                        (prefix twins ta_shape_viewport_t)
   Python ViewportShape.enum_value <->  C TA_SHAPE_TAG_VIEWPORT = 3
                                        (switch case / tag)
-  Python ViewportShape.update_c   <->  C ViewportShape_update
-  Python ViewportShape.draw_c     <->  C ViewportShape_draw (stub)
+  Python ViewportShape.update     <->  C ViewportShape_update
+  Python ViewportShape.draw       <->  C ViewportShape_draw (bbox skip stub)
+  Python ViewportShape.update_c   <->  C emitter in emitters_c.py
+  Python ViewportShape.draw_c     <->  C emitter in emitters_c.py
 
 Product title scroll today lives on ta_ws_update_ctx (now_ms / scroll_ms /
 scroll_step_px) and writes ta_shape_viewport_t.ox:
@@ -15,6 +17,9 @@ IR illustration (Body): motion=LEFT2RIGHT, millisperpix=140 -- those fields
 are on ViewportShape_struct so the emitted procedure can cast and read them.
 millisperpix maps to product scroll_ms/step (ms per 1px of ox). Product
 defaults are 40/2 = 20; the Body fixture uses 140.
+
+Dirty is a shape field: cleared on update entry, set if ox changed, cleared
+at end of draw. update does not return dirty/bool.
 """
 
 from __future__ import annotations
@@ -31,7 +36,7 @@ from .shape import Shape
 
 
 class ViewportMotion:
-    """Scroll axis baked into ViewportShape.update_c.
+    """Scroll axis read by ViewportShape.update / update_c.
 
     C enum ViewportMotion. Product TITLE is LEFT2RIGHT (ox increases),
     matching TA_WS_UPD_TITLE_SCROLL over a title L2R child. TOP2BOTTOM
@@ -96,82 +101,33 @@ class ViewportShape(Shape):
             "} ViewportShape_struct;\n"
         )
 
-    def update_c(self) -> str:
-        """Emit the whole ViewportShape_update C procedure (not a template).
+    def update(self, time_millis: int) -> None:
+        """Advance ox from time_millis. Dirty field, no bool return.
 
-        Signature: timemillis + generic shape pointer. Casts to
-        ViewportShape_struct *, reads motion/millisperpix (and w/ox/dirty),
-        mutates ox, returns bool (true = dirty / did-update).
+        Clears dirty on entry. Sets dirty if ox changes. Same now => quiet.
         """
-        motion_name = (
-            "LEFT2RIGHT" if self.motion == ViewportMotion.LEFT2RIGHT else str(self.motion)
-        )
-        return (
-            "/* ViewportShape_update -- 1:1 with Python ViewportShape.update_c.\n"
-            " * Zero Python runtime. shape is a pointer into the static 10-bit\n"
-            f" * idx table (TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
-            f" * This instance: motion={motion_name} millisperpix={self.millisperpix}.\n"
-            " * Product analog (ta_ws_ui.c update_title_scroll):\n"
-            " *   ox = ((now_ms / scroll_ms) * step) % (content_w + GAP)\n"
-            " * millisperpix stands in for scroll_ms/step (ms per 1px).\n"
-            " * Window w stands in for period until content_w lives on the struct.\n"
-            " */\n"
-            "#define ViewportShape_enum_value 3  "
-            "/* TA_SHAPE_TAG_VIEWPORT; Class.enum_value */\n"
-            "enum {\n"
-            "    VIEWPORT_MOTION_NONE = 0,\n"
-            "    VIEWPORT_MOTION_LEFT2RIGHT = 1\n"
-            "};\n"
-            "\n"
-            "bool ViewportShape_update(uint32_t timemillis, void *shape)\n"
-            "{\n"
-            "    ViewportShape_struct *vp;\n"
-            "    uint32_t millisperpix;\n"
-            "    uint32_t period;\n"
-            "    int16_t ox_new;\n"
-            "\n"
-            "    vp = (ViewportShape_struct *)shape;\n"
-            "    if (vp == NULL || vp->tag != ViewportShape_enum_value) {\n"
-            "        return false;\n"
-            "    }\n"
-            "    /* Field read: motion. This instance motion="
-            f"{motion_name}. */\n"
-            "    if (vp->motion != VIEWPORT_MOTION_LEFT2RIGHT) {\n"
-            "        return false;\n"
-            "    }\n"
-            "    /* Field read: millisperpix. This instance millisperpix="
-            f"{self.millisperpix}. */\n"
-            "    millisperpix = vp->millisperpix;\n"
-            "    if (millisperpix == 0u) {\n"
-            "        return false;\n"
-            "    }\n"
-            "    /* Field read: w (window). Product period is content_w + GAP. */\n"
-            "    period = (vp->w == 0u) ? 1u : (uint32_t)vp->w;\n"
-            "    ox_new = (int16_t)((timemillis / millisperpix) % period);\n"
-            "    if (ox_new == vp->ox) {\n"
-            "        return false; /* same now => quiet, like did_title=0 */\n"
-            "    }\n"
-            "    vp->ox = ox_new;\n"
-            "    vp->dirty = 1;\n"
-            "    return true;\n"
-            "}\n"
-        )
+        self.dirty = 0
+        if self.motion != ViewportMotion.LEFT2RIGHT:
+            return
+        if self.millisperpix == 0:
+            return
+        period: int = 1 if self.w == 0 else int(self.w)
+        ox_new: int = (int(time_millis) // int(self.millisperpix)) % period
+        if ox_new == self.ox:
+            return
+        self.ox = ox_new
+        self.dirty = 1
 
-    def draw_c(self) -> str:
-        """Stub draw emitter; bake twin remains C ta_viewport_bake."""
-        return (
-            "/* ViewportShape_draw -- 1:1 with Python ViewportShape.draw_c (stub).\n"
-            " * Full draw/bake is ta_viewport_bake in the C hand twin.\n"
-            " */\n"
-            "bool ViewportShape_draw(void *shape)\n"
-            "{\n"
-            "    ViewportShape_struct *vp;\n"
-            "\n"
-            "    vp = (ViewportShape_struct *)shape;\n"
-            "    if (vp == NULL || vp->tag != ViewportShape_enum_value) {\n"
-            "        return false;\n"
-            "    }\n"
-            "    (void)vp;\n"
-            "    return false;\n"
-            "}\n"
-        )
+    def draw(self) -> None:
+        """Stub draw (no time_millis). Clears dirty at end of draw phase.
+
+        Bbox skip opportunity: if this shape bbox and overlapping higher-Z
+        bboxes are not dirty, skip redraw. Stub: always fall through.
+        """
+        self.dirty = 0
+
+
+# Class defs load emitters to add update_c / draw_c (not defined above).
+from .emitters_c import install_viewport  # noqa: E402
+
+install_viewport(ViewportShape)

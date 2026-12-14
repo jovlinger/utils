@@ -1,0 +1,118 @@
+"""C emitters bound onto shape classes as update_c / draw_c.
+
+Class defs load this module (see viewport.py) so emitted C is not defined
+next to the Python update/draw bodies. Make depends on this file to regen
+shapes/generated/viewport_methods.gen.c.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Type
+
+from .constants import TA_SHAPE_MAX
+
+
+def _motion_name(motion: int) -> str:
+    from .viewport import ViewportMotion
+
+    if motion == ViewportMotion.LEFT2RIGHT:
+        return "LEFT2RIGHT"
+    return str(motion)
+
+
+def viewport_update_c(self: Any) -> str:
+    """Emit ViewportShape_update -- 1:1 with Python ViewportShape.update.
+
+    Signature matches def update(self, time_millis): void, self first,
+    time_millis second. Dirty is a field: cleared on entry, set if ox
+    changed. Does not return bool / did-update.
+    """
+    motion_name = _motion_name(self.motion)
+    return (
+        "/* ViewportShape_update -- 1:1 with Python ViewportShape.update.\n"
+        " * Zero Python runtime. self is a pointer into the static 10-bit\n"
+        f" * idx table (TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
+        f" * This instance: motion={motion_name} millisperpix={self.millisperpix}.\n"
+        " * Product analog (ta_ws_ui.c update_title_scroll):\n"
+        " *   ox = ((now_ms / scroll_ms) * step) % (content_w + GAP)\n"
+        " * millisperpix stands in for scroll_ms/step (ms per 1px).\n"
+        " * Window w stands in for period until content_w lives on the struct.\n"
+        " * Dirty: cleared on entry, set if ox changed. No bool return.\n"
+        " */\n"
+        "#define ViewportShape_enum_value 3  "
+        "/* TA_SHAPE_TAG_VIEWPORT; Class.enum_value */\n"
+        "enum {\n"
+        "    VIEWPORT_MOTION_NONE = 0,\n"
+        "    VIEWPORT_MOTION_LEFT2RIGHT = 1\n"
+        "};\n"
+        "\n"
+        "void ViewportShape_update(void *self, uint32_t time_millis)\n"
+        "{\n"
+        "    ViewportShape_struct *vp;\n"
+        "    uint32_t millisperpix;\n"
+        "    uint32_t period;\n"
+        "    int16_t ox_new;\n"
+        "\n"
+        "    vp = (ViewportShape_struct *)self;\n"
+        "    if (vp == NULL || vp->tag != ViewportShape_enum_value) {\n"
+        "        return;\n"
+        "    }\n"
+        "    vp->dirty = 0;\n"
+        "    /* Field read: motion. This instance motion="
+        f"{motion_name}. */\n"
+        "    if (vp->motion != VIEWPORT_MOTION_LEFT2RIGHT) {\n"
+        "        return;\n"
+        "    }\n"
+        "    /* Field read: millisperpix. This instance millisperpix="
+        f"{self.millisperpix}. */\n"
+        "    millisperpix = vp->millisperpix;\n"
+        "    if (millisperpix == 0u) {\n"
+        "        return;\n"
+        "    }\n"
+        "    /* Field read: w (window). Product period is content_w + GAP. */\n"
+        "    period = (vp->w == 0u) ? 1u : (uint32_t)vp->w;\n"
+        "    ox_new = (int16_t)((time_millis / millisperpix) % period);\n"
+        "    if (ox_new == vp->ox) {\n"
+        "        return; /* same now => quiet, like did_title=0 */\n"
+        "    }\n"
+        "    vp->ox = ox_new;\n"
+        "    vp->dirty = 1;\n"
+        "}\n"
+    )
+
+
+def viewport_draw_c(self: Any) -> str:
+    """Emit ViewportShape_draw -- 1:1 with Python ViewportShape.draw.
+
+    No time_millis. Bbox/higher-Z skip is a stub. Clears dirty at end.
+    """
+    return (
+        "/* ViewportShape_draw -- 1:1 with Python ViewportShape.draw.\n"
+        " * No time_millis. Full bake twin remains C ta_viewport_bake.\n"
+        " * Bbox skip stub: if this shape bbox and overlapping higher-Z\n"
+        " * bboxes are not dirty, skip redraw. Not implemented.\n"
+        " * Dirty is cleared at end of the draw phase.\n"
+        " */\n"
+        "#ifndef ViewportShape_enum_value\n"
+        "#define ViewportShape_enum_value 3  "
+        "/* TA_SHAPE_TAG_VIEWPORT; Class.enum_value */\n"
+        "#endif\n"
+        "\n"
+        "void ViewportShape_draw(void *self)\n"
+        "{\n"
+        "    ViewportShape_struct *vp;\n"
+        "\n"
+        "    vp = (ViewportShape_struct *)self;\n"
+        "    if (vp == NULL || vp->tag != ViewportShape_enum_value) {\n"
+        "        return;\n"
+        "    }\n"
+        "    /* Bbox skip stub: whole-shape bbox vs higher-Z overlap. */\n"
+        "    vp->dirty = 0;\n"
+        "}\n"
+    )
+
+
+def install_viewport(cls: Type[Any]) -> None:
+    """Bind C emitters onto ViewportShape as update_c / draw_c."""
+    cls.update_c = viewport_update_c
+    cls.draw_c = viewport_draw_c

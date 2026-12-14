@@ -3,11 +3,17 @@
 Name mangling (1:1):
   Python Shape              <->  C Shape_struct
   Python Shape.enum_value   <->  C tag / switch case (TA_SHAPE_TAG_*)
-  Python Shape.update_c     <->  C Shape_update (per subclass)
-  Python Shape.draw_c       <->  C Shape_draw   (per subclass)
+  Python Shape.update       <->  C Shape_update (per subclass)
+  Python Shape.draw         <->  C Shape_draw   (per subclass)
+  Python Shape.update_c     <->  C emitter (loaded from emitters_c.py)
+  Python Shape.draw_c       <->  C emitter (loaded from emitters_c.py)
 
 Hierarchy walk that emits core update/draw dispatch switches is Iteration 2.
 This module is the stub those emitters will walk.
+
+Dirty is a shape field (uint8_t dirty on every ta_shape_*_t): cleared on
+update entry, set if the shape changed, cleared at end of draw. update does
+not return dirty/bool. draw has no time_millis.
 """
 
 from __future__ import annotations
@@ -45,10 +51,24 @@ class Shape:
             "} Shape_struct;\n"
         )
 
+    def update(self, time_millis: int) -> None:
+        """Per-class update(self, time_millis). Does not return dirty."""
+        raise NotImplementedError(
+            f"{type(self).__name__}.update: per-class; "
+            "Iteration 1 exemplar is ViewportShape"
+        )
+
+    def draw(self) -> None:
+        """Per-class draw(self). No time_millis. Clears dirty at end."""
+        raise NotImplementedError(
+            f"{type(self).__name__}.draw: per-class; "
+            "Iteration 1 exemplar is ViewportShape"
+        )
+
     def update_c(self) -> str:
         """Emit the whole non-templated C update procedure for this class.
 
-        Subclasses (exemplar: ViewportShape) override. Base has no update.
+        Subclasses bind a real emitter from emitters_c.py. Base has no update.
         """
         raise NotImplementedError(
             f"{type(self).__name__}.update_c: per-class emitter; "
@@ -56,23 +76,18 @@ class Shape:
         )
 
     def draw_c(self) -> str:
-        """Stub draw emitter: cast to class struct, return false.
-
-        ViewportShape overrides with a named ViewportShape_draw stub.
-        Full draw twin is later; bake today is C ta_viewport_bake.
-        """
+        """Stub draw emitter: cast to class struct, clear dirty, void return."""
         name = self.c_draw_name
         st = self.c_struct_name
         cls = type(self).__name__
         return (
-            f"/* {name} -- 1:1 with Python {cls}.draw_c (stub). */\n"
-            f"bool {name}(void *shape)\n"
+            f"/* {name} -- 1:1 with Python {cls}.draw (stub). */\n"
+            f"void {name}(void *self)\n"
             "{\n"
-            f"    {st} *s = ({st} *)shape;\n"
+            f"    {st} *s = ({st} *)self;\n"
             "    if (s == NULL) {\n"
-            "        return false;\n"
+            "        return;\n"
             "    }\n"
-            "    (void)s;\n"
-            "    return false;\n"
+            "    s->dirty = 0;\n"
             "}\n"
         )
