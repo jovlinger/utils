@@ -13,16 +13,20 @@ from .constants import (
     TA_SD_SLOTS,
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_BITMAP,
+    TA_SHAPE_TAG_L2R,
     TA_SHAPE_TAG_VIEWPORT,
 )
+from .l2r import L2RShape
 from .shape import Shape
 from .viewport import ViewportMotion, ViewportShape
 
 __all__ = [
     "BitMapShape",
+    "L2RShape",
     "TA_SD_SLOTS",
     "TA_SHAPE_MAX",
     "TA_SHAPE_TAG_BITMAP",
+    "TA_SHAPE_TAG_L2R",
     "TA_SHAPE_TAG_VIEWPORT",
     "Shape",
     "ViewportMotion",

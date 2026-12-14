@@ -1,8 +1,8 @@
 """C emitters bound onto shape classes as update_c / draw_c.
 
-Class defs load this module (see viewport.py) so emitted C is not defined
-next to the Python update/draw bodies. Make depends on this file to regen
-shapes/generated/viewport_methods.gen.c.
+Class defs load this module (see viewport.py, bitmap.py, l2r.py) so
+emitted C is not defined next to the Python update/draw bodies. Make
+depends on this file to regen shapes/generated/*.gen.c.
 """
 
 from __future__ import annotations
@@ -178,3 +178,65 @@ def install_bitmap(cls: Type[Any]) -> None:
     """Bind C emitters onto BitMapShape as update_c / draw_c."""
     cls.update_c = bitmap_update_c
     cls.draw_c = bitmap_draw_c
+
+
+def l2r_update_c(self: Any) -> str:
+    """Emit L2RShape_update -- 1:1 with Python L2RShape.update.
+
+    Static row: clears dirty on entry; time_millis does not mutate fields.
+    """
+    return (
+        "/* L2RShape_update -- 1:1 with Python L2RShape.update.\n"
+        " * Zero Python runtime. self is a pointer into the static 10-bit\n"
+        f" * idx table (TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
+        f" * This instance: w={self.w} h={self.h} n_items={self.n_items}.\n"
+        " * Static child row: no time-driven field changes.\n"
+        " * Dirty: cleared on entry. No bool return.\n"
+        " */\n"
+        "#define L2RShape_enum_value 2  "
+        "/* TA_SHAPE_TAG_L2R; Class.enum_value */\n"
+        "\n"
+        "void L2RShape_update(void *self, uint32_t time_millis)\n"
+        "{\n"
+        "    L2RShape_struct *l2r;\n"
+        "\n"
+        "    (void)time_millis;\n"
+        "    l2r = (L2RShape_struct *)self;\n"
+        "    if (l2r == NULL || l2r->tag != L2RShape_enum_value) {\n"
+        "        return;\n"
+        "    }\n"
+        "    l2r->dirty = 0;\n"
+        "}\n"
+    )
+
+
+def l2r_draw_c(self: Any) -> str:
+    """Emit L2RShape_draw -- 1:1 with Python L2RShape.draw."""
+    return (
+        "/* L2RShape_draw -- 1:1 with Python L2RShape.draw.\n"
+        " * No time_millis. Bbox/higher-Z skip stub (same contract as Viewport).\n"
+        " * Dirty is cleared at end of the draw phase.\n"
+        " */\n"
+        "#ifndef L2RShape_enum_value\n"
+        "#define L2RShape_enum_value 2  "
+        "/* TA_SHAPE_TAG_L2R; Class.enum_value */\n"
+        "#endif\n"
+        "\n"
+        "void L2RShape_draw(void *self)\n"
+        "{\n"
+        "    L2RShape_struct *l2r;\n"
+        "\n"
+        "    l2r = (L2RShape_struct *)self;\n"
+        "    if (l2r == NULL || l2r->tag != L2RShape_enum_value) {\n"
+        "        return;\n"
+        "    }\n"
+        "    /* Bbox skip stub: whole-shape bbox vs higher-Z overlap. */\n"
+        "    l2r->dirty = 0;\n"
+        "}\n"
+    )
+
+
+def install_l2r(cls: Type[Any]) -> None:
+    """Bind C emitters onto L2RShape as update_c / draw_c."""
+    cls.update_c = l2r_update_c
+    cls.draw_c = l2r_draw_c

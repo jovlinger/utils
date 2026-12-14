@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate shapes/generated/viewport_methods.gen.c from Python IR emitters.
+"""Generate shapes/generated/*_methods.gen.c from Python IR emitters.
 
 Stdlib-only (no project venv). Make depends on emitters_c.py to regen.
 """
@@ -9,13 +9,20 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
+from typing import List, Optional
 
 from shapes.bitmap import BitMapShape
+from shapes.l2r import (
+    TA_PACK_TAG_3x10,
+    L2RShape,
+    shapepack_encode,
+)
 from shapes.viewport import ViewportMotion, ViewportShape
 
 _GENERATED_DIR: Path = Path(__file__).resolve().parent / "generated"
 _DEFAULT_VIEWPORT_OUT: Path = _GENERATED_DIR / "viewport_methods.gen.c"
 _DEFAULT_BITMAP_OUT: Path = _GENERATED_DIR / "bitmap_methods.gen.c"
+_DEFAULT_L2R_OUT: Path = _GENERATED_DIR / "l2r_methods.gen.c"
 
 
 def bitmap_body_fixture() -> BitMapShape:
@@ -39,6 +46,20 @@ def body_fixture() -> ViewportShape:
         child_idx=1,
         motion=ViewportMotion.LEFT2RIGHT,
         millisperpix=140,
+    )
+
+
+def l2r_body_fixture() -> L2RShape:
+    """C test_shape_l2r analog: idxs 1,2,3 tag 3x10, kernings 1/-1/0, w=18 h=12."""
+    words: Optional[List[int]] = shapepack_encode([1, 2, 3], TA_PACK_TAG_3x10, 8)
+    if words is None:
+        raise RuntimeError("l2r_body_fixture: shapepack_encode failed")
+    return L2RShape(
+        w=18,
+        h=12,
+        pack=words,
+        kernings=[1, -1, 0],
+        n_items=3,
     )
 
 
@@ -95,6 +116,24 @@ def render_bitmap_methods() -> str:
     return "\n".join(parts)
 
 
+def render_l2r_methods() -> str:
+    l2r: L2RShape = l2r_body_fixture()
+    parts: list[str] = _preamble(
+        "L2RShape methods: 1:1 with Python L2RShape.update / draw."
+    )
+    parts.extend(
+        [
+            l2r.struct_c().rstrip(),
+            "",
+            l2r.update_c().rstrip(),
+            "",
+            l2r.draw_c().rstrip(),
+            "",
+        ]
+    )
+    return "\n".join(parts)
+
+
 def render_methods() -> str:
     """Alias for viewport gen (backward compat for tests)."""
     return render_viewport_methods()
@@ -124,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
         "--output",
         type=Path,
         default=None,
-        help="single output path (default: regen both viewport and bitmap)",
+        help="single output path (default: regen viewport, bitmap, and l2r)",
     )
     ap.add_argument(
         "--check",
@@ -133,8 +172,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
     if args.output is not None:
-        if args.output.name.startswith("bitmap"):
+        name = args.output.name
+        if name.startswith("bitmap"):
             text = render_bitmap_methods()
+        elif name.startswith("l2r"):
+            text = render_l2r_methods()
         else:
             text = render_viewport_methods()
         return _write_or_check(args.output, text, args.check)
@@ -143,9 +185,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     if rc != 0:
         return rc
-    return _write_or_check(
+    rc = _write_or_check(
         _DEFAULT_BITMAP_OUT, render_bitmap_methods(), args.check
     )
+    if rc != 0:
+        return rc
+    return _write_or_check(_DEFAULT_L2R_OUT, render_l2r_methods(), args.check)
 
 
 if __name__ == "__main__":
