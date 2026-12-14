@@ -16,7 +16,7 @@ PIO_ENV := waveshare_knob_18_s3
 TASKS_DIR := $(ROOT)/build/tasks
 BUILD_DIR := $(ROOT)/build
 
-.PHONY: binlinks test all-tests test-taskevent uitest
+.PHONY: binlinks test all-tests test-taskevent test-shapes uitest
 .PHONY: build build-nucleus build-tasks
 .PHONY: clean distclean
 .PHONY: usbinstallall usbinstalltasks otainstalltasks
@@ -29,13 +29,16 @@ binlinks:
 uitest:
 	$(MAKE) -C host uitest
 
-# Fast suite: Python TaskEvent SoT + host C tests when present.
-test: test-taskevent
+# Fast suite: Python TaskEvent SoT + shape IR exemplar + host C tests.
+test: test-taskevent test-shapes
 	$(MAKE) -C host test
 
 test-taskevent:
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest taskevent/test_taskevent.py
 	cd "$(ROOT)" && PYTHONPATH=. ./taskevent/gen_c_header.py --check
+
+test-shapes:
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_viewport_shape.py
 
 all-tests: test
 
