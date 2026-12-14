@@ -116,3 +116,65 @@ def install_viewport(cls: Type[Any]) -> None:
     """Bind C emitters onto ViewportShape as update_c / draw_c."""
     cls.update_c = viewport_update_c
     cls.draw_c = viewport_draw_c
+
+
+def bitmap_update_c(self: Any) -> str:
+    """Emit BitMapShape_update -- 1:1 with Python BitMapShape.update.
+
+    Static bitmap: clears dirty on entry; time_millis does not mutate fields.
+    """
+    return (
+        "/* BitMapShape_update -- 1:1 with Python BitMapShape.update.\n"
+        " * Zero Python runtime. self is a pointer into the static 10-bit\n"
+        f" * idx table (TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
+        f" * This instance: w={self.w} h={self.h}.\n"
+        " * Static pixmap: no time-driven field changes.\n"
+        " * Dirty: cleared on entry. No bool return.\n"
+        " */\n"
+        "#define BitMapShape_enum_value 1  "
+        "/* TA_SHAPE_TAG_BITMAP; Class.enum_value */\n"
+        "\n"
+        "void BitMapShape_update(void *self, uint32_t time_millis)\n"
+        "{\n"
+        "    BitMapShape_struct *bm;\n"
+        "\n"
+        "    (void)time_millis;\n"
+        "    bm = (BitMapShape_struct *)self;\n"
+        "    if (bm == NULL || bm->tag != BitMapShape_enum_value) {\n"
+        "        return;\n"
+        "    }\n"
+        "    bm->dirty = 0;\n"
+        "}\n"
+    )
+
+
+def bitmap_draw_c(self: Any) -> str:
+    """Emit BitMapShape_draw -- 1:1 with Python BitMapShape.draw."""
+    return (
+        "/* BitMapShape_draw -- 1:1 with Python BitMapShape.draw.\n"
+        " * No time_millis. Bbox/higher-Z skip stub (same contract as Viewport).\n"
+        " * Dirty is cleared at end of the draw phase.\n"
+        " */\n"
+        "#ifndef BitMapShape_enum_value\n"
+        "#define BitMapShape_enum_value 1  "
+        "/* TA_SHAPE_TAG_BITMAP; Class.enum_value */\n"
+        "#endif\n"
+        "\n"
+        "void BitMapShape_draw(void *self)\n"
+        "{\n"
+        "    BitMapShape_struct *bm;\n"
+        "\n"
+        "    bm = (BitMapShape_struct *)self;\n"
+        "    if (bm == NULL || bm->tag != BitMapShape_enum_value) {\n"
+        "        return;\n"
+        "    }\n"
+        "    /* Bbox skip stub: whole-shape bbox vs higher-Z overlap. */\n"
+        "    bm->dirty = 0;\n"
+        "}\n"
+    )
+
+
+def install_bitmap(cls: Type[Any]) -> None:
+    """Bind C emitters onto BitMapShape as update_c / draw_c."""
+    cls.update_c = bitmap_update_c
+    cls.draw_c = bitmap_draw_c

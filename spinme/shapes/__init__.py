@@ -8,17 +8,21 @@ Python update(self, time_millis) / draw(self) own behavior. C emitters live
 in emitters_c.py and are loaded onto classes as update_c / draw_c.
 """
 
+from .bitmap import BitMapShape
 from .constants import (
     TA_SD_SLOTS,
     TA_SHAPE_MAX,
+    TA_SHAPE_TAG_BITMAP,
     TA_SHAPE_TAG_VIEWPORT,
 )
 from .shape import Shape
 from .viewport import ViewportMotion, ViewportShape
 
 __all__ = [
+    "BitMapShape",
     "TA_SD_SLOTS",
     "TA_SHAPE_MAX",
+    "TA_SHAPE_TAG_BITMAP",
     "TA_SHAPE_TAG_VIEWPORT",
     "Shape",
     "ViewportMotion",
