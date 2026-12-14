@@ -18,6 +18,7 @@ from shapes.l2r import (
     shapepack_encode,
 )
 from shapes.recolor import RecolorShape
+from shapes.swap import SwapShape
 from shapes.viewport import ViewportMotion, ViewportShape
 
 _GENERATED_DIR: Path = Path(__file__).resolve().parent / "generated"
@@ -25,6 +26,7 @@ _DEFAULT_VIEWPORT_OUT: Path = _GENERATED_DIR / "viewport_methods.gen.c"
 _DEFAULT_BITMAP_OUT: Path = _GENERATED_DIR / "bitmap_methods.gen.c"
 _DEFAULT_L2R_OUT: Path = _GENERATED_DIR / "l2r_methods.gen.c"
 _DEFAULT_RECOLOR_OUT: Path = _GENERATED_DIR / "recolor_methods.gen.c"
+_DEFAULT_SWAP_OUT: Path = _GENERATED_DIR / "swap_methods.gen.c"
 
 
 def bitmap_body_fixture() -> BitMapShape:
@@ -78,6 +80,22 @@ def recolor_body_fixture() -> RecolorShape:
         to_r6=0x3F,
         to_g6=0,
         to_b6=0,
+    )
+
+
+def swap_body_fixture() -> SwapShape:
+    """C test_shape_swap analog: n=2, active=0, child idxs 1 and 2, 2x2."""
+    from shapes.constants import TA_SWAP_MAX
+
+    idxs: List[int] = [0] * TA_SWAP_MAX
+    idxs[0] = 1
+    idxs[1] = 2
+    return SwapShape(
+        w=2,
+        h=2,
+        n=2,
+        active=0,
+        child_idx=idxs,
     )
 
 
@@ -170,6 +188,24 @@ def render_recolor_methods() -> str:
     return "\n".join(parts)
 
 
+def render_swap_methods() -> str:
+    sw: SwapShape = swap_body_fixture()
+    parts: list[str] = _preamble(
+        "SwapShape methods: 1:1 with Python SwapShape.update / draw."
+    )
+    parts.extend(
+        [
+            sw.struct_c().rstrip(),
+            "",
+            sw.update_c().rstrip(),
+            "",
+            sw.draw_c().rstrip(),
+            "",
+        ]
+    )
+    return "\n".join(parts)
+
+
 def render_methods() -> str:
     """Alias for viewport gen (backward compat for tests)."""
     return render_viewport_methods()
@@ -199,7 +235,7 @@ def main(argv: list[str] | None = None) -> int:
         "--output",
         type=Path,
         default=None,
-        help="single output path (default: regen viewport, bitmap, and l2r)",
+        help="single output path (default: regen all shape method files)",
     )
     ap.add_argument(
         "--check",
@@ -215,6 +251,8 @@ def main(argv: list[str] | None = None) -> int:
             text = render_l2r_methods()
         elif name.startswith("recolor"):
             text = render_recolor_methods()
+        elif name.startswith("swap"):
+            text = render_swap_methods()
         else:
             text = render_viewport_methods()
         return _write_or_check(args.output, text, args.check)
@@ -231,9 +269,12 @@ def main(argv: list[str] | None = None) -> int:
     rc = _write_or_check(_DEFAULT_L2R_OUT, render_l2r_methods(), args.check)
     if rc != 0:
         return rc
-    return _write_or_check(
+    rc = _write_or_check(
         _DEFAULT_RECOLOR_OUT, render_recolor_methods(), args.check
     )
+    if rc != 0:
+        return rc
+    return _write_or_check(_DEFAULT_SWAP_OUT, render_swap_methods(), args.check)
 
 
 if __name__ == "__main__":

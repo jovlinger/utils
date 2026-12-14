@@ -1,8 +1,9 @@
 """C emitters bound onto shape classes as update_c / draw_c.
 
 Class defs load this module (see viewport.py, bitmap.py, l2r.py,
-recolor.py) so emitted C is not defined next to the Python update/draw
-bodies. Make depends on this file to regen shapes/generated/*.gen.c.
+recolor.py, swap.py) so emitted C is not defined next to the Python
+update/draw bodies. Make depends on this file to regen
+shapes/generated/*.gen.c.
 """
 
 from __future__ import annotations
@@ -305,3 +306,67 @@ def install_recolor(cls: Type[Any]) -> None:
     """Bind C emitters onto RecolorShape as update_c / draw_c."""
     cls.update_c = recolor_update_c
     cls.draw_c = recolor_draw_c
+
+
+def swap_update_c(self: Any) -> str:
+    """Emit SwapShape_update -- 1:1 with Python SwapShape.update.
+
+    Static swap: clears dirty on entry; time_millis does not mutate fields.
+    """
+    return (
+        "/* SwapShape_update -- 1:1 with Python SwapShape.update.\n"
+        " * Zero Python runtime. self is a pointer into the static 10-bit\n"
+        f" * idx table (TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
+        f" * This instance: w={self.w} h={self.h} n={self.n} "
+        f"active={self.active}.\n"
+        " * Static active index: no time-driven field changes.\n"
+        " * Dirty: cleared on entry. No bool return.\n"
+        " */\n"
+        "#define SwapShape_enum_value 4  "
+        "/* TA_SHAPE_TAG_SWAP; Class.enum_value */\n"
+        "\n"
+        "void SwapShape_update(void *self, uint32_t time_millis)\n"
+        "{\n"
+        "    SwapShape_struct *sw;\n"
+        "\n"
+        "    (void)time_millis;\n"
+        "    sw = (SwapShape_struct *)self;\n"
+        "    if (sw == NULL || sw->tag != SwapShape_enum_value) {\n"
+        "        return;\n"
+        "    }\n"
+        "    sw->dirty = 0;\n"
+        "}\n"
+    )
+
+
+def swap_draw_c(self: Any) -> str:
+    """Emit SwapShape_draw -- 1:1 with Python SwapShape.draw."""
+    return (
+        "/* SwapShape_draw -- 1:1 with Python SwapShape.draw.\n"
+        " * No time_millis. Bind twin remains C ta_shape_swap_bind.\n"
+        " * Bbox/higher-Z skip stub (same contract as Viewport).\n"
+        " * Dirty is cleared at end of the draw phase.\n"
+        " */\n"
+        "#ifndef SwapShape_enum_value\n"
+        "#define SwapShape_enum_value 4  "
+        "/* TA_SHAPE_TAG_SWAP; Class.enum_value */\n"
+        "#endif\n"
+        "\n"
+        "void SwapShape_draw(void *self)\n"
+        "{\n"
+        "    SwapShape_struct *sw;\n"
+        "\n"
+        "    sw = (SwapShape_struct *)self;\n"
+        "    if (sw == NULL || sw->tag != SwapShape_enum_value) {\n"
+        "        return;\n"
+        "    }\n"
+        "    /* Bbox skip stub: whole-shape bbox vs higher-Z overlap. */\n"
+        "    sw->dirty = 0;\n"
+        "}\n"
+    )
+
+
+def install_swap(cls: Type[Any]) -> None:
+    """Bind C emitters onto SwapShape as update_c / draw_c."""
+    cls.update_c = swap_update_c
+    cls.draw_c = swap_draw_c

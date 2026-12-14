@@ -25,6 +25,9 @@ TA_SHAPE_TAG_SWAP: int = 4
 TA_SHAPE_TAG_T2B: int = 5
 TA_SHAPE_TAG_RECOLOR: int = 6
 
+# SwapShape child cap. C: TA_SWAP_MAX in ta_shape_swap.h.
+TA_SWAP_MAX: int = 8
+
 # Product title scroll (ta_ws_ui / ta_runtime_cfg). IR millisperpix example
 # is 140; product defaults are scroll_ms=40, step=2 (~20 ms per pixel).
 TA_KV_DEF_SCROLL_MS: int = 40
