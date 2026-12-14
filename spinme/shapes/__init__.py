@@ -20,6 +20,7 @@ from .constants import (
     TA_SHAPE_TAG_VIEWPORT,
     TA_SWAP_MAX,
 )
+from .glyph_bin import GlyphBin, GlyphMap
 from .l2r import L2RShape
 from .recolor import RecolorShape
 from .shape import Shape
@@ -29,6 +30,8 @@ from .viewport import ViewportMotion, ViewportShape
 
 __all__ = [
     "BitMapShape",
+    "GlyphBin",
+    "GlyphMap",
     "L2RShape",
     "RecolorShape",
     "SwapShape",
