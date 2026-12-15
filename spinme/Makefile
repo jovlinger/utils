@@ -70,6 +70,8 @@ $(SHAPES_GEN): $(SHAPES_GEN_DEPS)
 test-shapes: $(SHAPES_GEN)
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_shape_dispatch.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_dispatch_packing.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_emitters.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_compose.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_viewport_shape.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_bitmap_shape.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_l2r_shape.py
