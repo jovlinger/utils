@@ -4,10 +4,12 @@
 /* Dirty is a shape field: cleared on update entry, set if changed,
  * cleared at end of draw. Update does not return bool. Draw has no
  * time_millis. Host/shape remains C authority until the twin lands;
- * this file is the emitted IR, not yet linked into firmware. */
+ * host Makefile compiles this under build/ir_shapes; firmware still
+ * uses host/shape until the twin replaces it. */
 
 #include <stdint.h>
 #include <stddef.h>
+#include "ir_pack66.h"
 
 /* Shape_struct -- 1:1 Python Shape (common table-slot header).
  * Twins the first two fields of every ta_shape_*_t.

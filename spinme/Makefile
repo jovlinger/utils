@@ -44,7 +44,8 @@ SHAPES_GEN_DEPS := \
 	$(ROOT)/shapes/shape.py \
 	$(ROOT)/shapes/constants.py \
 	$(ROOT)/shapes/lib/ta_shape_dispatch.c \
-	$(ROOT)/shapes/lib/ta_shape_dispatch.h
+	$(ROOT)/shapes/lib/ta_shape_dispatch.h \
+	$(ROOT)/shapes/lib/ir_pack66.h
 
 binlinks:
 	mkdir -p $(BINLINKS)
@@ -62,10 +63,11 @@ test-taskevent:
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest taskevent/test_taskevent.py
 	cd "$(ROOT)" && PYTHONPATH=. ./taskevent/gen_c_header.py --check
 
-shapes-c-methods: $(SHAPES_GEN)
+shapes-c-methods:
+	$(MAKE) -C "$(ROOT)/shapes" regen
 
 $(SHAPES_GEN): $(SHAPES_GEN_DEPS)
-	cd "$(ROOT)" && PYTHONPATH=. python3 ./shapes/gen_c_methods.py
+	$(MAKE) -C "$(ROOT)/shapes" regen
 
 test-shapes: $(SHAPES_GEN)
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_shape_dispatch.py

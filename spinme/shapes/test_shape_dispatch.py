@@ -149,6 +149,7 @@ class ShapeDispatchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             d_o: Path = Path(td) / "dispatch.o"
             w_o: Path = Path(td) / "wrap.o"
+            inc_lib: Path = _SHAPES_DIR / "lib"
             r1 = subprocess.run(
                 [
                     "cc",
@@ -156,6 +157,8 @@ class ShapeDispatchTests(unittest.TestCase):
                     "-std=c11",
                     "-Wall",
                     "-Werror",
+                    "-I",
+                    str(inc_lib),
                     str(gen),
                     "-o",
                     str(d_o),
@@ -191,6 +194,12 @@ class ShapeDispatchTests(unittest.TestCase):
         self.assertIn("shapes/shape.py", mk)
         self.assertIn("shapes/viewport.py", mk)
         self.assertIn("test_shape_dispatch.py", mk)
+        host_mk: str = (_SPINME_DIR / "host" / "Makefile").read_text(
+            encoding="ascii"
+        )
+        self.assertIn("ir_shapes", host_mk)
+        self.assertIn("SPINME_IR_HOST", host_mk)
+        self.assertNotIn("DRAW_CORE := $(DRAW_CORE) $(IR_GEN)", host_mk)
 
     def test_does_not_touch_host_tests(self) -> None:
         host_tests: Path = _SPINME_DIR / "host" / "tests"

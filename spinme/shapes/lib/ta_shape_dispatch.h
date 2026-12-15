@@ -10,7 +10,8 @@
  *      ta_shape_draw   <-> Shape.dispatch_draw
  * Dirty is a shape field, not a return value. Draw has no time_millis.
  *
- * Not yet linked into host/ (Iteration 4). Do not edit host/tests for this.
+ * Host landing: spinme/host/Makefile builds build/ir_shapes from generated
+ * units plus this wrapper. Not linked into DRAW_CORE. Do not edit host/tests.
  */
 #ifndef SPINME_SHAPES_TA_SHAPE_DISPATCH_H
 #define SPINME_SHAPES_TA_SHAPE_DISPATCH_H
