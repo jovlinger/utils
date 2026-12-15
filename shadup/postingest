@@ -17,6 +17,9 @@ Pipeline (writes need the store remounted rw; this program re-execs under
 4. ``shadup refresh-extracted-tags`` to rebuild ``files/_meta`` and
    ``files/_tags`` (unless ``--skip-refresh``). For mirrors only, use the
    ``refresh-extracted-tags`` wrapper instead of this full path.
+5. Remove leftover album-local ``_tags`` directories and album-root symlinks
+   whose target has a ``_tags`` or ``_meta`` path component. Content links
+   into ``data/`` stay. This still runs with ``--skip-refresh``.
 
 Discovers every directory that contains audio (including nested), plus parents
 of those dirs (multi-CD boxes get a set-union combined). See
@@ -27,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -234,7 +238,8 @@ def build_parser() -> argparse.ArgumentParser:
             "Post-ingest only (ingest is the library entry point). For album dirs "
             "already under the store: run musicology (working providers), write "
             ".meta.combined.json (synonym-normalized type;value tags), importtags "
-            "from that file, and refresh files/_tags. Prefer running after the "
+            "from that file, refresh files/_tags, and drop leftover in-album "
+            "tag links. Prefer running after the "
             "folder is ``Artist - Album``. Parents of multi-CD / nested albums get "
             "a set-union combined. Skips work when combined is newer than inputs "
             "unless --force_retag. Does not re-query musicology providers unless "
@@ -308,7 +313,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--skip-refresh",
         action="store_true",
-        help="Do not run shadup refresh-extracted-tags after importing tags.",
+        help=(
+            "Do not run shadup refresh-extracted-tags after importing tags. "
+            "Leftover in-album tag links are still removed."
+        ),
     )
     parser.add_argument(
         "--skip-import",
@@ -415,6 +423,69 @@ def process_parent_union(
     return True
 
 
+def _target_is_tag_mirror(target: str) -> bool:
+    parts = target.replace("\\", "/").split("/")
+    return "_tags" in parts or "_meta" in parts
+
+
+def _drop_tree(path: Path) -> None:
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    elif path.is_dir():
+        shutil.rmtree(path)
+
+
+def drop_leftover_in_album_tag_links(files_root: Path) -> tuple[int, int]:
+    """Drop old in-album tag mirrors that refresh-extracted-tags leaves behind.
+
+    Refresh deletes album-local directories named ``_tags`` and rebuilds
+    ``files/_tags`` and ``files/_meta``. It does not remove album-root
+    symlinks whose target has a ``_tags`` or ``_meta`` path component.
+    Content symlinks into ``data/<hh>/<sha>`` are left in place.
+    """
+    removed_links = 0
+    removed_trees = 0
+    root = files_root.resolve()
+
+    for dirpath, dirnames, filenames in os.walk(root, topdown=True, followlinks=False):
+        current = Path(dirpath)
+        at_root = current == root
+        if at_root:
+            dirnames[:] = [name for name in dirnames if name not in ("_tags", "_meta")]
+
+        for name in list(dirnames):
+            path = current / name
+            if name == "_tags" and not at_root:
+                _drop_tree(path)
+                removed_trees += 1
+                log(f"removed album-local {path}")
+                dirnames.remove(name)
+                continue
+            if path.is_symlink():
+                target = os.readlink(path)
+                if _target_is_tag_mirror(target):
+                    path.unlink()
+                    removed_links += 1
+                    log(f"removed {path} -> {target}")
+                    dirnames.remove(name)
+
+        for name in filenames:
+            path = current / name
+            if not path.is_symlink():
+                continue
+            target = os.readlink(path)
+            if _target_is_tag_mirror(target):
+                path.unlink()
+                removed_links += 1
+                log(f"removed {path} -> {target}")
+
+    log(
+        "cleanup removed "
+        f"{removed_links} tag symlink(s) and {removed_trees} album-local _tags tree(s)"
+    )
+    return removed_links, removed_trees
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     selected = (
@@ -489,37 +560,37 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     if not import_dirs:
         log("no .meta.combined.json files to import")
-        return 0
+    else:
+        import_cmd = [
+            str(IMPORTTAGS),
+            "--db",
+            str(SHADUP_DB),
+            "--shadir",
+            str(STORE_ROOT),
+        ]
+        if args.reset:
+            import_cmd.append("--reset")
+        if args.import_debug:
+            import_cmd.append("--debug")
+        elif args.verbose:
+            import_cmd.append("--verbose")
+        import_cmd.extend(str(p) for p in import_dirs)
+        run(import_cmd, cwd=FILES_ROOT)
 
-    import_cmd = [
-        str(IMPORTTAGS),
-        "--db",
-        str(SHADUP_DB),
-        "--shadir",
-        str(STORE_ROOT),
-    ]
-    if args.reset:
-        import_cmd.append("--reset")
-    if args.import_debug:
-        import_cmd.append("--debug")
-    elif args.verbose:
-        import_cmd.append("--verbose")
-    import_cmd.extend(str(p) for p in import_dirs)
-    run(import_cmd, cwd=FILES_ROOT)
+        if args.skip_refresh:
+            log("skipping shadup refresh-extracted-tags")
+        else:
+            refresh_cmd = [
+                str(SHADUP),
+                "--shadir",
+                str(STORE_ROOT),
+                "--db",
+                str(SHADUP_DB),
+                "refresh-extracted-tags",
+            ]
+            run(refresh_cmd, cwd=FILES_ROOT)
 
-    if args.skip_refresh:
-        log("skipping shadup refresh-extracted-tags")
-        return 0
-
-    refresh_cmd = [
-        str(SHADUP),
-        "--shadir",
-        str(STORE_ROOT),
-        "--db",
-        str(SHADUP_DB),
-        "refresh-extracted-tags",
-    ]
-    run(refresh_cmd, cwd=FILES_ROOT)
+    drop_leftover_in_album_tag_links(FILES_ROOT)
     return 0
 
 
