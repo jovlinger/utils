@@ -1,4 +1,10 @@
-/* Viewport ox scroll bakes child window; under-image buffer stays intact. */
+/*
+ * Demo + test: Viewport (TA_SHAPE_TAG_VIEWPORT).
+ *
+ * Window of size w*h over a child BitMap; bake copies child[ox..] into
+ * vp->pixels. Scrolling is ox/oy on the Viewport, not a moving UILayout.
+ * Title scroll with base crop + wrap: test_compose_timed.c (phase1 opts).
+ */
 #include "ta_uilayout.h"
 #include "ta_under_image.h"
 #include "ta_viewport.h"

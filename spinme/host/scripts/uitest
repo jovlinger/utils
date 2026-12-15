@@ -1,0 +1,7 @@
+#!/bin/sh
+# Build and run host/build/uitest with cwd=spinme/host (glyph/fw relatives).
+set -e
+HOST="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
+make -C "$HOST" uitest
+cd "$HOST"
+exec "$HOST/build/uitest" "$@"

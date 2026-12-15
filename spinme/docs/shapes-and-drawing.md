@@ -1,8 +1,30 @@
 # Shapes and drawing
 
-Shape table: `TA_SHAPE_MAX` 1024. UILayout points at a shape idx; only
-UILayouts (plus chrome stack-compose) paint to glass. Draw is the sole glass
-owner (`ta_draw_glass` / `ta_glass_paint`); see TaskActors for Draw events.
+As-built catalog for the glass path. Directional product intent that is not
+yet code lives under **Future directions (PLAN)** at the end. Sibling
+docs: [`taskactors.md`](taskactors.md) (Draw events), [`isr-and-flows.md`](isr-and-flows.md)
+(hit walk), [`host-map-and-gaps.md`](host-map-and-gaps.md) (file map).
+
+**Authority today:** C under `spinme/host/shape/` (firmware
+`src/ta_host/` mirrors the same names). There is no Python SoT that emits
+Shape or UILayout tables; Python owns events (`taskevent/`) and the legacy
+glyph generator (`uimk2/gen_glyphs.py`).
+
+Shape generation table: `TA_SHAPE_MAX` 1024 (`ta_uilayout.h`). Display list
+cap: `TA_UILAYOUT_MAX` 64. Only UILayouts (plus chrome `ta_stack_compose`)
+paint to glass. Draw is the sole glass owner (`ta_draw_glass` /
+`ta_glass_paint`).
+
+## Two tables (do not conflate)
+
+| Table | Headers | Tags | Role |
+|-------|---------|------|------|
+| Generation | `ta_uilayout.h`, `ta_shape_l2r.h`, `ta_viewport.h`, `ta_shape_swap.h` | `TA_SHAPE_TAG_BITMAP` 1, `L2R` 2, `VIEWPORT` 3, `SWAP` 4 | How follow/local pixmaps are built |
+| Glass write (`ta_shape_draw`) | `ta_shape_draw.h` | `TA_SD_TAG_BITMAP` 1, `COMPOSITE` 2, `XY` 3 | Optional XY/RLC helpers for tests; **follow paint does not use them** |
+
+Product paint bakes generation shapes in phase1, then
+`glass_push_xy` calls `backend->push_rect` once per dirty **bounding
+exterior** (already composited pixels + stride).
 
 ## Glass path without flicker
 
@@ -15,15 +37,11 @@ DMA staging band** in internal/`MALLOC_CAP_DMA` SRAM. PSRAM holds shape
 pixmaps; peripherals cannot DMA from PSRAM, so every push copies through
 that band.
 
-**Only XY reaches the glass.** Product paint bakes shapes in CPU memory,
-then loads each exterior into a scratch `TA_SD_TAG_XY` with per-row RLC
-dirty spans (`ta_sd_xy_blit_glass` / `ta_sd_xy_push_dirty`). The wire sees
-row spans, not a random full rewrite of unchanged glass.
-
 **Pipeline (`ta_glass_paint`), ordered so the user never sees a half frame:**
 
-1. **`ta_draw_update`** -- set dirty flags / defs only. Never rewrites
-   `*pixels`. Clock digit packs may change here without touching glass.
+1. **`ta_draw_update` (library walker)** + **`ta_ws_update_node` (app)** --
+   defs + dirty only; never rewrites `*pixels`. Library walks nodes;
+   Waveshare `switch (update_enum)` owns clock represent and title scroll.
 2. **`ta_draw_phase1`** -- farthest -> nearest, rebuild dirty **local**
    pixmaps only. Text paper is transparent: each dirty L2R/Viewport
    composites the matching crop of the base (artwork) under glyphs
@@ -33,15 +51,22 @@ row spans, not a random full rewrite of unchanged glass.
    exterior push list; clear dirty bits.
 4. **Execute pushes farthest-first** so a farther rect never overwrites a
    nearer one already on glass.
-5. **TRANSPORT / NAV** never push a base-only wipe. `ta_stack_compose`
-   builds one scratch: base crop + follow text under the icon + icon with
-   pack66 `over`, then one XY/RLC push of that exterior.
+5. **TRANSPORT / NAV / TITLE** never push a base-only wipe over farther
+   follow ink. `ta_stack_compose` builds one scratch: base crop + follow
+   layers under the exterior + top shape with pack66 `over`, then one
+   bounding-rect `push_rect`. TITLE bakes on transparent paper
+   (`viewport_no_base`) because it sits on the transport band and overlaps
+   META album/artist.
+6. **Non-zero SwapShape page** short-circuits follow chrome: one full-panel
+   push of the active child bitmap (`g.swap.active != 0`).
 
-**Alpha:** pack66 `A2` -- 0 skip, 1..2 blend, 3 opaque. `over` runs in the
-local pixmap or compose scratch **before** the band sees bytes, so the
-panel gets already-resolved RGB (device path still pack66 until the
-driver expands). Pending vs settled chrome uses a2=1 vs a2=2 so track text
-shows through strokes without a second full-panel pass.
+**Alpha:** one blend for all pixmaps. Exactly one hole:
+`TRANSPARENT` = RGB 0,0,0 and a2=0. Nonzero RGB with a2=0 is clamped
+additive (not used by glyphs). a2 **1 / 2 / 3** = **25% / 50% / 100%**
+src-over (glyph AA, chrome, shapes). Album art is a2=3. Soft a2 must not
+resolve against transparent paper (black fringes). `over` runs in the local
+pixmap or compose scratch before the band sees bytes. Pending vs settled
+chrome uses a2=1 vs a2=2 so track text shows through strokes.
 
 **Dirty policy:** a dirty base dirties everything above it (z+). Unchanged
 cadence updates that do not mark dirty do not push. Idle backlight-off
@@ -51,20 +76,29 @@ skips paints entirely; wake marks all dirty once and repaints.
 into the SRAM band (or finish the span) then release. ISR never paints.
 
 **Host checks:** `test_draw_glass_contract`, `test_draw_glass_owner`,
-`test_under_image`, `test_xy_timed_redraw` (bit-identical RLC path),
-`test_screenshots` (pixel RGB goldens).
+`test_under_image`, `tests/ui` pytest + `build/test_driver` (product timed paint
+goldens / compose nests; stdin commands, stdout PNG paths; title ox from
+`clock` ms + `update`), `test_screenshots` (pixel RGB goldens, still a C CHECK
+binary).
 
-### Tags (as-built)
+### Generation tags (as-built)
 
 | Tag | Value | Struct | Role |
 |-----|-------|--------|------|
 | `TA_SHAPE_TAG_BITMAP` | 1 | `ta_shape_bitmap_t` | Fixed pack66 pixmap (`w`,`h`,`*pixels`) |
 | `TA_SHAPE_TAG_L2R` | 2 | `ta_shape_l2r_t` | Left-to-right composite of child bitmaps via shapepack |
 | `TA_SHAPE_TAG_VIEWPORT` | 3 | `ta_shape_viewport_t` | Window over a child; `ox`/`oy` scroll |
-| `TA_SHAPE_TAG_SWAP` | 4 | `ta_shape_swap_t` | N same-size children; show exactly one `active` |
+| `TA_SHAPE_TAG_SWAP` | 4 | `ta_shape_swap_t` | N same-size children (`TA_SWAP_MAX` 8); show exactly one `active` |
+| `TA_SHAPE_TAG_T2B` | 5 | `ta_shape_t2b_t` | Top-to-bottom stack; LEFT/CENTER/RIGHT justify; optional circle-edge radius |
+| `TA_SHAPE_TAG_RECOLOR` | 6 | `ta_shape_recolor_t` | Wrap a child; remap exact from RGB -> to RGB; keep a2 |
 
-Under-image / album art is a **BitMap** used as the panel base, not a fifth
-tag.
+Under-image / album art is a **BitMap** used as the panel base. **Text is not
+a Shape:** `ta_text_build` builds an L2R; the follow meta column packs
+zone/artist/album L2Rs into a **T2B** (`TA_T2B_JUSTIFY_LEFT`, radius =
+panel/2) so each line's top-left sits on the round glass chord. CENTER
+ignores radius; LEFT/RIGHT with radius>0 do not clip the opposite edge.
+**Product:** ZONE UILayout points at `TA_GLASS_IDX_META_T2B`; ARTIST/ALBUM
+follow slots are empty holes.
 
 ### pack66 pixel word
 
@@ -91,17 +125,27 @@ over(dst, src):
 
 ### UILayout word (display list entry, not a Shape)
 
-One `uint32_t`:
+One `uint32_t` (`ta_uilayout_t`). APIs: `ta_uilo_make` / `ta_uilo_dirty` /
+`ta_uilo_x` / `ta_uilo_y` / `ta_uilo_shape` / `ta_uilo_set_dirty`.
 
 ```text
 bit 0        dirty
-bit 1        pad
+bit 1        pad          (reserved; do not steal for accept_hit)
 bits 2..11   x   (int10, 0..1023)
 bits 12..21  y   (int10)
 bits 22..31  shape idx (idx10, 0..1023)
 ```
 
-`accept_hit[]` is a parallel `uint8_t` array (not packed into the word).
+`accept_hit[]`, `paint_once[]`, and `fn_enum[]` are parallel `uint8_t`
+arrays on `ta_follow_chrome_t` (not packed into the word).
+
+**Example:** dirty volume line at (20, 280) pointing at shape idx 5:
+
+```
+ta_uilo_make(1, 20, 280, 5)
+# == 0x01518051
+# shape=5 << 22 | y=280 << 12 | x=20 << 2 | dirty=1
+```
 
 ### Shapepack index packing (ShapeL2R `pack[]`)
 
@@ -129,67 +173,385 @@ uint32_t word:
   bits  4..0   idx0   (1st child, slot 0)
 ```
 
-Encode pseudo:
+Encode / decode: `ta_shapepack_encode` / `ta_shapepack_decode_word`.
+Terminator word is tag in the top bits with all idx fields zero.
 
+### Bake vs paint (definitions)
+
+These names are the mental model for as-built C (`ta_draw_update`,
+`ta_draw_phase1`, glass push / `ta_draw_blit_bitmap`). Illustrative Python
+below matches the structs and switches; it is not a shipped interpreter.
+
+| Verb | When | Touches `*pixels`? | Job |
+|------|------|--------------------|-----|
+| **update** (defs) | Scheduler / `ta_glass_update` cadence | **No** | Enum-dispatch per scene node; rewrite Shape **fields** (pack idxs, ox, active, ...) and set `Shape.dirty` + matching `UILayout.dirty` + static shadow |
+| **bake** (phase1) | Start of `ta_glass_paint`, farthest -> nearest | **Yes** (local pixmap only) | Tag-dispatch on dirty generation shapes; rebuild that shape's local bitmap `pixels` (or Swap alias). Never talks to QSPI |
+| **paint** (glass push) | After phase2 exteriors | Compose dst only (TRANSPORT/NAV) | **Bounding-rect** `push_rect`: whole dirty UILayout exterior, z-order, pack66 compositing, one rect per exterior |
+
+**Product contract (as-built):** update marks dirty; bake draws the local
+bitmap; paint does bounding-rect redraw with compositing. Damage choice is
+whole shape-rects in z order (not global panel, not granular bands). Once
+the dirty exterior set is known, repair does not need former pixel values
+(full z redraw into that clip; cached layers ignored for now).
+
+BitMap usually skips bake (pixels already owned). Swap bake is `bind`
+(alias), not a pixel fill. Per-row RLC / `derive_rlc` remain in
+`ta_shape_draw` for host tests only; follow glass no longer allocates a
+scratch XY or calls `mark_full`.
+
+### Full generation shape definitions (Python)
+
+```python
+from __future__ import annotations
+from dataclasses import dataclass, field
+from enum import IntEnum
+from typing import List, Optional, Sequence, Union
+
+# pack66 word: R6 | G6<<8 | B6<<16 | A2<<24
+Pack66 = int
+TA_PACK66_TRANSPARENT = 0
+TA_SHAPE_MAX = 1024
+TA_SWAP_MAX = 8
+TA_PHASE1_SCROLL_GAP = 24  # px between scroll child and wrap copy
+TA_SHAPEPACK_END = 0
+
+
+class ShapeTag(IntEnum):
+    BITMAP = 1
+    L2R = 2
+    VIEWPORT = 3
+    SWAP = 4
+
+
+class PackTag(IntEnum):
+    x6_5 = 0  # six x 5-bit idxs
+    x5_6 = 1
+    x4_7 = 2
+    x3_10 = 3
+
+
+class UpdateEnum(IntEnum):
+    NOOP = 0
+    REPRESENT_TIME = 1  # clock L2R: rewrite pack from HH:MM:SS glyphs
+
+
+@dataclass
+class ShapeBitMap:
+    tag: ShapeTag = ShapeTag.BITMAP
+    dirty: int = 0
+    w: int = 0
+    h: int = 0
+    pixels: Optional[List[Pack66]] = None  # len == w*h; caller-owned
+
+
+@dataclass
+class ShapeL2R:
+    tag: ShapeTag = ShapeTag.L2R
+    dirty: int = 0
+    w: int = 0
+    h: int = 0
+    pixels: Optional[List[Pack66]] = None  # bake target; may be None until phase1
+    pack: List[int] = field(default_factory=list)  # shapepack words
+    kernings: Optional[List[int]] = None  # signed per item; may be None
+    n_items: int = 0  # unpacked count excl terminator
+
+
+@dataclass
+class ShapeViewport:
+    tag: ShapeTag = ShapeTag.VIEWPORT
+    dirty: int = 0
+    w: int = 0  # window
+    h: int = 0
+    pixels: Optional[List[Pack66]] = None  # window-sized bake target
+    child_idx: int = 0  # BitMap or L2R content
+    ox: int = 0
+    oy: int = 0
+
+
+@dataclass
+class ShapeSwap:
+    tag: ShapeTag = ShapeTag.SWAP
+    dirty: int = 0
+    w: int = 0
+    h: int = 0
+    pixels: Optional[List[Pack66]] = None  # alias of active child after bind
+    n: int = 0
+    active: int = 0
+    child_idx: List[int] = field(default_factory=list)  # len <= TA_SWAP_MAX
+
+
+Shape = Union[ShapeBitMap, ShapeL2R, ShapeViewport, ShapeSwap]
+
+# Display-list word fields (packed uint32 in C).
+@dataclass
+class UILayout:
+    dirty: int
+    x: int
+    y: int
+    shape: int  # idx into shape_table
+
+
+@dataclass
+class DrawNode:
+    shape_idx: int
+    update_enum: UpdateEnum
+    shadow_higher: Sequence[int] = ()  # static z+ idxs dirtied with this
+
+
+@dataclass
+class DrawScene:
+    uilo: List[UILayout]
+    nodes: List[DrawNode]
+    digit_glyph: List[int]  # idxs for '0'..'9'
+    colon_glyph: int  # 0 => fall back to digit_glyph[0]
+    clock_hhmmss: str  # "HH:MM:SS"
+    shape_table: List[Optional[Shape]]  # idx 0 unused / None sentinel
+
+
+@dataclass
+class Phase1Opts:
+    under_shape_idx: int = 0  # legacy under-Cache BitMap (0 = none)
+    base_shape_idx: int = 0   # albumart / boot BitMap (0 = none)
+    base_x: int = 0
+    base_y: int = 0
 ```
-encode(idxs[0..n), tag):
-  bpi = {6x5:5, 5x6:6, 4x7:7, 3x10:10}[tag]
-  ipw = {6x5:6, 5x6:5, 4x7:4, 3x10:3}[tag]
-  while idxs remain:
-    word = (tag & 3) << 30
-    for slot in 0 .. ipw-1 while idxs remain:
-      word |= (idx & ((1<<bpi)-1)) << (slot * bpi)
-    emit word
-  emit terminator: (tag & 3) << 30   # all idx fields zero
+
+### Update: redefine only (no bake, no paint)
+
+`ta_draw_update` walks `scene.nodes` and switches on **`update_enum`**, not on
+Shape tag. As-built enums: `NOOP`, `REPRESENT_TIME` (follow CLOCK node).
+It may rewrite L2R pack/kern/size metadata and set dirty bits; it must leave
+`pixels` bytes alone (pointer may be preserved).
+
+```python
+def mark_dirty(scene: DrawScene, shape_idx: int) -> None:
+    hdr = scene.shape_table[shape_idx]
+    if hdr is not None:
+        hdr.dirty = 1
+    for i, u in enumerate(scene.uilo):
+        if u.shape == shape_idx:
+            scene.uilo[i] = UILayout(1, u.x, u.y, u.shape)
+
+
+def propagate_shadow(scene: DrawScene, node: DrawNode) -> None:
+    for higher in node.shadow_higher:
+        mark_dirty(scene, higher)
+
+
+def update_represent_time(scene: DrawScene, node: DrawNode) -> None:
+    """Clock: map HH:MM:SS chars -> glyph BitMap idxs; repack L2R defs only."""
+    l2r = scene.shape_table[node.shape_idx]
+    assert isinstance(l2r, ShapeL2R)
+    idxs: List[int] = []
+    for ch in scene.clock_hhmmss:
+        if "0" <= ch <= "9":
+            idxs.append(scene.digit_glyph[ord(ch) - ord("0")])
+        elif ch == ":":
+            g = scene.colon_glyph or scene.digit_glyph[0]
+            idxs.append(g)
+        else:
+            raise ValueError(ch)
+    keep_px = l2r.pixels
+    l2r.pack = shapepack_encode(idxs, PackTag.x4_7)  # C: ta_shapepack_encode
+    l2r.n_items = len(idxs)
+    l2r.kernings = None
+    l2r.w, l2r.h = l2r_compute_size(l2r, scene.shape_table)
+    l2r.pixels = keep_px  # defs only -- pixmap bytes untouched
+    mark_dirty(scene, node.shape_idx)
+    propagate_shadow(scene, node)
+
+
+def draw_update(scene: DrawScene) -> None:
+    """C: ta_draw_update -- generation *policy* switch, not tag switch."""
+    for node in scene.nodes:
+        if node.update_enum == UpdateEnum.NOOP:
+            continue
+        if node.update_enum == UpdateEnum.REPRESENT_TIME:
+            update_represent_time(scene, node)
+        else:
+            raise ValueError(node.update_enum)
 ```
 
-Decode one word: read tag from bits 31..30, peel `ipw` fields; if every
-idx is 0, the word is end-of-stream.
+Cadence example (`ta_glass_update`): once per second, if `clock_hhmmss`
+changed, copy the new string into the scene and call `draw_update`. Follow
+install sets `nodes[CLOCK].update_enum = REPRESENT_TIME` and every other
+slot `NOOP`. Title scroll changes `Viewport.ox` elsewhere (Scheduler), then
+marks dirty -- that is still **update/defs**, not bake.
 
-### Pseudo: each shape kind
+### Bake: tag switch materializes local pixels (phase1)
 
-**BitMap**
+`ta_draw_phase1` walks UILayouts farthest -> nearest. For each **dirty**
+shape it switches on **`hdr.tag`**. It does not clear dirty (phase2 does).
 
+```python
+def blit_bitmap(
+    dst: List[Pack66], dst_w: int, dst_h: int, ox: int, oy: int, src: ShapeBitMap
+) -> None:
+    """pack66 over into dst; C: ta_draw_blit_bitmap / ta_sd_blend."""
+    assert src.pixels is not None
+    for y in range(src.h):
+        dy = oy + y
+        if dy < 0 or dy >= dst_h:
+            continue
+        for x in range(src.w):
+            dx = ox + x
+            if dx < 0 or dx >= dst_w:
+                continue
+            di = dy * dst_w + dx
+            dst[di] = pack66_over(dst[di], src.pixels[y * src.w + x])
+
+
+def blit_base_crop(
+    dst: List[Pack66],
+    w: int,
+    h: int,
+    ex: int,
+    ey: int,
+    base: Optional[ShapeBitMap],
+    base_x: int,
+    base_y: int,
+) -> None:
+    if base is None or base.pixels is None:
+        return
+    for y in range(h):
+        sy = ey + y - base_y
+        if sy < 0 or sy >= base.h:
+            continue
+        for x in range(w):
+            sx = ex + x - base_x
+            if 0 <= sx < base.w:
+                dst[y * w + x] = base.pixels[sy * base.w + sx]
+
+
+def bake_l2r(
+    l2r: ShapeL2R,
+    under: Optional[ShapeBitMap],
+    ex: int,
+    ey: int,
+    base: Optional[ShapeBitMap],
+    base_x: int,
+    base_y: int,
+    shape_table: Sequence[Optional[Shape]],
+) -> None:
+    assert l2r.pixels is not None and l2r.w and l2r.h
+    for i in range(l2r.w * l2r.h):
+        l2r.pixels[i] = TA_PACK66_TRANSPARENT
+    blit_base_crop(l2r.pixels, l2r.w, l2r.h, ex, ey, base, base_x, base_y)
+    if under is not None:
+        blit_bitmap(l2r.pixels, l2r.w, l2r.h, 0, 0, under)
+    ox = 0
+    item = 0
+    for child_idx in shapepack_unpack(l2r.pack):  # stops at idx 0
+        ch = shape_table[child_idx]
+        assert isinstance(ch, ShapeBitMap)
+        blit_bitmap(l2r.pixels, l2r.w, l2r.h, ox, 0, ch)
+        ox += ch.w
+        if l2r.kernings is not None and item < l2r.n_items:
+            ox += l2r.kernings[item]
+        item += 1
+
+
+def bake_viewport(
+    vp: ShapeViewport,
+    ex: int,
+    ey: int,
+    base: Optional[ShapeBitMap],
+    base_x: int,
+    base_y: int,
+    shape_table: Sequence[Optional[Shape]],
+) -> None:
+    assert vp.pixels is not None and vp.w and vp.h
+    child = shape_table[vp.child_idx]
+    if isinstance(child, ShapeL2R) and child.dirty:
+        # Transparent paper: bake glyphs only; window supplies base crop.
+        bake_l2r(child, None, 0, 0, None, 0, 0, shape_table)
+        child.dirty = 0
+    for i in range(vp.w * vp.h):
+        vp.pixels[i] = TA_PACK66_TRANSPARENT
+    blit_base_crop(vp.pixels, vp.w, vp.h, ex, ey, base, base_x, base_y)
+    if child is None or getattr(child, "pixels", None) is None:
+        return
+    assert isinstance(child, (ShapeBitMap, ShapeL2R))
+    # Treat child header as BitMap-shaped for blit (w/h/pixels).
+    src = ShapeBitMap(w=child.w, h=child.h, pixels=child.pixels)
+    if child.w > vp.w:
+        period = child.w + TA_PHASE1_SCROLL_GAP
+        ox = vp.ox % period
+        if ox < 0:
+            ox += period
+        blit_bitmap(vp.pixels, vp.w, vp.h, -ox, -vp.oy, src)
+        blit_bitmap(vp.pixels, vp.w, vp.h, period - ox, -vp.oy, src)
+    else:
+        blit_bitmap(vp.pixels, vp.w, vp.h, 0, -vp.oy, src)
+
+
+def bake_swap(swap: ShapeSwap, shape_table: Sequence[Optional[Shape]]) -> None:
+    """bind: alias pixels to active child; C: ta_shape_swap_bind."""
+    kids = [shape_table[i] for i in swap.child_idx[: swap.n]]
+    assert kids and all(isinstance(k, ShapeBitMap) for k in kids)
+    assert all(k.w == kids[0].w and k.h == kids[0].h and k.pixels for k in kids)
+    active = kids[swap.active]
+    assert isinstance(active, ShapeBitMap)
+    swap.w, swap.h = active.w, active.h
+    swap.pixels = active.pixels  # alias, not copy
+
+
+def draw_phase1(scene: DrawScene, opts: Phase1Opts) -> None:
+    """C: ta_draw_phase1 -- generation *tag* switch for bake."""
+    under = (
+        scene.shape_table[opts.under_shape_idx]
+        if opts.under_shape_idx
+        else None
+    )
+    base = (
+        scene.shape_table[opts.base_shape_idx] if opts.base_shape_idx else None
+    )
+    assert under is None or isinstance(under, ShapeBitMap)
+    assert base is None or isinstance(base, ShapeBitMap)
+
+    for u in scene.uilo:  # index 0 = farthest
+        hdr = scene.shape_table[u.shape]
+        if hdr is None or not hdr.dirty:
+            continue
+        if hdr.tag == ShapeTag.BITMAP:
+            continue  # already has pixels; bake no-op
+        if hdr.tag == ShapeTag.L2R:
+            assert isinstance(hdr, ShapeL2R)
+            use_base = None if u.shape == opts.base_shape_idx else base
+            bake_l2r(hdr, under, u.x, u.y, use_base, opts.base_x, opts.base_y,
+                     scene.shape_table)
+        elif hdr.tag == ShapeTag.VIEWPORT:
+            assert isinstance(hdr, ShapeViewport)
+            bake_viewport(hdr, u.x, u.y, base, opts.base_x, opts.base_y,
+                          scene.shape_table)
+        elif hdr.tag == ShapeTag.SWAP:
+            assert isinstance(hdr, ShapeSwap)
+            bake_swap(hdr, scene.shape_table)
+        else:
+            raise ValueError(hdr.tag)
 ```
-bake(bitmap):  # already has pixels; phase1 no-op
-paint(dst, ox, oy, bitmap):
-  for each pixel p in bitmap:
-    if p.a != 0: dst[ox+x,oy+y] = over(dst[...], p)
-```
 
-**ShapeL2R**
+### Paint: bounding-rect push (after bake)
 
-```
-bake(l2r):
-  clear l2r.pixels
-  x = 0
-  for idx in unpack(l2r.pack):           # stop at idx 0
-    child = shape_table[idx]             # BitMap glyph etc.
-    blit child at (x, 0) into l2r.pixels
-    x += child.w + kerning_for_item
-  l2r.w, l2r.h = computed size
-```
+Paint does not regenerate L2R/Viewport children. It takes a shape that
+already exposes `w/h/pixels` (BitMap, baked L2R/Viewport, or bound Swap)
+and pushes the **whole exterior** (phase2 rect). TRANSPORT/NAV
+`ta_stack_compose` first (base crop + under text + icon), then one push.
+Product `glass_push_xy` is a thin wrapper around `backend.push_rect`.
 
-**Viewport**
+```python
+def paint_bitmap(
+    dst: List[Pack66], dst_w: int, dst_h: int, ox: int, oy: int, src: ShapeBitMap
+) -> None:
+    """pack66 over into a compose dst (same blit helper as bake)."""
+    blit_bitmap(dst, dst_w, dst_h, ox, oy, src)
 
-```
-bake(vp):
-  clear vp.pixels
-  blit_base_crop into vp.pixels at window (ex,ey)   # optional under
-  child = shape_table[vp.child_idx]
-  blit child at (-vp.ox, -vp.oy) into vp.pixels
-  if child.w > vp.w: also blit wrapped copy at period - ox
-```
 
-**SwapShape**
-
-```
-bind(swap):
-  require all children same w/h and non-null pixels
-  swap.pixels = alias of children[swap.active].pixels
-set_active(i):
-  swap.active = i; dirty; bind again
-paint: same as BitMap using aliased pixels
+def paint_exterior_to_glass(
+    ex: int, ey: int, ew: int, eh: int, px: List[Pack66], stride: int, backend
+) -> None:
+    """Product path: one bounding-rect push (C: glass_push_xy)."""
+    backend.push_rect(ex, ey, ew, eh, px, stride)
 ```
 
 ### Chrome icon bitmaps (play / pause / arrows)
@@ -199,9 +561,9 @@ shown through follow slots TRANSPORT and NAV.
 
 | Glyph | API | Size | Geometry | a2 |
 |-------|-----|------|----------|-----|
-| Play | `ta_chrome_icon_play_outline` | 90x90 | Three thick strokes: left vertical + two diagonals to a tip (hollow triangle outline) | body_a2 from caller |
+| Play | `ta_chrome_icon_play_outline` | 90x90 (`TA_CHROME_ICON_PX`) | Three thick strokes: left vertical + two diagonals to a tip (hollow triangle outline) | body_a2 from caller |
 | Pause (stop bars) | `ta_chrome_icon_pause_outline` | 90x90 | Two vertical rounded bars (outline strokes) | body_a2 from caller |
-| Up arrow | `ta_chrome_icon_up_solid` | 60x60 | Filled triangle head + stem | always opaque a2=3 |
+| Up arrow | `ta_chrome_icon_up_solid` | 60x60 (`TA_CHROME_NAV_PX`) | Filled triangle head + stem | always opaque a2=3 |
 | Down arrow | `ta_chrome_icon_down_solid` | 60x60 | Filled triangle head + stem | always opaque a2=3 |
 
 **Play / pause (center transport)**
@@ -215,26 +577,6 @@ shown through follow slots TRANSPORT and NAV.
 - Paint path: `ta_stack_compose_exterior` = base crop + follow text layers
   under TRANSPORT + icon, then one resolved push (never base-only wipe).
 
-Play outline pseudo:
-
-```
-play_outline(px, w, body_a2):
-  clear px to a=0
-  left, right, top, bot, mid = margins of w
-  stroke_seg(left,top -> left,bot, thickness w/10)
-  stroke_seg(left,top -> right,mid, ...)
-  stroke_seg(left,bot -> right,mid, ...)
-```
-
-Pause outline pseudo:
-
-```
-pause_outline(px, w, body_a2):
-  clear px
-  place two bar rects left/right of center
-  stroke each bar's four edges (capsule look)
-```
-
 **Up / down (12 o'clock nav)**
 
 - Placement: top center (`button_y`), **above** the SwapShape page content.
@@ -243,16 +585,10 @@ pause_outline(px, w, body_a2):
   - **Selecting**: solid **down** = commit the previewed Swap child
 - Wired as `TA_FN_NAV` (not owned by SwapShape itself).
 
-Up solid pseudo:
-
-```
-up_solid(px, w):
-  clear; a2 = opaque
-  fill_tri_aa(apex at top, base at mid)
-  stroke_seg stem mid -> bottom
-```
-
 ### Follow chrome slots
+
+`TA_FOLLOW_N` is **10**. Built by `ta_follow_chrome_build` /
+`ta_follow_chrome_place` (`ta_follow_chrome.c`).
 
 | Slot | Index | Hit? | Dynamic high-z? | Shape role |
 |------|-------|------|-----------------|------------|
@@ -261,12 +597,28 @@ up_solid(px, w):
 | ARTIST | 2 | no | no | L2R text |
 | ALBUM | 3 | no | no | L2R text |
 | TITLE | 4 | no | yes (scroll) | Viewport over TITLE L2R; y centered on transport |
-| VOLUME | 5 | yes | no | L2R text |
+| VOLUME | 5 | yes | no | L2R text (`TA_FN_VOLUME`) |
 | TRANSPORT | 6 | yes | no | BitMap play/pause 90px |
 | CLOCK | 7 | no | yes | L2R text |
 | NAV | 8 | yes | no | BitMap up/down 60px |
+| DEBUG | 9 | yes | no | debug capture (`TA_FN_DEBUG`), 6 o'clock |
 
-Built by `ta_follow_chrome_build` / `ta_follow_chrome_place`.
+High-z dynamic (not paint-once): TITLE and CLOCK only
+(`ta_follow_is_high_z_dynamic`).
+
+**Place metrics example** (360 panel, text column + centered chrome):
+
+```
+ta_follow_metrics_t m = {
+  .panel_w = 360, .panel_h = 360,
+  .text_x = 20, .text_y = 40, .text_h = 24, .gap = 6,
+  .button_y = 12,
+  .transport_w = 90, .transport_h = 90,
+  .nav_w = 60, .nav_h = 60,
+  .debug_w = 60, .debug_h = 60,
+};
+ta_follow_chrome_place(&chrome, &m);
+```
 
 ### SwapShape modes
 
@@ -278,23 +630,22 @@ Built by `ta_follow_chrome_build` / `ta_follow_chrome_place`.
 Shapes do not hold function pointers. Interactive slots carry `fn_enum`;
 `ta_wire_touch` / `ta_wire_rotary` switch on it.
 
-### XYShape-only glass write (`ta_shape_draw`)
+### XY / RLC helpers (`ta_shape_draw`, mechanism-only)
 
-Only `TA_SD_TAG_XY` reaches the glass. Each XY owns a pixmap plus per-row RLC
-dirty (`rlc_n` words per row, default 2; `/2` units). `rlc_n` lives on the
-shape as layout metadata (not packed into `w`/`h`). Rebuild from child ->
-mark-full or derive RLC -> `ta_sd_xy_blit_glass` / `ta_sd_xy_push_dirty`.
-Those paint paths sample TeX-style **badness** on the shape as **mean per
-raster line** (float): overflow = transparent pixels inside combined RLC /
-`h`; slack = unused range slots / `h`. Running mean across paints;
-`ta_sd_format_badness_report` / Draw `debug_status` surface them. Host `test_xy_timed_redraw` paints 0-9 / a-j
-solely through that path. Product `ta_glass_paint` bakes via phase1/phase2,
-then loads each exterior into a scratch XY and pushes RLC spans.
+Follow product paint does **not** require XYShape. Layout / golden demos
+paint only through `ta_glass_paint`. `TA_SD_TAG_XY` + per-row RLC remain
+as mechanism unit coverage in `test_shape_draw` and `test_rlc_badness`
+(API contracts, not a parallel render path). Product bounding-rect paint
+shipped on `todo:15ee6723` (done); deleting unused RLC trailer APIs later
+is optional cleanup.
+
+Locked asset band: indices `1..TA_SD_LOCKED_MAX` (127) are never GC'd into.
 
 ### Pseudo: whole UI paint (follow page)
 
 ```
 glass_paint():
+  if !lit: return 0
   if swap.active != 0:
     glass_push_xy(full panel of active swap child); return
 
@@ -305,75 +656,96 @@ glass_paint():
     if hdr is TRANSPORT or NAV:
       composed = stack_compose(
         base_crop(exterior),
-        blit each follow slot 1 .. top_slot-1,   # zone..volume under transport
+        blit each follow slot below top_slot,
         blit hdr icon at (0,0) with a2)
-      glass_push_xy(exterior, composed)   # scratch XY + RLC spans
+      glass_push_xy(exterior, composed)   # one push_rect
     else:
       glass_push_xy(exterior, hdr.pixels)
 
 stack_compose(dst, ex, ey, ...):
   blit base into dst
-  for slot in ZONE .. (top_slot-1):
+  for slot in 0 .. top_slot-1:
     blit shape_table[uilo[slot]] at (uilo.x-ex, uilo.y-ey)
   blit top icon with pack66 over
 ```
 
-### Pixel-perfect PNG UI tests
+### Host demo graphics (before ESP)
 
-`spinme/host/test_screenshots` loads device `glyphs.bin` +
-`disintegration_360.rgba`, paints the 360 glass into
-`build/ui_actual/`, and compares decoded RGB to goldens under
-`spinme/screenshots/` (`main_mpd`, `main_playing`, `selecting_overlay`,
-`kv_view`, `kv_edit`). Refresh: `SPINME_UI_UPDATE_GOLDEN=1`.
+Pixel-perfect goldens live under `spinme/screenshots/`. See
+[`../screenshots/README.md`](../screenshots/README.md).
 
-### Host unit tests (docstrings)
+```bash
+cd spinme/host
+make build/test_screenshots && ./build/test_screenshots
+# after intentional UI change:
+SPINME_UI_UPDATE_GOLDEN=1 ./build/test_screenshots
 
-Live under `spinme/host/tests/local/test_*.c`. Run via `make test` (or one binary
-under `build/`). Each file's leading comment is the contract a fresh agent
-should read first:
+# UI demos: Python runner + C test_driver (stdin cmds, stdout PNG paths)
+make build/test_driver
+.venv/bin/pytest -q tests/ui
+REGEN_XY_TIMED=1 .venv/bin/pytest -q tests/ui/test_xy_timed_redraw.py
 
-| File | Docstring |
-|------|-----------|
-| `test_actor.c` | Registers an actor on init and removes it on exit. |
-| `test_all_init.c` | Broadcast perform_init delivers once to every registered actor. |
-| `test_artwork.c` | Artwork pipeline: calm Q8 upscale to pack66, skip default art, oneshot album change. |
-| `test_boot.c` | Boot walks KV roster, stub-loads each actor blob, calls init. |
-| `test_controller.c` | Controller routes SetActive/ControlEvents to MPD or Sonos stubs. |
-| `test_draw_events.c` | Draw event switch handles ops and async reply_to completions. |
-| `test_draw_glass_contract.c` | Glass pipeline contract: update + phase1 + phase2 + under-image together. |
-| `test_draw_glass_owner.c` | End-to-end: Draw owns glass -- ISR hit, MPD/Net status, paint pushes. |
-| `test_draw_phase1.c` | phase1 bakes dirty L2R/viewport farthest-to-nearest (no LCD push). |
-| `test_draw_phase2.c` | phase2 emits whole dirty exteriors, culls covered ones, clears dirty. |
-| `test_draw_update.c` | update marks defs/dirty and shadow-propagates without rewriting pixels. |
-| `test_event_envelope.c` | Envelope fields + typed event union round-trip (no sync RPC). |
-| `test_follow_chrome.c` | Follow chrome: nine UILayout slots, paint-once vs high-z title/clock. |
-| `test_hit_dispatch.c` | Hit walk on accept_hit slots posts ControlEvents through Router. |
-| `test_input_isr.c` | Encoder gray/velocity decode; touch/rotary post into Draw ISR mail. |
-| `test_isr_mail.c` | ISR mail ring accepts FromISR posts and drains into the Draw queue. |
-| `test_kv.c` | NVM KV put/get copy-out and current_controller config key. |
-| `test_kv_actor.c` | KV actor set then get replies with ta_all_inform_result to caller. |
-| `test_kv_editor.c` | KV editor page lists records; fwd/back moves the selection. |
-| `test_log_accept.c` | Log accept fills a fixed buffer then rejects further lines. |
-| `test_log_drain.c` | Log drain sends, clears even on 502, skips empty ticks inside 4:30. |
-| `test_log_init.c` | Log init KV-gets log_receiver_url; inform installs the drain URL. |
-| `test_mpd_net.c` | Integration: Router->MPD->Net poll cadence with reply_to/session_id. |
-| `test_net_events.c` | Net dialect/poll/albumart with reply_to and fake backend seam. |
-| `test_net_kv_http.c` | PUT /kv/KEY then exit-all+boot picks up the new actor blob. |
-| `test_net_mpd.c` | MPD Net dialect: poll/set coalesce and albumart reply_to. |
-| `test_net_sntp.c` | Net SNTP after_wifi seam is recorded for the timesource handoff. |
-| `test_queue.c` | Multi-producer/single-consumer queue: peek/handle/pop, full-drop, shape lock. |
-| `test_registry_logger.c` | Registry posts; Init list starts Logger; log sample/reject policies. |
-| `test_router.c` | SetRoute(MPD) delivers events to MPD stub; Sonos stub stays quiet. |
-| `test_sched_cadence.c` | Scheduler: 1Hz clock, title scroll ox, one-shots under fake time. |
-| `test_sched_events.c` | Scheduler start/stop fires ticks with session_id under fake time. |
-| `test_screenshots.c` | Pixel-perfect glass UI vs PNG goldens in ../screenshots/ (see file for golden refresh). |
-| `test_shape_l2r.c` | Shapepack tag densities (6x5..3x10) and L2R width/height from children. |
-| `test_shape_swap.c` | SwapShape binds n equal-size children and shows exactly one active. |
-| `test_smoke.c` | Harness smoke: proves make test can run a host binary off-device. |
-| `test_text.c` | ta_text_build turns ASCII+glyph map into a ShapeL2R pack+kern stream. |
-| `test_uilayout.c` | UILayout 32-bit dirty/x/y/shape word; pack66 BitMap in the shape table. |
-| `test_under_image.c` | Under-image policy: dirty base invalidates covering exteriors that must redraw. |
-| `test_viewport.c` | Viewport ox scroll bakes child window; under-image buffer stays intact. |
-| `test_wire.c` | fn_enum wire: nav select and swap step without function pointers on shapes. |
-| `test_runtime_cfg.c` | Runtime KV settings: factory defaults load; override then reload. |
+```
 
+`test_screenshots` loads device `glyphs.bin` + `disintegration_360.rgba`,
+paints 360 glass into `build/ui_actual/`, and compares RGB to goldens
+(`main_mpd`, `main_playing`, `selecting_overlay`, `kv_view`, `kv_edit`).
+
+### Host unit tests (shape / glass)
+
+C units: `spinme/host/tests/local/`. UI demos: `spinme/host/tests/ui/`
+(pytest driving `build/test_driver`). Full suite: `(cd spinme/host && make test)`.
+Inventory: [`../host/tests/README.md`](../host/tests/README.md).
+
+All pixel demos use product `ta_glass_paint` only. Start with
+`tests/ui/test_compose_timed.py` (title Recolor nests + scroll), then
+`tests/ui/test_xy_timed_redraw.py` (timed digit/letter goldens), then
+focused C constructors (`test_text`, `test_viewport`, `test_shape_swap`,
+`test_shape_recolor`).
+
+| File | Contract |
+|------|----------|
+| `test_uilayout.c` | UILayout 32-bit dirty/x/y/shape word; pack66 BitMap in the shape table |
+| `test_shape_l2r.c` | Shapepack tag densities (6x5..3x10) and L2R width/height from children |
+| `test_shape_swap.c` | Demo: SwapShape binds n equal-size children and shows exactly one active |
+| `test_shape_recolor.c` | Demo: RecolorShape remaps from RGB -> to RGB; a2 unchanged |
+| `test_shape_draw.c` | SD tagged union + XY RLC glass helpers |
+| `test_text.c` | Demo: `ta_text_build` ASCII+glyph map -> ShapeL2R pack+kern stream |
+| `test_viewport.c` | Demo: Viewport ox scroll bakes child window; under-image buffer stays intact |
+| `tests/ui/test_compose_timed.py` | Demo: test_driver + pytest; title Recolor OUTSIDE(red)/INSIDE(blue) + clock ox |
+| `tests/ui/test_title_clock_update.py` | Demo: clock ms => title dirty vs quiet (no repaint) |
+| `test_disi_glyphs_full.c` | Demo: follow glass meta T2B; album `s` top ink matches bottom within RGB tol |
+| `test_follow_chrome.c` | Follow chrome: ten UILayout slots, paint-once vs high-z title/clock |
+| `test_draw_update.c` | update marks defs/dirty and shadow-propagates without rewriting pixels |
+| `test_draw_phase1.c` | phase1 bakes dirty L2R/viewport farthest-to-nearest (no LCD push) |
+| `test_draw_phase2.c` | phase2 emits whole dirty exteriors, culls covered ones, clears dirty |
+| `test_draw_glass_contract.c` | Glass pipeline: update + phase1 + phase2 + under-image together |
+| `test_draw_glass_owner.c` | End-to-end: Draw owns glass -- ISR hit, MPD/Net status, paint pushes |
+| `test_under_image.c` | Dirty base invalidates covering exteriors that must redraw |
+| `test_hit_dispatch.c` | Hit walk on accept_hit slots posts ControlEvents through Router |
+| `test_wire.c` | fn_enum wire: nav select and swap step without function pointers on shapes |
+| `test_artwork.c` | Calm Q8 upscale to pack66, skip default art, oneshot album change |
+| `test_screenshots.c` | Pixel-perfect glass UI vs PNG goldens |
+| `tests/ui/test_xy_timed_redraw.py` | Demo: test_driver + pytest; album 0-9 + title a-j vs `screenshots/xy_timed/` |
+
+## Future directions (PLAN)
+
+From [`../PLAN.md`](../PLAN.md). These are **not** as-built unless noted.
+
+| Topic | PLAN intent | Status vs code |
+|-------|-------------|----------------|
+| UILayout vs Shape split | Display list vs generation graph | **As-built** (this doc) |
+| No panel-sized glass shadow | Per-Shape local pixmaps only | **As-built** |
+| Viewport scroll | ox/oy on Viewport; UILayout exterior sealed | **As-built** (title) |
+| Text constructor | ASCII -> L2R; not a Shape tag | **As-built** (`ta_text`) |
+| Static shadow / lower dirties higher | Naive = all z+ today | **Partial**; intersect-only invalidation still PLAN |
+| Under-Cache Shape | Explicit sealed under-image Cache for scroll over base | **Partial** via under-image policy; named Cache Shape not a fifth tag |
+| Volume target at 50% alpha | Rotary -> MPDVolume -> Draw Update Screen while Net set in flight | **PLAN** (`host-map-and-gaps`); transport a2 pending/settled is as-built for play glyph only |
+| Hit opacity sampling | Optional inside hit walk (pad bit reserved) | **PLAN**; accept_hit is parallel flags only |
+| Intersect damage cull | Invalidate only z+ exteriors that intersect dirty rect | **PLAN** (less naive policy) |
+| Granular RLC bands | Optional XY/RLC test APIs; product uses bounding-rect `push_rect` | **As-built** (`todo:15ee6723` done); further RLC API delete optional |
+| HW 2D accel seam | ESP32-P4 PPA fill/blend/SRM under Draw without pack66 rewrite | Research ticket `todo:1fbcad87` (groom); not in host yet |
+| Delete retired paint | Drop `retired/uimk2_paint/` / optionally `uimk2/` | Needs explicit delete OK |
+
+Permanent non-goals (PLAN + host-map): LVGL; Gaussian calm (Q8 only);
+function pointers on shapes or events.

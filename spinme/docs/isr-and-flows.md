@@ -1,5 +1,9 @@
 # ISR path and product flows
 
+Sibling docs: [`taskactors.md`](taskactors.md) (Draw pump),
+[`shapes-and-drawing.md`](shapes-and-drawing.md) (hit chrome). PLAN rotary
+redirector gap: [`host-map-and-gaps.md`](host-map-and-gaps.md).
+
 ### Capture (ISR context)
 
 ```
@@ -28,29 +32,40 @@ filter is available for firmware GPIO samples.
 ### Drain (Draw task context)
 
 ```
-ta_isr_mail_drain_to_queue(mail, draw_q)
+ta_draw_pump(mails, n)  ->  ta_isr_mail_drain_to_queue(mail, draw_q)
         |
         v
-Draw dequeues -> treat as REACT_TOUCH / REACT_ROTARY (or handle ISR types)
+ta_draw_handle (TA_EV_ISR_TOUCH | TA_EV_ISR_ROTARY)
         |
         v
-ta_react_touch(chrome, x, y, session, shape_w, shape_h)
-   or ta_react_rotate(steps, session)
+ta_glass_touch / ta_glass_rotate
+        |
+        v
+ta_react_touch / ta_react_rotate  (host/shape/ta_hit_dispatch.c)
+        |
+        v
+ta_wire_touch / ta_wire_rotary  ->  Controller Router
 ```
 
 ### Hit decode -> ControlEvents
 
 `ta_hit_walk`: nearest-first over UILayouts with `accept_hit`; axis-aligned
-box vs shape w/h. Roles: `TA_HIT_TRANSPORT` | `TA_HIT_VOLUME` | `NONE`.
+box vs shape w/h.
 
-| Input | Resulting event to `"Controller"` |
-|-------|-----------------------------------|
-| Touch on transport | `TA_EV_CTRL_TOGGLE` |
-| Touch on volume | `TA_EV_CTRL_VOLUME` mode NONE |
-| Touch miss | no post (return 1) |
-| Rotate | `TA_EV_CTRL_VOLUME` mode REL + `delta` |
+| Role | Touch (`ta_wire_touch`) | To `Controller` |
+|------|-------------------------|-----------------|
+| `TA_HIT_TRANSPORT` | `TA_FN_TRANSPORT_TOGGLE` | `TA_EV_CTRL_TOGGLE` |
+| `TA_HIT_VOLUME` | `TA_FN_VOLUME` | `TA_EV_CTRL_VOLUME` NONE |
+| `TA_HIT_NAV` | swap/select UI | (no ControlEvent) |
+| `TA_HIT_DEBUG` | `ta_debug_capture_and_log` | (log rings only) |
+| miss | return 1 | (none) |
 
-Router forwards to active `MPDController` / `SonosController`.
+| Rotary | `ta_wire_rotary` | To `Controller` |
+|--------|------------------|-----------------|
+| normal | `TA_FN_VOLUME` + steps | `TA_EV_CTRL_VOLUME` REL |
+| selecting | `TA_FN_SWAP_STEP` | (shape swap only) |
+
+Router forwards ControlEvents to active `MPDController` / `SonosController`.
 
 ```mermaid
 sequenceDiagram
@@ -196,12 +211,25 @@ sequenceDiagram
   participant Draw as Draw
   participant Net as Net
 
-  Cfg->>R: SET_ROUTE payload="MPDController"
-  Note over R: current target = MPDController
-  Cfg->>R: CTRL_SET_ACTIVE
+  Init->>R: SET_ROUTE target=MPDController
+  Note over R: device boot hard-codes this today (not KvConfig)
+  Init->>R: CTRL_SET_ACTIVE
   R->>MPD: CTRL_SET_ACTIVE
   MPD->>Draw: DRAW_SET_SHAPE_STACK
   MPD->>Net: NET_SET_DIALECT
   MPD->>Scheduler: SCHED_START periodic CTRL_POLL (TA_MPD_POLL_MS)
 ```
+
+## Future directions (PLAN)
+
+From [`../PLAN.md`](../PLAN.md):
+
+- **Rotary ISR -> Rotary redirector -> MPDVolume**, not Draw (`react_rotate`
+  retires). MPDVolume posts Net SET + Draw update for **target** volume at 50%
+  alpha while poll is in flight.
+- **Touch stays Draw-owned:** ISR posts `(x,y)` only; hit-test and ControlEvents
+  toward facade `Controller` (unchanged intent).
+- **Encoder velocity:** gray matrix + `ta_encoder_velocity_steps` stay below
+  TaskActor level; pooled time/delta is the ISR payload (fields `steps`,
+  `vel_q8` in `ta_isr_rotary_t` today).
 

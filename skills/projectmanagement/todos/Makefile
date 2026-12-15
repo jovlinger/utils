@@ -5,8 +5,12 @@ APPLE_BIN := apple_embedder/nlce-embed
 
 .PHONY: binlinks test all-tests apple-embedder
 
+# PATH names under utils/binlinks/; symlink targets are relative to that dir.
 binlinks:
 	ln -sf ../skills/projectmanagement/todos/todo.py $(BINLINKS)/todo
+	ln -sf ../skills/projectmanagement/todos/todoweb.py $(BINLINKS)/todoweb
+	ln -sf ../skills/projectmanagement/todos/find_stranded_todos.py \
+		$(BINLINKS)/find_stranded_todos
 
 # Fast suite: every surface minus the spawn-bound CLI files. `run-tests.py
 # --list` shows the map; `--surface <name>` runs one.

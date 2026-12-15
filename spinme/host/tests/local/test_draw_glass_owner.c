@@ -79,7 +79,7 @@ static int fake_clock(char out[9]) {
 }
 
 static const ta_glass_backend_t k_be = {fake_alloc, fake_push, fake_backlight,
-                                        fake_clock};
+                                        fake_clock, NULL};
 
 /* ---- fake Net backend (deferred) --------------------------------------- */
 
@@ -242,9 +242,11 @@ int main(void) {
     CHECK(g_panel[0] == g_base[0]); /* base visible at origin */
     CHECK(strcmp(ta_glass_text(TA_DRAW_TEXT_ZONE), "spinme") == 0);
     chrome = ta_glass_chrome();
-    CHECK(ta_uilo_x(chrome->uilo[TA_FOLLOW_ZONE]) == 2);
+    /* ZONE is META T2B at (0, text_y); artist/album follow slots are holes. */
+    CHECK(ta_uilo_x(chrome->uilo[TA_FOLLOW_ZONE]) == 0);
     CHECK(ta_uilo_y(chrome->uilo[TA_FOLLOW_ZONE]) == 10);
-    CHECK(ta_uilo_y(chrome->uilo[TA_FOLLOW_ARTIST]) == 10 + GH + 1);
+    CHECK(ta_uilo_shape(chrome->uilo[TA_FOLLOW_ZONE]) == TA_GLASS_IDX_META_T2B);
+    CHECK(ta_uilo_shape(chrome->uilo[TA_FOLLOW_ARTIST]) == TA_GLASS_IDX_EMPTY);
     CHECK(ta_uilo_y(chrome->uilo[TA_FOLLOW_NAV]) == 1);
     CHECK(ta_uilo_x(chrome->uilo[TA_FOLLOW_TRANSPORT]) ==
           (PANEL - TA_CHROME_ICON_PX) / 2);
@@ -316,15 +318,26 @@ int main(void) {
     CHECK(pump() == 1);
     CHECK(strcmp(ta_glass_text(TA_DRAW_TEXT_ARTIST), "abc") == 0);
 
-    /* 7. Cadence: first tick may paint clock; same second is quiet. */
-    gen = g_paint_gen;
-    CHECK(post_draw_update(TA_DRAW_UPD_CADENCE) == 0);
-    CHECK(pump() == 1);
-    CHECK(g_paint_gen >= gen);
-    gen = g_paint_gen;
-    CHECK(post_draw_update(TA_DRAW_UPD_CADENCE) == 0);
-    CHECK(pump() == 1);
-    CHECK(g_paint_gen == gen);
+    /* 7. Cadence: app ta_ws_update (clock + title ox from now_ms).
+     * Each CADENCE sees a new injected millis so ox recalculates. */
+    {
+        uint64_t ms0 = ta_glass_now_ms();
+
+        ta_glass_set_now_ms(ms0 + 40u);
+        gen = g_paint_gen;
+        CHECK(post_draw_update(TA_DRAW_UPD_CADENCE) == 0);
+        CHECK(pump() == 1);
+        CHECK(g_paint_gen > gen);
+        ta_glass_set_now_ms(ms0 + 80u);
+        gen = g_paint_gen;
+        CHECK(post_draw_update(TA_DRAW_UPD_CADENCE) == 0);
+        CHECK(pump() == 1);
+        CHECK(g_paint_gen > gen);
+        /* Rest ox at 0 so TITLE viewport left edge has ink for a2 check. */
+        ta_glass_set_now_ms(0);
+        CHECK(post_draw_update(TA_DRAW_UPD_CADENCE) == 0);
+        CHECK(pump() == 1);
+    }
 
     /* 8. Idle -> backlight off; dark keeps dirty; dark tap only wakes. */
     for (i = 0; i < TA_GLASS_SCREEN_OFF_S; i++) {

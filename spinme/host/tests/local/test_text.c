@@ -1,4 +1,10 @@
-/* ta_text_build turns ASCII+glyph map into a ShapeL2R pack+kern stream. */
+/*
+ * Demo + test: text constructor (not a Shape tag).
+ *
+ * ta_text_build(ascii, glyph_map, kern) -> ShapeL2R pack + kern stream.
+ * Size with ta_shape_l2r_compute_size; pixels filled later by phase1.
+ * Full scroll compose using this path: test_compose_timed.c.
+ */
 #include "ta_text.h"
 #include "ta_uilayout.h"
 

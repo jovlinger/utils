@@ -1,4 +1,4 @@
-/* Shape-draw reshape: refs, additive a2, XY RLC, locked GC. */
+/* Shape-draw reshape: refs, 0/25/50/100% a2, XY RLC, locked GC. */
 #include "ta_shape_draw.h"
 
 #include <stdio.h>
@@ -54,10 +54,8 @@ int main(void) {
     ta_sd_unpack3(ta_sd_pack3(10, 20, 30), &a, &b, &c);
     CHECK(a == 10 && b == 20 && c == 30);
 
-    /* Transparent zero. */
+    /* Only TRANSPARENT (0) skips; nonzero a2=0 stays clamped additive. */
     CHECK(ta_sd_blend(ta_sd_word(1, 2, 3, 3), 0u) == ta_sd_word(1, 2, 3, 3));
-
-    /* Additive a2==0: 0x0f0f0f00 as R,G,B,A bytes => word 0x000f0f0f. */
     add = ta_sd_word(0x0f, 0x0f, 0x0f, 0);
     CHECK(add == 0x000f0f0fu);
     base = ta_sd_word(0x30, 0x30, 0x30, 3);
@@ -68,10 +66,36 @@ int main(void) {
         CHECK(r == 0x3f && g == 0x3f && b == 0x3f && aa == 3); /* clamp */
     }
 
-    /* a2=1 src-over still blends. */
-    out = ta_sd_blend(ta_sd_word(0, 0, 0x3f, 3), ta_sd_word(0x3f, 0, 0, 1));
-    CHECK(out != 0);
+    /* a2 weights: 1=25%, 2=50%, 3=100% (glyph AA). */
+    CHECK(ta_pack66_a2_weight(0) == 0u);
+    CHECK(ta_pack66_a2_weight(1) == 1u);
+    CHECK(ta_pack66_a2_weight(2) == 2u);
+    CHECK(ta_pack66_a2_weight(3) == 4u);
+    out = ta_sd_blend(ta_sd_word(0, 0, 0, 3), ta_sd_word(0x3f, 0x3f, 0x3f, 1));
+    {
+        uint8_t r, g, b, aa;
+        ta_unpack66(out, &r, &g, &b, &aa);
+        CHECK(aa == 3);
+        CHECK(r == 0x0f && g == 0x0f && b == 0x0f); /* 63/4 */
+    }
+    out = ta_sd_blend(ta_sd_word(0, 0, 0, 3), ta_sd_word(0x3f, 0x3f, 0x3f, 2));
+    {
+        uint8_t r, g, b, aa;
+        ta_unpack66(out, &r, &g, &b, &aa);
+        CHECK(aa == 3);
+        CHECK(r == 0x1f && g == 0x1f && b == 0x1f); /* 63*2/4 */
+    }
 
+    /* Soft alpha onto transparent paper keeps true a2 (no black fringe). */
+    out = ta_sd_blend(TA_PACK66_TRANSPARENT, ta_sd_word(0x3f, 0x3f, 0x3f, 1));
+    CHECK(out == ta_sd_word(0x3f, 0x3f, 0x3f, 1));
+    out = ta_sd_blend(ta_sd_word(0x10, 0x20, 0x30, 3), out);
+    {
+        uint8_t r, g, b, aa;
+        ta_unpack66(out, &r, &g, &b, &aa);
+        CHECK(aa == 3);
+        CHECK(r > 0x10 && r < 0x3f);
+    }
     CHECK(ta_sd_alloc_bitmap(200, TA_SD_TAG_XY, 2, 2) == 0);
     xy = ta_sd_get(200);
     CHECK(xy != NULL && xy->tag == TA_SD_TAG_XY && xy->pixels != NULL);

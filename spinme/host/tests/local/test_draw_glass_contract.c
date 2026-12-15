@@ -4,6 +4,7 @@
 #include "ta_draw_update.h"
 #include "ta_under_image.h"
 #include "ta_uilayout.h"
+#include "ta_ws_ui.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -64,7 +65,7 @@ int main(void) {
     scene.nodes = nodes;
     scene.n_nodes = 1;
 
-    CHECK(ta_draw_update(&scene) == 0);
+    CHECK(ta_draw_update(&scene, ta_ws_update_node, NULL) == 0);
 
     ta_under_reset(&uc);
     uc.base_shape_idx = 1;

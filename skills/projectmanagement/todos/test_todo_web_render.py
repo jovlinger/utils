@@ -544,6 +544,15 @@ class NotesSectionTest(unittest.TestCase):
         entry = _fold_entry(_page(todo), "000f")
         self.assertIn(long_raw.strip(), entry["html"])
 
+    def test_note_fold_is_previewable(self) -> None:
+        todo = {**_todo({"working": {}}, []), "Notes": [self._note("**bold**", "000f")]}
+        page = _page(todo)
+        entry = _fold_entry(page, "000f")
+        self.assertIn('data-md-label="Note"', entry["html"])
+        self.assertIn('class="md-toggle"', entry["html"])
+        # repr-mode folds must wire their toggles after being swapped in.
+        self.assertIn("initMdToggles(fold)", page.split("function select(", 1)[1])
+
     def test_hi_includes_a_local_target_but_not_a_cross_todo_one(self) -> None:
         todo = {
             **_todo(

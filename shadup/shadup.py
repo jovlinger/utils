@@ -335,6 +335,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     extract_description = (
         "Extract files back to their original paths.\n\n"
+        "Path filter: each positional REGEX is a Python regular expression "
+        "matched with re.search against the stored relative path "
+        "(root_rel/dirpath/filename). Example: '.*' extracts every row; "
+        "'^Photos from 2010(/|$)' limits to that tree. Absolute arguments "
+        "are not used as regexes; they only restore orphan symlinks at that "
+        "path.\n\n"
         "Materialization: by default, extract writes a hardlink when the target "
         "is on the same filesystem as shadir and a copy when it is on a "
         "different filesystem. With -s / --symlink, extract writes symlinks to "
@@ -355,8 +361,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_extract.add_argument(
         "prefixes",
         nargs="+",
-        metavar="DIR",
-        help="Prefix paths to extract (relative to cwd at store time)",
+        metavar="REGEX",
+        help=(
+            "Python regex (re.search) against stored relative paths; "
+            "use '.*' for the whole DB"
+        ),
     )
     p_extract.add_argument(
         "-d", "--show-deleted", action="store_true", help="Include deleted entries"
@@ -1974,16 +1983,23 @@ def ensure_directory(path: str) -> None:
         raise RuntimeError(f"extract path has non-directory component: {path}") from exc
 
 
-def _normalize_extract_prefixes(prefixes: list[str]) -> tuple[list[str], list[str]]:
-    normalized = []
-    abs_prefixes: list[str] = []
-    for prefix in prefixes:
-        if os.path.isabs(prefix):
-            abs_prefixes.append(os.path.abspath(prefix))
+def _compile_extract_patterns(
+    patterns: list[str],
+) -> tuple[list[re.Pattern[str]], list[str]]:
+    """Compile extract path regexes; absolute args are orphan-symlink targets only."""
+    compiled: list[re.Pattern[str]] = []
+    abs_paths: list[str] = []
+    for pattern in patterns:
+        if os.path.isabs(pattern):
+            abs_paths.append(os.path.abspath(pattern))
             continue
-        normalized.append(os.path.normpath(prefix))
-        abs_prefixes.append(os.path.abspath(prefix))
-    return normalized, abs_prefixes
+        try:
+            compiled.append(re.compile(pattern))
+        except re.error as exc:
+            raise SystemExit(
+                f"extract: invalid path regex {pattern!r}: {exc}"
+            ) from exc
+    return compiled, abs_paths
 
 
 def strip_path_components(path: str, n: int) -> str:
@@ -2033,11 +2049,10 @@ def _fetch_extract_rows(
     ).fetchall()
 
 
-def _matches_prefix(target_rel: str, normalized_prefixes: list[str]) -> bool:
-    return any(
-        target_rel == prefix or target_rel.startswith(prefix + os.sep)
-        for prefix in normalized_prefixes
-    )
+def _matches_extract_pattern(
+    target_rel: str, patterns: list[re.Pattern[str]]
+) -> bool:
+    return any(pattern.search(target_rel) is not None for pattern in patterns)
 
 
 def _prepare_extract_target(dest_path: str, store_path: str, symlink: bool) -> bool:
@@ -2119,8 +2134,8 @@ def extract_from_db(
     strip_count: int = 0,
     cwd: str | None = None,
 ) -> int:
-    """Extract files listed in db that match any path prefix."""
-    normalized_prefixes, abs_prefixes = _normalize_extract_prefixes(prefixes)
+    """Extract files listed in db whose relative path matches any REGEX."""
+    patterns, abs_paths = _compile_extract_patterns(prefixes)
     shadir_real = os.path.realpath(shadir)
     work_cwd = os.path.abspath(cwd if cwd is not None else os.getcwd())
     extracted_bytes = 0
@@ -2136,7 +2151,7 @@ def extract_from_db(
         if dest_path in seen_paths:
             continue
         target_rel = os.path.normpath(os.path.join(root_rel, dirpath, filename))
-        if not _matches_prefix(target_rel, normalized_prefixes):
+        if not _matches_extract_pattern(target_rel, patterns):
             continue
         store_path = first_existing_blob_path(shadir, shasum)
         if store_path is None:
@@ -2161,13 +2176,13 @@ def extract_from_db(
             dest_path=dest_path,
             store_path=store_path,
         )
-    for abs_prefix in abs_prefixes:
-        if abs_prefix in seen_paths:
+    for abs_path in abs_paths:
+        if abs_path in seen_paths:
             continue
-        restored = _restore_orphan_symlink(abs_prefix, shadir_real, symlink)
+        restored = _restore_orphan_symlink(abs_path, shadir_real, symlink)
         if restored:
             extracted_bytes += restored
-            seen_paths.add(abs_prefix)
+            seen_paths.add(abs_path)
     return extracted_bytes
 
 
@@ -2686,7 +2701,7 @@ def handle_extract(
     symlink: bool,
     strip_count: int = 0,
 ) -> None:
-    """Extract files from the db that match prefix paths."""
+    """Extract files from the db that match path regexes."""
     extracted_bytes = extract_from_db(
         conn,
         shadir,

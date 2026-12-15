@@ -2,9 +2,42 @@
 
 #include <string.h>
 
+unsigned ta_pack66_a2_weight(uint8_t a2) {
+    if ((a2 & 3u) >= 3u) {
+        return TA_PACK66_A2_WEIGHT_MAX;
+    }
+    return (unsigned)(a2 & 3u);
+}
+
+uint8_t ta_pack66_a2_from_weight(unsigned w4) {
+    if (w4 == 0u) {
+        return 0;
+    }
+    if (w4 == 1u) {
+        return 1;
+    }
+    if (w4 == 2u) {
+        return 2;
+    }
+    return 3; /* 3 or 4 quarters -> 100% */
+}
+
+uint8_t ta_pack66_a2_from_u8(uint8_t alpha8) {
+    /* Nearest of 0 / 64 / 128 / 255 -> 0% / 25% / 50% / 100%. */
+    if (alpha8 >= 192u) {
+        return 3;
+    }
+    if (alpha8 >= 96u) {
+        return 2;
+    }
+    if (alpha8 >= 32u) {
+        return 1;
+    }
+    return 0;
+}
+
 ta_pack66_t ta_pack66_rgba(uint8_t r6, uint8_t g6, uint8_t b6, uint8_t a2) {
-    /* a2==0 and rgb==0 => TA_PACK66_TRANSPARENT. Nonzero rgb+a2==0 is
-     * clamped-additive (ta_sd_blend); holes must use TA_PACK66_TRANSPARENT. */
+    /* Exactly one hole: 0,0,0,a2=0. Nonzero RGB + a2=0 is clamped-additive. */
     if ((a2 & 0x3) == 0 && (r6 & 0x3f) == 0 && (g6 & 0x3f) == 0 &&
         (b6 & 0x3f) == 0) {
         return TA_PACK66_TRANSPARENT;

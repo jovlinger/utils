@@ -1,4 +1,7 @@
-/* Draw.update: defs + dirty only (no pixmap mutation). */
+/* Draw.update walker (library): defs + dirty only (no pixmap mutation).
+ *
+ * Application code supplies the per-node handler (switch on update_enum).
+ * Library knows only how to walk the scene and mark dirty / shadow. */
 #ifndef SPINME_TA_DRAW_UPDATE_H
 #define SPINME_TA_DRAW_UPDATE_H
 
@@ -11,14 +14,13 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-enum {
-    TA_UPD_NOOP = 0,
-    TA_UPD_REPRESENT_TIME = 1
-};
+
+/* Library-reserved: handler may treat 0 as no-op. App enums start at 1+. */
+enum { TA_UPD_NOOP = 0 };
 
 typedef struct ta_draw_node {
     unsigned shape_idx;
-    uint8_t update_enum;
+    uint8_t update_enum; /* app-defined; 0 = NOOP */
     /* Static shadow: idxs of higher shapes dirtied when this is dirty. */
     const unsigned *shadow_higher;
     size_t shadow_n;
@@ -36,8 +38,18 @@ typedef struct ta_draw_scene {
     char clock_hhmmss[9]; /* "HH:MM:SS" + NUL; input to represent-time */
 } ta_draw_scene_t;
 
-/* Walk nodes; may set Shape.dirty + UILayout.dirty; never touches *pixels. */
-int ta_draw_update(ta_draw_scene_t *scene);
+typedef int (*ta_draw_update_fn)(ta_draw_scene_t *scene, ta_draw_node_t *node,
+                                void *ctx);
+
+/* Mark shape + matching UILayouts dirty; then shadow_higher. */
+void ta_draw_mark_dirty(ta_draw_scene_t *scene, unsigned shape_idx);
+void ta_draw_propagate_shadow(ta_draw_scene_t *scene, const ta_draw_node_t *n);
+
+/*
+ * Walk nodes farthest->nearest; call fn for each (incl. NOOP -- app decides).
+ * Never touches *pixels. Returns 0 ok, -1 if fn fails or args bad.
+ */
+int ta_draw_update(ta_draw_scene_t *scene, ta_draw_update_fn fn, void *ctx);
 
 #ifdef __cplusplus
 }

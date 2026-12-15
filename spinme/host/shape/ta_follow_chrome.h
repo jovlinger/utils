@@ -37,9 +37,10 @@ typedef struct ta_follow_chrome {
 int ta_follow_chrome_build(ta_follow_chrome_t *out, const unsigned shape_idx[TA_FOLLOW_N]);
 
 /*
- * Text column at text_x/text_y (zone/artist/album/volume); TITLE centered on
- * the transport band so play/pause a2 shows the scrolling track through;
- * nav at 12 oclock; transport at panel center; clock under volume.
+ * Product glass places ZONE as a META T2B (zone/artist/album) with circle
+ * left-edge justify; volume/clock share that circle; TITLE centered on the
+ * transport band; nav at 12 oclock; transport at panel center. text_x/text_y
+ * remain the default place() seeds before glass overrides.
  */
 typedef struct ta_follow_metrics {
     int panel_w;

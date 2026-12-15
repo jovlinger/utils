@@ -49,7 +49,12 @@ int main(void) {
     CHECK(a == 3);
 
     CHECK(ta_pack66_rgba(0, 0, 0, 0) == TA_PACK66_TRANSPARENT);
+    /* Nonzero RGB + a2=0 is additive word, not the hole. */
     CHECK(ta_pack66_rgba(0x3f, 0x3f, 0x3f, 0) != TA_PACK66_TRANSPARENT);
+    CHECK(ta_pack66_a2_from_u8(0) == 0);
+    CHECK(ta_pack66_a2_from_u8(64) == 1);
+    CHECK(ta_pack66_a2_from_u8(128) == 2);
+    CHECK(ta_pack66_a2_from_u8(255) == 3);
 
     pix[0] = ta_pack66_rgba(1, 2, 3, 3);
     pix[1] = TA_PACK66_TRANSPARENT; /* skip */

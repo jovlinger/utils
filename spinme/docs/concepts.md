@@ -20,13 +20,13 @@ open ticket.
 
 Shipped baseline: host C99 suite + Waveshare TaskActor boot
 (`todo:3135a46a`, merged). Directional PLAN (Rotary / MPDVolume /
-ownership): [`../PLAN.md`](../PLAN.md). Host how-to:
-[`../host/README.md`](../host/README.md). Board checklist:
+Init/Config bring-up): [`../PLAN.md`](../PLAN.md). Sibling docs:
+[`events-and-plumbing.md`](events-and-plumbing.md),
+[`taskactors.md`](taskactors.md),
+[`isr-and-flows.md`](isr-and-flows.md),
+[`host-map-and-gaps.md`](host-map-and-gaps.md). Host how-to:
+[`../host/README.md`](../host/README.md). Board smoke:
 [`../host/SMOKE.md`](../host/SMOKE.md).
-
-The exposition split: events, TaskActors, shapes/draw, ISR/flows, plus
-boot/KV/OTA contracts ratified on the tickets above. Gaps vs PLAN live in
-[`host-map-and-gaps.md`](host-map-and-gaps.md).
 
 ## KV image and boot (`todo:afc1dc50` + `todo:720ac539` KvConfig)
 
@@ -51,21 +51,31 @@ image init loader is `ta_boot_from_kv`: roster, blob, stub load (non-empty
 blob; ELF map not yet), `ta_actor_init`. `ta_actor_exit` is the inverse
 (stop the loop, unregister). `ta_boot_exit_all` then boot again is the reload.
 
-**Direction (`todo:b946f61f`):** no monolithic Net socket owner. One TaskActor
-per protocol -- Http (inbound listen + one client), Ntp, QuLog/Rfc5424 drain,
-Mpd (Volumio client), and later siblings -- each with its own non-blocking
-select/state machine. Cross-protocol work is events between actors, not a
-shared Net outbound lane. As-built still registers `Net` and uses
-`player_http` + an Arduino `WiFiServer` HTTP stopgap until that ticket lands.
+**Direction (`todo:b946f61f`):** split the monolithic `Net` socket owner into
+per-protocol TaskActors (Http, Ntp, QuLog, Mpd, ...). As-built: `Net` still
+owns Volumio `player_http`, SNTP setup, mDNS, and log-drain wire I/O; a
+separate **`http`** actor (`TA_HTTP_NAME`, registry `"http"`) registers first
+and, on device, runs `ta_http_listen.cpp` (`WiFiServer` :80) which calls
+`ta_net_http_handle_request` from `host/event/ta_net_http_event.c`.
 
-OTA intake today is `ta_net_kv_http_put` (`PUT /kv/<key>`): upload a TaskActor
-**code** blob (or a config string) with `Content-Length` into `ta_kv_put`.
-After a code put, `ta_boot_exit_all` and `ta_boot_from_kv` reload the roster.
-That path moves under the Http actor with `todo:b946f61f`.
+**KV over HTTP:** `ta_net_kv_http_put` parses `PUT /kv/<key>` + body into
+`ta_kv_put` (tested in `host/tests/local/test_net_kv_http.c`). The live :80
+gateway handler still accepts **`POST /event/...` only**; wiring `PUT /kv`
+through the listener is an open integration step before OTA scripts succeed
+on-device without a side channel.
 
-Inbound HTTP today (port 80 stopgap): `POST /event/<taskactor>/<eventname>`
-(`ta_net_http_event`). Path segments are ASCII-lowercased before registry
-lookup; canonical registered names are lowercase (`test`, `log`, `net`, ...).
+**Device boot today:** `ta_device_boot` uses sync `ta_init_add_entry` +
+`ta_init_run_entries` (Logger, KvConfig, Draw, Net, http, Scheduler,
+Controller, MPD/Sonos, test, Log). It does **not** call `ta_boot_from_kv` yet.
+**Host/tests:** `ta_boot_from_kv` walks the KV `actors_to_start` roster.
+
+Factory `ta_kv_install_factory` seeds `actors_to_start` with `Draw` and `Net`
+only (stub blobs `draw-v1` / `net-v1`) plus runtime config keys via
+`ta_runtime_cfg_put_factory`.
+
+Inbound HTTP (port 80): `POST /event/<taskactor>/<eventname>`. Path segments
+are ASCII-lowercased before registry lookup (`test`, `http`, `net`, `kvconfig`,
+`Log`, ... -- see each actor's `list_events` offer).
 Query and/or form body are parsed as `x-www-form-urlencoded` (body keys
 override query). Handler enqueues the event with a fresh `session_id`, blocks
 up to `TA_TIMEOUT_SHORT_MS` (2s) for `TA_EV_NET_HTTP_REPLY` or a large blob
@@ -87,22 +97,61 @@ actor and prints one line per task: `name: slug, slug, ...`.
 actor; Controller list-aggregates replies into the HTTP body (200 if complete
 within TIMEOUT_SHORT, else 201).
 
-Test (`test`) also owns debug duty: `POST /event/test/get_debug` returns a
-blob with `w`/`h`/`fmt=pack66`/`px_n`/`logs` header, optional pack66 pixels,
-and time-merged ring log lines (`todo:cff5c240`).
+Test (`test`) offers `get_debug`: `POST /event/test/get_debug` builds a blob
+via `ta_debug_build_get_debug` (`w`/`h`/`fmt=pack66`/`px_n`/`logs` header,
+optional base pack66 pixels, merged `ta_log_rings` text). Large bodies use the
+HTTP blob offer path (`todo:cff5c240` extends rings-on-PSRAM + TCP ACK polish).
 
-## Log (`todo:15b92eaa` + `todo:cff5c240`)
+Example (device or host stub with fabric up):
 
-`ta_all_broadcast_perform_init` posts `TA_EV_ALL_PERFORM_INIT` to every
-registered actor. Async replies use `TA_EV_ALL_INFORM_RESULT`.
+```text
+curl -sS -X POST http://spinme.local/event/test/get_debug -d ''
+```
 
-Log accepts lines into a three-ring store (`ta_log_rings`: ERROR 128 KiB, WARN
-128 KiB, INFO-and-below 256 KiB by default; host injects smaller caps). Rings
-are doubly-linked circular arenas (PSRAM on device later). Same-text tails
-compress to a repeat count. Overrun emits WARN `log overrun` and drops the
-oldest head. Drain merges by timestamp into short RFC-5424 frames toward KV
-`logtarget` (fallback `log_receiver_url`; factory QuLog on `qnap.local`).
-Heads advance only on successful send / `TA_EV_NET_LOG_DRAIN_ACK`
-(`ta_log_rings_ack_through`); failed QuLog leaves the rings for retry. Cadence
-empty ticks still use `log_cadence_s`.
+## Log plumbing (`todo:15b92eaa` + `todo:cff5c240`)
+
+Two registry faces -- do not conflate them:
+
+| Name | Source | Role |
+|------|--------|------|
+| `Logger` | `host/actor/ta_logger.c` | Queued `TA_EV_LOG` (`ta_logger_emit`); per-severity DROP / NVM / EXTERNAL policy; device fabric task calls `ta_logger_drain` (stderr on host when EXTERNAL). |
+| `Log` | `host/actor/ta_log_accept.c` | Three-ring store (`ta_log_rings`), QuLog drain via `TA_EV_NET_LOG_DRAIN` handled on **Net**, ACK on `TA_EV_NET_LOG_DRAIN_ACK`; reads `logtarget` / `log_receiver_url` from KV on `TA_EV_ALL_PERFORM_INIT`. |
+
+`ta_all_broadcast_perform_init(src)` posts `TA_EV_ALL_PERFORM_INIT` to every
+registered actor; async KV copy replies use `TA_EV_ALL_INFORM_RESULT`
+(`ta_kv_actor_get` from Log loads the drain URL).
+
+Rings: ERROR / WARN / INFO-and-below circular arenas (`ta_log_rings.c`).
+Default total caps 128+128+256 KiB when `log_buffer_kb` is unset; host unit
+tests use `ta_log_set_buffer_kb` for smaller arenas. Device PSRAM mapping is
+still gated on `todo:cff5c240`. Repeat compression and overrun WARN
+(`log overrun`) are as-built. Drain batches RFC-5424-ish lines
+(`ta_log_format_syslog`) and posts `TA_EV_NET_LOG_DRAIN` to Net; heads advance
+only after `ta_log_rings_ack_through` on ACK. Empty-ring cadence uses
+`log_cadence_s` (factory default 300 s) via `ta_log_on_empty_tick`.
+
+Example: capture + drain from debug chrome (6 oclock hit):
+
+```c
+(void)ta_log_accept_level(TA_LOG_LEVEL_INFO, now_ms, "wifi up");
+(void)ta_log_dump(now_ms);  /* -> Net drain + Log ACK */
+```
+
+## Future directions (PLAN)
+
+From [`../PLAN.md`](../PLAN.md); not shipped unless marked above.
+
+- **Config/NVM facade:** PLAN's copy-out `Get`/`Put`/`Delete` through a Config
+  actor policy layer; as-built peers call `ta_kv_*` or KvConfig events directly.
+- **Logger TaskActor:** PLAN aggregates lines to NVM or external receivers;
+  as-built Logger is a small queue + policy stub; durable QuLog path is **Log**
+  + Net drain.
+- **Piecemeal actor boot on device:** `ta_boot_from_kv` + roster-driven
+  `ta_actor_init` threads replace the fixed `ta_init_add_entry` list; ELF map
+  still stub.
+- **Http owns REST:** `PUT /kv` and POST share one select machine under the
+  Http actor (`todo:b946f61f`).
+- **Net-owned NTP as product timesource:** PLAN wants wall clock from Net/SNTP
+  without Volumio `getState` time; Draw still uses `time()` after
+  `ta_net_sntp_after_wifi` (device smoke open on `todo:15b92eaa`).
 

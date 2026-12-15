@@ -2,10 +2,19 @@
 
 #include "ta_shape_draw.h"
 #include "ta_shape_l2r.h"
+#include "ta_shape_recolor.h"
 #include "ta_shape_swap.h"
+#include "ta_shape_t2b.h"
 #include "ta_viewport.h"
 
 #include <string.h>
+
+static int bake_viewport(ta_shape_viewport_t *vp, int ex, int ey,
+                         const ta_shape_bitmap_t *base, int base_x,
+                         int base_y);
+static int bake_recolor(ta_shape_recolor_t *rc, int ex, int ey,
+                        const ta_shape_bitmap_t *base, int base_x,
+                        int base_y);
 
 void ta_draw_blit_bitmap(ta_pack66_t *dst, uint16_t dst_w, uint16_t dst_h,
                          int ox, int oy, const ta_shape_bitmap_t *src) {
@@ -31,7 +40,7 @@ void ta_draw_blit_bitmap(ta_pack66_t *dst, uint16_t dst_w, uint16_t dst_h,
             }
             px = src->pixels[(size_t)y * src->w + x];
             di = (size_t)dy * dst_w + (size_t)dx;
-            /* TA_PACK66_TRANSPARENT skip; a2==0 nonzero = additive; else over. */
+            /* Same ta_sd_blend for every pixmap: 0/25/50/100% a2. */
             a = (uint8_t)((px >> TA_PACK66_A2_SHIFT) & 3u);
             (void)a;
             dst[di] = ta_sd_blend(dst[di], px);
@@ -39,7 +48,8 @@ void ta_draw_blit_bitmap(ta_pack66_t *dst, uint16_t dst_w, uint16_t dst_h,
     }
 }
 
-/* Copy the base crop that sits under exterior (ex,ey,w,h) into dst. */
+/* Copy the base crop that sits under exterior (ex,ey,w,h) into dst.
+ * Album art is always opaque (a2=3); not a special blend case. */
 static void blit_base_crop(ta_pack66_t *dst, uint16_t w, uint16_t h, int ex,
                            int ey, const ta_shape_bitmap_t *base, int base_x,
                            int base_y) {
@@ -56,11 +66,16 @@ static void blit_base_crop(ta_pack66_t *dst, uint16_t w, uint16_t h, int ex,
         }
         for (x = 0; x < w; x++) {
             int sx = ex + (int)x - base_x;
+            ta_pack66_t p;
+            uint8_t r, g, b, a;
+
             if (sx < 0 || sx >= (int)base->w) {
                 continue;
             }
-            dst[(size_t)y * w + x] =
-                base->pixels[(size_t)sy * base->w + (size_t)sx];
+            p = base->pixels[(size_t)sy * base->w + (size_t)sx];
+            ta_unpack66(p, &r, &g, &b, &a);
+            (void)a;
+            dst[(size_t)y * w + x] = ta_pack66_rgba(r, g, b, 3);
         }
     }
 }
@@ -121,6 +136,184 @@ static int rebuild_l2r(ta_shape_l2r_t *l2r, const ta_shape_bitmap_t *under,
     return 0;
 }
 
+/* Bake dirty L2R children of a T2B (transparent paper). */
+static int bake_t2b_children(ta_shape_t2b_t *t2b) {
+    size_t wi;
+    unsigned tmp[8];
+
+    if (t2b == NULL || t2b->pack == NULL) {
+        return -1;
+    }
+    wi = 0;
+    for (;;) {
+        size_t got = ta_shapepack_decode_word(t2b->pack[wi], tmp, 8);
+        size_t i;
+
+        if (got == 0) {
+            break;
+        }
+        for (i = 0; i < got; i++) {
+            ta_shape_bitmap_t *ch;
+
+            if (tmp[i] == 0) {
+                continue;
+            }
+            ch = ta_shape_table_get(tmp[i]);
+            if (ch == NULL) {
+                return -1;
+            }
+            if (ch->tag == TA_SHAPE_TAG_L2R && ch->dirty) {
+                if (rebuild_l2r((ta_shape_l2r_t *)(void *)ch, NULL, 0, 0, NULL,
+                                0, 0) != 0) {
+                    return -1;
+                }
+                ch->dirty = 0;
+            }
+        }
+        wi++;
+    }
+    return 0;
+}
+
+/* Clear, optional base crop, then children top->bottom with H justify. */
+static int rebuild_t2b(ta_shape_t2b_t *t2b, int ex, int ey,
+                       const ta_shape_bitmap_t *base, int base_x, int base_y) {
+    size_t wi;
+    unsigned tmp[8];
+    int oy = 0;
+    size_t item = 0;
+
+    if (t2b->pixels == NULL || t2b->w == 0 || t2b->h == 0) {
+        return -1;
+    }
+    if (bake_t2b_children(t2b) != 0) {
+        return -1;
+    }
+    memset(t2b->pixels, 0, (size_t)t2b->w * (size_t)t2b->h * sizeof(ta_pack66_t));
+    if (base != NULL) {
+        blit_base_crop(t2b->pixels, t2b->w, t2b->h, ex, ey, base, base_x,
+                       base_y);
+    }
+    if (t2b->pack == NULL) {
+        return 0;
+    }
+    wi = 0;
+    for (;;) {
+        size_t got;
+        size_t i;
+
+        got = ta_shapepack_decode_word(t2b->pack[wi], tmp, 8);
+        if (got == 0) {
+            break;
+        }
+        for (i = 0; i < got; i++) {
+            ta_shape_bitmap_t *ch;
+            int kern = 0;
+            int ox;
+            int cw;
+            int chh;
+            ta_shape_bitmap_t as_bm;
+
+            if (tmp[i] == 0) {
+                continue;
+            }
+            ch = ta_shape_table_get(tmp[i]);
+            if (ch == NULL || ch->pixels == NULL) {
+                return -1;
+            }
+            if (ch->tag == TA_SHAPE_TAG_L2R) {
+                ta_shape_l2r_t *l2r = (ta_shape_l2r_t *)(void *)ch;
+
+                cw = (int)l2r->w;
+                chh = (int)l2r->h;
+                as_bm.tag = TA_SHAPE_TAG_BITMAP;
+                as_bm.w = l2r->w;
+                as_bm.h = l2r->h;
+                as_bm.pixels = l2r->pixels;
+            } else if (ch->tag == TA_SHAPE_TAG_BITMAP) {
+                cw = (int)ch->w;
+                chh = (int)ch->h;
+                as_bm = *ch;
+            } else {
+                return -1;
+            }
+            ox = ta_t2b_child_ox(t2b, ex, ey + oy, cw);
+            ta_draw_blit_bitmap(t2b->pixels, t2b->w, t2b->h, ox, oy, &as_bm);
+            oy += chh;
+            if (t2b->kernings != NULL && item < t2b->n_items) {
+                kern = (int)t2b->kernings[item];
+            }
+            oy += kern;
+            item++;
+        }
+        wi++;
+    }
+    return 0;
+}
+
+/* Bake a generation child (L2R / Viewport / Recolor) before a parent reads it. */
+static int bake_gen_child(ta_shape_bitmap_t *child, int ex, int ey,
+                          const ta_shape_bitmap_t *base, int base_x,
+                          int base_y) {
+    if (child == NULL) {
+        return -1;
+    }
+    if (child->tag == TA_SHAPE_TAG_BITMAP) {
+        return 0;
+    }
+    if (child->tag == TA_SHAPE_TAG_L2R) {
+        if (!child->dirty) {
+            return 0;
+        }
+        /* Transparent paper; parent (viewport) supplies the base crop. */
+        if (rebuild_l2r((ta_shape_l2r_t *)(void *)child, NULL, 0, 0, NULL, 0,
+                        0) != 0) {
+            return -1;
+        }
+        child->dirty = 0;
+        return 0;
+    }
+    if (child->tag == TA_SHAPE_TAG_VIEWPORT) {
+        if (!child->dirty) {
+            return 0;
+        }
+        if (bake_viewport((ta_shape_viewport_t *)(void *)child, ex, ey, base,
+                          base_x, base_y) != 0) {
+            return -1;
+        }
+        child->dirty = 0;
+        return 0;
+    }
+    if (child->tag == TA_SHAPE_TAG_RECOLOR) {
+        if (!child->dirty) {
+            return 0;
+        }
+        if (bake_recolor((ta_shape_recolor_t *)(void *)child, ex, ey, base,
+                         base_x, base_y) != 0) {
+            return -1;
+        }
+        child->dirty = 0;
+        return 0;
+    }
+    return -1;
+}
+
+/* Recolor: bake child, then remap exact from RGB -> to RGB (a2 unchanged). */
+static int bake_recolor(ta_shape_recolor_t *rc, int ex, int ey,
+                        const ta_shape_bitmap_t *base, int base_x,
+                        int base_y) {
+    ta_shape_bitmap_t *child;
+
+    if (rc == NULL || rc->pixels == NULL) {
+        return -1;
+    }
+    child = ta_shape_table_get(rc->child_idx);
+    if (bake_gen_child(child, ex, ey, base, base_x, base_y) != 0) {
+        return -1;
+    }
+    return ta_shape_recolor_bake(rc);
+}
+
 /* Viewport: window = base crop + child at -ox (+ wrapped copy). */
 static int bake_viewport(ta_shape_viewport_t *vp, int ex, int ey,
                          const ta_shape_bitmap_t *base, int base_x,
@@ -132,20 +325,12 @@ static int bake_viewport(ta_shape_viewport_t *vp, int ex, int ey,
         return -1;
     }
     child = ta_shape_table_get(vp->child_idx);
-    if (child == NULL) {
+    if (bake_gen_child(child, ex, ey, base, base_x, base_y) != 0) {
         return -1;
-    }
-    if (child->dirty && child->tag == TA_SHAPE_TAG_L2R) {
-        /* Child keeps transparent paper; the window supplies the base. */
-        if (rebuild_l2r((ta_shape_l2r_t *)(void *)child, NULL, 0, 0, NULL, 0,
-                        0) != 0) {
-            return -1;
-        }
-        child->dirty = 0;
     }
     memset(vp->pixels, 0, (size_t)vp->w * (size_t)vp->h * sizeof(ta_pack66_t));
     blit_base_crop(vp->pixels, vp->w, vp->h, ex, ey, base, base_x, base_y);
-    if (child->pixels == NULL) {
+    if (child == NULL || child->pixels == NULL) {
         return 0;
     }
     ox = (int)vp->ox;
@@ -171,6 +356,7 @@ int ta_draw_phase1(ta_draw_scene_t *scene, const ta_phase1_opts_t *opts) {
     unsigned base_idx = 0;
     int base_x = 0;
     int base_y = 0;
+    int viewport_no_base = 0;
 
     if (scene == NULL) {
         return -1;
@@ -185,12 +371,14 @@ int ta_draw_phase1(ta_draw_scene_t *scene, const ta_phase1_opts_t *opts) {
             base_x = opts->base_x;
             base_y = opts->base_y;
         }
+        viewport_no_base = opts->viewport_no_base;
     }
     /* Farthest (0) -> nearest (n-1). */
     for (i = 0; i < scene->n_uilo; i++) {
         ta_uilayout_t w = scene->uilo[i];
         unsigned sidx = ta_uilo_shape(w);
         ta_shape_bitmap_t *hdr = ta_shape_table_get(sidx);
+        const ta_shape_bitmap_t *vp_base;
 
         if (hdr == NULL || !hdr->dirty) {
             continue;
@@ -207,9 +395,25 @@ int ta_draw_phase1(ta_draw_scene_t *scene, const ta_phase1_opts_t *opts) {
             }
             continue;
         }
+        vp_base = viewport_no_base ? NULL : base;
         if (hdr->tag == TA_SHAPE_TAG_VIEWPORT) {
             if (bake_viewport((ta_shape_viewport_t *)(void *)hdr, ta_uilo_x(w),
-                              ta_uilo_y(w), base, base_x, base_y) != 0) {
+                              ta_uilo_y(w), vp_base, base_x, base_y) != 0) {
+                return -1;
+            }
+            continue;
+        }
+        if (hdr->tag == TA_SHAPE_TAG_RECOLOR) {
+            if (bake_recolor((ta_shape_recolor_t *)(void *)hdr, ta_uilo_x(w),
+                             ta_uilo_y(w), vp_base, base_x, base_y) != 0) {
+                return -1;
+            }
+            continue;
+        }
+        if (hdr->tag == TA_SHAPE_TAG_T2B) {
+            if (rebuild_t2b((ta_shape_t2b_t *)(void *)hdr, ta_uilo_x(w),
+                            ta_uilo_y(w), sidx == base_idx ? NULL : base,
+                            base_x, base_y) != 0) {
                 return -1;
             }
             continue;

@@ -24,6 +24,12 @@ typedef struct ta_phase1_opts {
     unsigned base_shape_idx;
     int base_x;
     int base_y;
+    /*
+     * When non-zero, Viewport / Recolor exteriors bake on transparent paper
+     * (no base crop). Product TITLE uses this with stack_compose so META
+     * listing under the transport band is not wiped by a title base crop.
+     */
+    int viewport_no_base;
 } ta_phase1_opts_t;
 
 /*

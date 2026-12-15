@@ -13,19 +13,6 @@ static uint16_t rd16(const uint8_t *p) {
     return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
 }
 
-static uint8_t a2_of(uint8_t alpha) {
-    if (alpha >= 192) {
-        return 3;
-    }
-    if (alpha >= 128) {
-        return 2;
-    }
-    if (alpha >= 64) {
-        return 1;
-    }
-    return 0;
-}
-
 void ta_glyph_bin_reset(ta_glyph_bin_t *gb) {
     if (gb == NULL) {
         return;
@@ -186,9 +173,9 @@ int ta_glyph_bin_load(ta_glyph_bin_t *gb, const char *path) {
         }
         for (k = 0; k < (size_t)w * (size_t)h; k++) {
             uint8_t a = rgba[k * 4u + 3u];
-            uint8_t a2 = a2_of(a);
+            uint8_t a2 = ta_pack66_a2_from_u8(a);
 
-            /* a2==0 must be TRANSPARENT; white+a2==0 is additive wash. */
+            /* Glyph AA: holes are TRANSPARENT only; never additive a2=0 ink. */
             if (a2 == 0u) {
                 px[k] = TA_PACK66_TRANSPARENT;
             } else {

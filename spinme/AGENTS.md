@@ -28,18 +28,6 @@ aligned with them (stub: [`EXPOSITION.md`](EXPOSITION.md)). When told to
 Base bin loader updates are **USB-wired only** (board-marked). Do not invent
 OTA for that loader.
 
-## Python setup (volctrl)
-
-Use a project-local `.venv` (not legacy `env/`):
-
-```bash
-cd esp32/volctrl
-# from utils root:
-../../create_pipenv.sh esp32/volctrl
-. .venv/bin/activate
-python -m volctrl discover
-```
-
 ## Host layout
 
 Library: `spinme/host/{event,shape,actor,base}/`. Tests under
@@ -47,8 +35,13 @@ Library: `spinme/host/{event,shape,actor,base}/`. Tests under
 
 | Dir | Role |
 |-----|------|
-| `tests/local/` | PC unit + goldens (`make test`; e.g. `test_xy_timed_redraw`) |
+| `tests/local/` | PC C unit tests (`make test` C half) |
+| `tests/ui/` | Python UI demos via `build/test_driver` (stdin cmds, stdout PNG paths) |
 | `tests/ondevice/` | Post-flash/OTA via `POST /event/Test/TestRun` |
+
+UI runners need `./create_pipenv.sh spinme/host` once; `make test` runs C then
+`.venv/bin/pytest tests/ui`. Title ox is recalculated from `clock <ms>` on
+`update` (no move-ox action); quiet updates report `title=0`.
 
 Test actor accepts `TA_EV_TEST_RUN`; on PC forks `build/test_*`, on device
 built-in probes (`smoke`). `tests/ondevice/` drives the board HTTP gateway.
