@@ -30,7 +30,8 @@ SHAPES_GEN := \
 	$(ROOT)/shapes/generated/recolor_methods.gen.c \
 	$(ROOT)/shapes/generated/swap_methods.gen.c \
 	$(ROOT)/shapes/generated/t2b_methods.gen.c \
-	$(ROOT)/shapes/generated/dispatch.gen.c
+	$(ROOT)/shapes/generated/dispatch.gen.c \
+	$(ROOT)/shapes/generated/app_title_methods.gen.c
 SHAPES_GEN_DEPS := \
 	$(ROOT)/shapes/gen_c_methods.py \
 	$(ROOT)/shapes/emitters_c.py \
@@ -45,7 +46,9 @@ SHAPES_GEN_DEPS := \
 	$(ROOT)/shapes/constants.py \
 	$(ROOT)/shapes/lib/ta_shape_dispatch.c \
 	$(ROOT)/shapes/lib/ta_shape_dispatch.h \
-	$(ROOT)/shapes/lib/ir_pack66.h
+	$(ROOT)/shapes/lib/ir_pack66.h \
+	$(ROOT)/shapes/app/title.py \
+	$(ROOT)/shapes/app/emitters_c.py
 
 binlinks:
 	mkdir -p $(BINLINKS)
@@ -82,6 +85,7 @@ test-shapes: $(SHAPES_GEN)
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_t2b_shape.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_glyph_bin.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_pack66.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_app_title.py
 	cd "$(ROOT)" && PYTHONPATH=. python3 ./shapes/gen_c_methods.py --check
 
 all-tests: test

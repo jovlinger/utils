@@ -31,6 +31,7 @@ _DEFAULT_RECOLOR_OUT: Path = _GENERATED_DIR / "recolor_methods.gen.c"
 _DEFAULT_SWAP_OUT: Path = _GENERATED_DIR / "swap_methods.gen.c"
 _DEFAULT_T2B_OUT: Path = _GENERATED_DIR / "t2b_methods.gen.c"
 _DEFAULT_DISPATCH_OUT: Path = _GENERATED_DIR / "dispatch.gen.c"
+_DEFAULT_TITLE_OUT: Path = _GENERATED_DIR / "app_title_methods.gen.c"
 
 
 def bitmap_body_fixture() -> BitMapShape:
@@ -251,6 +252,30 @@ def render_methods() -> str:
     return render_viewport_methods()
 
 
+def render_title_compose() -> str:
+    """App TITLE nest: 1:1 with Python TitleCompose.update / draw."""
+    from shapes.app.title import TitleCompose, body_fixture
+
+    app: TitleCompose = body_fixture()
+    parts: list[str] = _preamble(
+        "TitleCompose methods: 1:1 with Python TitleCompose.update / draw."
+    )
+    parts.extend(
+        [
+            "void Shape_update_dispatch(void *self, uint32_t time_millis);",
+            "void Shape_draw_dispatch(void *self);",
+            "",
+            app.struct_c().rstrip(),
+            "",
+            app.update_c().rstrip(),
+            "",
+            app.draw_c().rstrip(),
+            "",
+        ]
+    )
+    return "\n".join(parts)
+
+
 def render_dispatch() -> str:
     """Shape hierarchy walk: update/draw switch dispatch compilation unit."""
     parts: list[str] = [
@@ -319,6 +344,8 @@ def main(argv: list[str] | None = None) -> int:
             text = render_t2b_methods()
         elif name.startswith("dispatch"):
             text = render_dispatch()
+        elif name.startswith("app_title"):
+            text = render_title_compose()
         else:
             text = render_viewport_methods()
         return _write_or_check(args.output, text, args.check)
@@ -346,7 +373,10 @@ def main(argv: list[str] | None = None) -> int:
     rc = _write_or_check(_DEFAULT_T2B_OUT, render_t2b_methods(), args.check)
     if rc != 0:
         return rc
-    return _write_or_check(_DEFAULT_DISPATCH_OUT, render_dispatch(), args.check)
+    rc = _write_or_check(_DEFAULT_DISPATCH_OUT, render_dispatch(), args.check)
+    if rc != 0:
+        return rc
+    return _write_or_check(_DEFAULT_TITLE_OUT, render_title_compose(), args.check)
 
 
 if __name__ == "__main__":

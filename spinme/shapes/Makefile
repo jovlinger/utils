@@ -11,7 +11,8 @@ GEN := \
 	generated/recolor_methods.gen.c \
 	generated/swap_methods.gen.c \
 	generated/t2b_methods.gen.c \
-	generated/dispatch.gen.c
+	generated/dispatch.gen.c \
+	generated/app_title_methods.gen.c
 
 GEN_DEPS := \
 	gen_c_methods.py \
@@ -27,7 +28,9 @@ GEN_DEPS := \
 	constants.py \
 	lib/ta_shape_dispatch.c \
 	lib/ta_shape_dispatch.h \
-	lib/ir_pack66.h
+	lib/ir_pack66.h \
+	app/title.py \
+	app/emitters_c.py
 
 .PHONY: regen check
 
