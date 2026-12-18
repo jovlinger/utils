@@ -41,3 +41,25 @@ int ta_shape_dirty(void *self)
 {
     return Shape_dirty_dispatch(self);
 }
+
+void ta_shape_paint_local(void *self)
+{
+    Shape_paint_local_dispatch(self);
+}
+
+void ta_shape_paint_screen(void *self)
+{
+    XYShape_paint_screen_dispatch(self);
+}
+
+void ta_shape_clear_dirty(void *self)
+{
+    Shape_clear_dirty_dispatch(self);
+}
+
+void ta_shape_paint(void *xy_root)
+{
+    XYShape_paint_local_dispatch(xy_root);
+    XYShape_paint_screen_dispatch(xy_root);
+    XYShape_clear_dirty_dispatch(xy_root);
+}

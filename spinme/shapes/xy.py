@@ -24,7 +24,7 @@ field still exists so update can mark a move).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import ClassVar, List, Optional
+from typing import ClassVar, List, Optional, Tuple
 
 from .constants import (
     TA_SD_SLOTS,
@@ -35,6 +35,8 @@ from .shape import (
     ContentShape,
     XYShapeBase,
     content_child_any_dirty,
+    content_child_clear_dirty,
+    content_child_paint_local,
     require_content_child,
 )
 
@@ -53,6 +55,9 @@ class XYShape(XYShapeBase):
     c_update_name: ClassVar[str] = "XYShape_update"
     c_draw_name: ClassVar[str] = "XYShape_draw"
     c_dirty_name: ClassVar[str] = "XYShape_dirty"
+    c_paint_local_name: ClassVar[str] = "XYShape_paint_local"
+    c_paint_screen_name: ClassVar[str] = "XYShape_paint_screen"
+    c_clear_dirty_name: ClassVar[str] = "XYShape_clear_dirty"
 
     tag: int = TA_SHAPE_TAG_XY
     dirty: int = 0
@@ -116,6 +121,27 @@ class XYShape(XYShapeBase):
         if int(self.dirty):
             return 1
         return content_child_any_dirty(self.child_idx)
+
+    def paint_local(self) -> None:
+        """Paint 2a: bake the ContentShape child. XY has no local glass."""
+        if not int(self.any_dirty()):
+            return
+        content_child_paint_local(self.child_idx)
+
+    def paint_screen(
+        self, pushes: List[Tuple[int, int, int, int, int]]
+    ) -> None:
+        """Paint 2b: one glass write of this XY place. Stay dirty."""
+        if not int(self.any_dirty()):
+            return
+        self.screen_hits = int(getattr(self, "screen_hits", 0)) + 1
+        pushes.append(
+            (int(self.x), int(self.y), int(self.w), int(self.h), int(self.child_idx))
+        )
+
+    def clear_dirty(self) -> None:
+        content_child_clear_dirty(self.child_idx)
+        self.dirty = 0
 
 
 from .emitters_c import install_xy  # noqa: E402

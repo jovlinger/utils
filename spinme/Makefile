@@ -45,6 +45,7 @@ SHAPES_GEN_DEPS := \
 	$(ROOT)/shapes/xy.py \
 	$(ROOT)/shapes/pack66.py \
 	$(ROOT)/shapes/shape.py \
+	$(ROOT)/shapes/paint.py \
 	$(ROOT)/shapes/constants.py \
 	$(ROOT)/shapes/lib/ta_shape_dispatch.c \
 	$(ROOT)/shapes/lib/ta_shape_dispatch.h \
@@ -87,6 +88,7 @@ test-shapes: $(SHAPES_GEN)
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_t2b_shape.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_xy_shape.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_dirty.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_paint.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_glyph_bin.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_pack66.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_app_title.py

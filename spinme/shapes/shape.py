@@ -12,9 +12,17 @@ Name mangling (1:1):
   Python Shape.any_dirty    <->  C *_dirty (field is named dirty; Python
                                    cannot use a method of the same name)
   Python Shape.dirty_c      <->  C emitter (loaded from emitters_c.py)
+  Python Shape.paint_local  <->  C *_paint_local (paint 2a; stay dirty)
+  Python Shape.paint_screen <->  C *_paint_screen (paint 2b; XY only)
+  Python Shape.clear_dirty  <->  C *_clear_dirty (after 2b)
+  Python Shape.paint_local_c / paint_screen_c / clear_dirty_c
+                            <->  C emitters (loaded from emitters_c.py)
   Python Shape.dispatch_update <->  C Shape_update_dispatch (generated switch)
   Python Shape.dispatch_draw   <->  C Shape_draw_dispatch (generated switch)
   Python Shape.dispatch_dirty  <->  C Shape_dirty_dispatch (assembled dirty())
+  Python Shape.dispatch_paint_local <->  C Shape_paint_local_dispatch
+  Python Shape.dispatch_paint_screen <->  C Shape_paint_screen_dispatch
+  Python Shape.dispatch_clear_dirty <->  C Shape_clear_dirty_dispatch
   Python Shape.emit_*_dispatch_c <->  C emitters in emitters_c.py
 
 Hierarchy: ContentShape (local pixmap bake) vs XYShape (absolute panel
@@ -24,6 +32,8 @@ and XYShape.walk_registered stay split (dirty_c hook uses the same split).
 
 Only XYShapes reach paint 2b screen. Content composites
 (L2R/Viewport/T2B/Recolor/Swap) accept ContentShape children only.
+Paint 2a bakes dirty local pixmaps and leaves dirty set; 2b writes
+XY roots to glass; then clear_dirty walks like dirty().
 
 Dirty is a shape field (uint8_t dirty on every ta_shape_*_t): cleared on
 update entry, set if the shape changed, cleared at end of draw. update does
@@ -39,7 +49,7 @@ keeps XY out of content recursion.
 
 from __future__ import annotations
 
-from typing import ClassVar, List, Optional, Type
+from typing import ClassVar, List, Optional, Sequence, Tuple, Type
 
 from .constants import TA_SD_SLOTS, TA_SHAPE_MAX, TA_SHAPE_TAG_NONE
 
@@ -58,6 +68,9 @@ class Shape:
     c_update_name: ClassVar[str] = "Shape_update"
     c_draw_name: ClassVar[str] = "Shape_draw"
     c_dirty_name: ClassVar[str] = "Shape_dirty"
+    c_paint_local_name: ClassVar[str] = "Shape_paint_local"
+    c_paint_screen_name: ClassVar[str] = "Shape_paint_screen"
+    c_clear_dirty_name: ClassVar[str] = "Shape_clear_dirty"
 
     _registry: ClassVar[List[Type["Shape"]]] = []
     # 10-bit idx table for recursive any_dirty (C: ir_shape_at / bind).
@@ -160,8 +173,8 @@ class Shape:
     def dispatch_draw(cls, shape: Optional["Shape"]) -> None:
         """Python SoT for Shape_draw_dispatch. C follows this. No time_millis.
 
-        Paint 2b glass write uses XYShapeBase.dispatch_draw (XY only).
-        ContentShape.dispatch_draw is local bake (2a), not glass.
+        Legacy per-class draw stub (clears dirty). Target paint uses
+        dispatch_paint_local (2a) and XYShapeBase.dispatch_paint_screen (2b).
         """
         if shape is None:
             return
@@ -187,6 +200,50 @@ class Shape:
                 return int(shape.any_dirty())
         return 0
 
+    @classmethod
+    def dispatch_paint_local(cls, shape: Optional["Shape"]) -> None:
+        """Python SoT for ContentShape_paint_local_dispatch (paint 2a).
+
+        Local pixmap bake only. No glass. Leaves dirty set.
+        ContentShape walks content; XYShapeBase bakes the one child.
+        """
+        if shape is None:
+            return
+        tag: int = int(shape.tag)
+        for leaf in cls.walk_registered():
+            if tag == int(leaf.enum_value):
+                shape.paint_local()
+                return
+
+    @classmethod
+    def dispatch_paint_screen(
+        cls,
+        shape: Optional["Shape"],
+        pushes: Optional[List[Tuple[int, int, int, int, int]]] = None,
+    ) -> None:
+        """Python SoT for XYShape_paint_screen_dispatch (paint 2b).
+
+        Only XYShapeBase registry reaches the screen. Content tags are a no-op.
+        """
+        if shape is None:
+            return
+        tag: int = int(shape.tag)
+        for leaf in cls.walk_registered():
+            if tag == int(leaf.enum_value):
+                shape.paint_screen(pushes if pushes is not None else [])
+                return
+
+    @classmethod
+    def dispatch_clear_dirty(cls, shape: Optional["Shape"]) -> None:
+        """Clear dirty after paint 2b. Recurses like dirty()."""
+        if shape is None:
+            return
+        tag: int = int(shape.tag)
+        for leaf in cls.walk_for_dirty():
+            if tag == int(leaf.enum_value):
+                shape.clear_dirty()
+                return
+
     def any_dirty(self) -> int:
         """Target 1.5 query. Leaf default: read the dirty bit.
 
@@ -194,6 +251,87 @@ class Shape:
         cannot host a method of the same name). C function is *_dirty.
         """
         return 1 if int(self.dirty) else 0
+
+    def paint_local(self) -> None:
+        """Paint 2a: dirty local pixmap only. No glass. Leaves dirty set.
+
+        Leaf default: skip if not any_dirty, count a bake hit, stay dirty.
+        Composites override to recurse first (Swap: selected child only).
+        """
+        if not int(self.any_dirty()):
+            return
+        self.local_bake_hits = int(getattr(self, "local_bake_hits", 0)) + 1
+
+    def paint_screen(
+        self, pushes: List[Tuple[int, int, int, int, int]]
+    ) -> None:
+        """Paint 2b: only XYShape overrides this. Content is a no-op."""
+        _ = pushes
+        return
+
+    def clear_dirty(self) -> None:
+        """End of paint: clear this shape's dirty bit (composites recurse)."""
+        self.dirty = 0
+
+    def paint_local_c(self) -> str:
+        """Stub 2a emitter: skip if not dirty; local bake; stay dirty."""
+        name = self.c_paint_local_name
+        st = self.c_struct_name
+        dirty_fn = self.c_dirty_name
+        cls = type(self).__name__
+        enum = f"{cls}_enum_value"
+        return (
+            f"/* {name} -- 1:1 with Python {cls}.paint_local (leaf 2a). */\n"
+            f"#ifndef {enum}\n"
+            f"#define {enum} {int(type(self).enum_value)}\n"
+            "#endif\n"
+            "\n"
+            f"void {name}(void *self)\n"
+            "{\n"
+            f"    {st} *s = ({st} *)self;\n"
+            "    if (s == NULL) {\n"
+            "        return;\n"
+            "    }\n"
+            f"    if (!{dirty_fn}(self)) {{\n"
+            "        return;\n"
+            "    }\n"
+            "    /* local pixmap bake; stay dirty */\n"
+            "}\n"
+        )
+
+    def paint_screen_c(self) -> str:
+        """Stub 2b emitter: content no-op (XY overrides)."""
+        name = self.c_paint_screen_name
+        cls = type(self).__name__
+        return (
+            f"/* {name} -- 1:1 with Python {cls}.paint_screen (content no-op). */\n"
+            f"void {name}(void *self)\n"
+            "{\n"
+            "    (void)self;\n"
+            "}\n"
+        )
+
+    def clear_dirty_c(self) -> str:
+        """Stub clear-dirty emitter: leaf writes dirty = 0."""
+        name = self.c_clear_dirty_name
+        st = self.c_struct_name
+        cls = type(self).__name__
+        enum = f"{cls}_enum_value"
+        return (
+            f"/* {name} -- 1:1 with Python {cls}.clear_dirty (leaf). */\n"
+            f"#ifndef {enum}\n"
+            f"#define {enum} {int(type(self).enum_value)}\n"
+            "#endif\n"
+            "\n"
+            f"void {name}(void *self)\n"
+            "{\n"
+            f"    {st} *s = ({st} *)self;\n"
+            "    if (s == NULL) {\n"
+            "        return;\n"
+            "    }\n"
+            "    s->dirty = 0;\n"
+            "}\n"
+        )
 
     def struct_c(self) -> str:
         """Emit the C typedef isomorphic to this class (common header only)."""
@@ -300,6 +438,16 @@ class XYShapeBase(Shape):
 def content_child_any_dirty(idx: int) -> int:
     """Recurse into a ContentShape slot. XY in a content idx is 0."""
     return int(ContentShape.dispatch_dirty(Shape.slot_at(idx)))
+
+
+def content_child_paint_local(idx: int) -> None:
+    """Paint 2a into a ContentShape slot."""
+    ContentShape.dispatch_paint_local(Shape.slot_at(idx))
+
+
+def content_child_clear_dirty(idx: int) -> None:
+    """Clear dirty on a ContentShape slot after paint 2b."""
+    ContentShape.dispatch_clear_dirty(Shape.slot_at(idx))
 
 
 def require_content_child(child: object, parent: str) -> ContentShape:

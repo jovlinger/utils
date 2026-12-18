@@ -1,6 +1,7 @@
 /* C library basic dispatch -- thin wrappers over generated switches.
  *
- * Python SoT: Shape.dispatch_update / dispatch_draw / dispatch_dirty and
+ * Python SoT: Shape.dispatch_update / dispatch_draw / dispatch_dirty /
+ * dispatch_paint_local / dispatch_paint_screen / dispatch_clear_dirty and
  * Shape.emit_*_dispatch_c (emitters_c.py).
  * Generated switches: shapes/generated/dispatch.gen.c
  *   Shape_update_dispatch(self, time_millis)     -- union
@@ -8,12 +9,19 @@
  *   Shape_dirty_dispatch(self)                   -- assembled C dirty()
  *   ContentShape_update_dispatch / ContentShape_draw_dispatch  -- bake 2a
  *   ContentShape_dirty_dispatch                  -- content recurse
+ *   ContentShape_paint_local_dispatch            -- paint 2a stay dirty
  *   XYShape_update_dispatch / XYShape_draw_dispatch            -- paint 2b
  *   XYShape_dirty_dispatch
+ *   XYShape_paint_screen_dispatch                -- paint 2b glass
+ *   Shape_clear_dirty_dispatch                   -- after 2b
  *
  * 1:1: ta_shape_update <-> Shape.dispatch_update
  *      ta_shape_draw   <-> Shape.dispatch_draw
  *      ta_shape_dirty  <-> Shape.dispatch_dirty
+ *      ta_shape_paint_local  <-> Shape.dispatch_paint_local
+ *      ta_shape_paint_screen <-> XYShape.dispatch_paint_screen
+ *      ta_shape_clear_dirty  <-> Shape.dispatch_clear_dirty
+ *      ta_shape_paint        <-> Python paint_one (2a+2b+clear)
  * Dirty field is uint8, not a return from update. Draw has no time_millis.
  * any_dirty / *_dirty is the Target 1.5 query (int 0/1).
  *
@@ -36,24 +44,39 @@ extern "C" {
 void Shape_update_dispatch(void *self, uint32_t time_millis);
 void Shape_draw_dispatch(void *self);
 int Shape_dirty_dispatch(void *self);
+void Shape_paint_local_dispatch(void *self);
+void Shape_paint_screen_dispatch(void *self);
+void Shape_clear_dirty_dispatch(void *self);
 void ContentShape_update_dispatch(void *self, uint32_t time_millis);
 void ContentShape_draw_dispatch(void *self);
 int ContentShape_dirty_dispatch(void *self);
+void ContentShape_paint_local_dispatch(void *self);
+void ContentShape_paint_screen_dispatch(void *self);
+void ContentShape_clear_dirty_dispatch(void *self);
 void XYShape_update_dispatch(void *self, uint32_t time_millis);
 void XYShape_draw_dispatch(void *self);
 int XYShape_dirty_dispatch(void *self);
+void XYShape_paint_local_dispatch(void *self);
+void XYShape_paint_screen_dispatch(void *self);
+void XYShape_clear_dirty_dispatch(void *self);
 
 int ir_content_reject_xy_tag(uint8_t child_tag);
 int ir_tag_is_content(uint8_t tag);
 void ir_content_assert_child_tag(uint8_t child_tag);
 
 int ir_pack_any_dirty(const uint32_t *pack);
+void ir_pack_paint_local(const uint32_t *pack);
+void ir_pack_clear_dirty(const uint32_t *pack);
 void ir_shape_table_bind(void **slots);
 void *ir_shape_at(unsigned idx);
 
 void ta_shape_update(void *self, uint32_t time_millis);
 void ta_shape_draw(void *self);
 int ta_shape_dirty(void *self);
+void ta_shape_paint_local(void *self);
+void ta_shape_paint_screen(void *self);
+void ta_shape_clear_dirty(void *self);
+void ta_shape_paint(void *xy_root);
 
 #ifdef __cplusplus
 }

@@ -35,6 +35,8 @@ from .shape import (
     ContentShape,
     Shape,
     content_child_any_dirty,
+    content_child_clear_dirty,
+    content_child_paint_local,
     require_content_child,
 )
 
@@ -58,6 +60,9 @@ class RecolorShape(ContentShape):
     c_update_name: ClassVar[str] = "RecolorShape_update"
     c_draw_name: ClassVar[str] = "RecolorShape_draw"
     c_dirty_name: ClassVar[str] = "RecolorShape_dirty"
+    c_paint_local_name: ClassVar[str] = "RecolorShape_paint_local"
+    c_paint_screen_name: ClassVar[str] = "RecolorShape_paint_screen"
+    c_clear_dirty_name: ClassVar[str] = "RecolorShape_clear_dirty"
 
     tag: int = TA_SHAPE_TAG_RECOLOR
     dirty: int = 0
@@ -165,6 +170,24 @@ class RecolorShape(ContentShape):
         if int(self.dirty):
             return 1
         return content_child_any_dirty(self.child_idx)
+
+    def paint_local(self) -> None:
+        """Paint 2a: child then remap bake if pixels exist. Stay dirty."""
+        if not int(self.any_dirty()):
+            return
+        content_child_paint_local(self.child_idx)
+        child = Shape.slot_at(self.child_idx)
+        if (
+            self.pixels is not None
+            and child is not None
+            and getattr(child, "pixels", None) is not None
+        ):
+            self.bake({int(self.child_idx): child})  # type: ignore[arg-type]
+        self.local_bake_hits = int(getattr(self, "local_bake_hits", 0)) + 1
+
+    def clear_dirty(self) -> None:
+        content_child_clear_dirty(self.child_idx)
+        self.dirty = 0
 
 
 from .emitters_c import install_recolor  # noqa: E402

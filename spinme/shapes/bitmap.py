@@ -39,6 +39,9 @@ class BitMapShape(ContentShape):
     c_update_name: ClassVar[str] = "BitMapShape_update"
     c_draw_name: ClassVar[str] = "BitMapShape_draw"
     c_dirty_name: ClassVar[str] = "BitMapShape_dirty"
+    c_paint_local_name: ClassVar[str] = "BitMapShape_paint_local"
+    c_paint_screen_name: ClassVar[str] = "BitMapShape_paint_screen"
+    c_clear_dirty_name: ClassVar[str] = "BitMapShape_clear_dirty"
 
     tag: int = TA_SHAPE_TAG_BITMAP
     dirty: int = 0

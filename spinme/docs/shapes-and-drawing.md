@@ -739,7 +739,8 @@ focused C constructors (`test_text`, `test_viewport`, `test_shape_swap`,
 Normative **target** org for how paint should assemble (Python IR + emitted C).
 Not as-built unless a line says so. Tracking: `todo:7a76d309` (incl. early
 WorkItem `objid:004f` for `dirty` / `dirty_c`; IR query landed as
-`any_dirty` / `Shape_dirty_dispatch`).
+`any_dirty` / `Shape_dirty_dispatch`. Paint 2a/2b IR: `objid:005c`
+`paint_local` / `paint_screen` / `clear_dirty`).
 
 1. **update** changes the shape struct only. It adjusts Viewport offsets, can
    pulse colors, can change XYShape coords to move across the screen. Any
@@ -801,10 +802,10 @@ consolidation.
 | Target | As-built today |
 |--------|----------------|
 | Recursive typed `dirty(shape)` + `dirty_c` | IR: `any_dirty` / `dirty_c` assembled into `Shape_dirty_dispatch` (`todo:7a76d309` objid:004f). Product glass still `hdr->dirty` + static `shadow_higher[]` |
-| Local bake with no glass compositing | phase1 often bakes base crop into local L2R/Viewport (`base_shape_idx`); TITLE uses `viewport_no_base` |
-| Only XYShapes to screen | UILayout exteriors + phase2 coverage cull + `push_rect`; SD XY table is test helpers, not product glass |
+| Local bake with no glass compositing | IR: `paint_local` 2a stays dirty (`todo:7a76d309` objid:005c). Product phase1 often bakes base crop into local L2R/Viewport (`base_shape_idx`); TITLE uses `viewport_no_base` |
+| Only XYShapes to screen | IR: `paint()` / `XYShape_paint_screen_dispatch` (`todo:7a76d309` objid:005c). Product still UILayout exteriors + phase2 coverage cull + `push_rect` |
 | ContentShape vs XYShape type hierarchy; XY forbidden in L2R | IR (`spinme/shapes/`): ContentShape vs XYShape + `ir_content_reject_xy_tag` (`todo:7a76d309` objid:0056). Product glass still UILayout exteriors; host generation C still two tables |
-| Clear dirty at end of paint | phase2 clears dirty when emitting the push list |
+| Clear dirty at end of paint | IR: `clear_dirty` after 2b (`todo:7a76d309` objid:005c). Product phase2 clears dirty when emitting the push list |
 | Base then each XY in order | Partial exterior pushes; TRANSPORT/NAV/TITLE often `stack_compose` scratch |
 
 ### Other PLAN rows
@@ -825,7 +826,7 @@ From [`../PLAN.md`](../PLAN.md). These are **not** as-built unless noted.
 | Granular RLC bands | Optional XY/RLC test APIs; product uses bounding-rect `push_rect` | **As-built** (`todo:15ee6723` done); further RLC API delete optional |
 | HW 2D accel seam | ESP32-P4 PPA fill/blend/SRM under Draw without pack66 rewrite | Research ticket `todo:1fbcad87` (groom); not in host yet |
 | Delete retired paint | Drop `retired/uimk2_paint/` / optionally `uimk2/` | Needs explicit delete OK |
-| Target paint assembly (above) | update / dirty / paint 2a-2b; XY-only screen | **PLAN**; IR has ContentShape vs XYShape + tag reject; twin emits update/draw/dirty; paint 2a/2b next |
+| Target paint assembly (above) | update / dirty / paint 2a-2b; XY-only screen | **PLAN** for product glass; IR (`todo:7a76d309` objid:005c) has paint_local 2a / XY paint_screen 2b / clear_dirty + emitters. Product still UILayout exteriors |
 
 Permanent non-goals (PLAN + host-map): LVGL; Gaussian calm (Q8 only);
 function pointers on shapes or events.

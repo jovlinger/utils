@@ -1,13 +1,16 @@
-"""C emitters bound onto shape classes as update_c / draw_c / dirty_c.
+"""C emitters bound onto shape classes as update_c / draw_c / dirty_c / paint.
 
 Class defs load this module (see viewport.py, bitmap.py, l2r.py,
 recolor.py, swap.py, t2b.py, xy.py) so emitted C is not defined next to
-the Python update/draw/any_dirty bodies. Shape loads emit_*_dispatch_c
-from here too. Make depends on this file to regen shapes/generated/*.gen.c.
+the Python update/draw/any_dirty/paint_local bodies. Shape loads
+emit_*_dispatch_c from here too. Make depends on this file to regen
+shapes/generated/*.gen.c.
 
 ContentShape vs XYShape: separate dispatch switches plus
 ir_content_reject_xy_tag so generated C cannot quietly allow XY-in-L2R.
 dirty_c walks ContentShape.walk_for_dirty vs XYShape.walk_for_dirty.
+Paint 2a: ContentShape_paint_local_dispatch (stay dirty). Paint 2b:
+XYShape_paint_screen_dispatch. Then Shape_clear_dirty_dispatch.
 """
 
 from __future__ import annotations
@@ -122,11 +125,26 @@ def viewport_dirty_c(self: Any) -> str:
     return _one_child_dirty_c(self, kind="Viewport")
 
 
+def viewport_paint_local_c(self: Any) -> str:
+    return _one_child_paint_local_c(self, kind="Viewport")
+
+
+def viewport_paint_screen_c(self: Any) -> str:
+    return _content_paint_screen_c(self)
+
+
+def viewport_clear_dirty_c(self: Any) -> str:
+    return _one_child_clear_dirty_c(self, kind="Viewport")
+
+
 def install_viewport(cls: Type[Any]) -> None:
-    """Bind C emitters onto ViewportShape as update_c / draw_c / dirty_c."""
+    """Bind C emitters onto ViewportShape as update_c / draw_c / dirty_c / paint."""
     cls.update_c = viewport_update_c
     cls.draw_c = viewport_draw_c
     cls.dirty_c = viewport_dirty_c
+    cls.paint_local_c = viewport_paint_local_c
+    cls.paint_screen_c = viewport_paint_screen_c
+    cls.clear_dirty_c = viewport_clear_dirty_c
 
 
 def bitmap_update_c(self: Any) -> str:
@@ -191,11 +209,26 @@ def bitmap_dirty_c(self: Any) -> str:
     return _leaf_dirty_c(self)
 
 
+def bitmap_paint_local_c(self: Any) -> str:
+    return _leaf_paint_local_c(self)
+
+
+def bitmap_paint_screen_c(self: Any) -> str:
+    return _content_paint_screen_c(self)
+
+
+def bitmap_clear_dirty_c(self: Any) -> str:
+    return _leaf_clear_dirty_c(self)
+
+
 def install_bitmap(cls: Type[Any]) -> None:
-    """Bind C emitters onto BitMapShape as update_c / draw_c / dirty_c."""
+    """Bind C emitters onto BitMapShape as update_c / draw_c / dirty_c / paint."""
     cls.update_c = bitmap_update_c
     cls.draw_c = bitmap_draw_c
     cls.dirty_c = bitmap_dirty_c
+    cls.paint_local_c = bitmap_paint_local_c
+    cls.paint_screen_c = bitmap_paint_screen_c
+    cls.clear_dirty_c = bitmap_clear_dirty_c
 
 
 def l2r_update_c(self: Any) -> str:
@@ -261,11 +294,26 @@ def l2r_dirty_c(self: Any) -> str:
     return _pack_dirty_c(self, kind="L2R")
 
 
+def l2r_paint_local_c(self: Any) -> str:
+    return _pack_paint_local_c(self, kind="L2R")
+
+
+def l2r_paint_screen_c(self: Any) -> str:
+    return _content_paint_screen_c(self)
+
+
+def l2r_clear_dirty_c(self: Any) -> str:
+    return _pack_clear_dirty_c(self, kind="L2R")
+
+
 def install_l2r(cls: Type[Any]) -> None:
-    """Bind C emitters onto L2RShape as update_c / draw_c / dirty_c."""
+    """Bind C emitters onto L2RShape as update_c / draw_c / dirty_c / paint."""
     cls.update_c = l2r_update_c
     cls.draw_c = l2r_draw_c
     cls.dirty_c = l2r_dirty_c
+    cls.paint_local_c = l2r_paint_local_c
+    cls.paint_screen_c = l2r_paint_screen_c
+    cls.clear_dirty_c = l2r_clear_dirty_c
 
 
 def recolor_update_c(self: Any) -> str:
@@ -332,11 +380,26 @@ def recolor_dirty_c(self: Any) -> str:
     return _one_child_dirty_c(self, kind="Recolor")
 
 
+def recolor_paint_local_c(self: Any) -> str:
+    return _one_child_paint_local_c(self, kind="Recolor")
+
+
+def recolor_paint_screen_c(self: Any) -> str:
+    return _content_paint_screen_c(self)
+
+
+def recolor_clear_dirty_c(self: Any) -> str:
+    return _one_child_clear_dirty_c(self, kind="Recolor")
+
+
 def install_recolor(cls: Type[Any]) -> None:
-    """Bind C emitters onto RecolorShape as update_c / draw_c / dirty_c."""
+    """Bind C emitters onto RecolorShape as update_c / draw_c / dirty_c / paint."""
     cls.update_c = recolor_update_c
     cls.draw_c = recolor_draw_c
     cls.dirty_c = recolor_dirty_c
+    cls.paint_local_c = recolor_paint_local_c
+    cls.paint_screen_c = recolor_paint_screen_c
+    cls.clear_dirty_c = recolor_clear_dirty_c
 
 
 def swap_update_c(self: Any) -> str:
@@ -436,11 +499,26 @@ def swap_dirty_c(self: Any) -> str:
     )
 
 
+def swap_paint_local_c(self: Any) -> str:
+    return _swap_paint_local_c(self)
+
+
+def swap_paint_screen_c(self: Any) -> str:
+    return _content_paint_screen_c(self)
+
+
+def swap_clear_dirty_c(self: Any) -> str:
+    return _swap_clear_dirty_c(self)
+
+
 def install_swap(cls: Type[Any]) -> None:
-    """Bind C emitters onto SwapShape as update_c / draw_c / dirty_c."""
+    """Bind C emitters onto SwapShape as update_c / draw_c / dirty_c / paint."""
     cls.update_c = swap_update_c
     cls.draw_c = swap_draw_c
     cls.dirty_c = swap_dirty_c
+    cls.paint_local_c = swap_paint_local_c
+    cls.paint_screen_c = swap_paint_screen_c
+    cls.clear_dirty_c = swap_clear_dirty_c
 
 
 def t2b_update_c(self: Any) -> str:
@@ -506,11 +584,26 @@ def t2b_dirty_c(self: Any) -> str:
     return _pack_dirty_c(self, kind="T2B")
 
 
+def t2b_paint_local_c(self: Any) -> str:
+    return _pack_paint_local_c(self, kind="T2B")
+
+
+def t2b_paint_screen_c(self: Any) -> str:
+    return _content_paint_screen_c(self)
+
+
+def t2b_clear_dirty_c(self: Any) -> str:
+    return _pack_clear_dirty_c(self, kind="T2B")
+
+
 def install_t2b(cls: Type[Any]) -> None:
-    """Bind C emitters onto T2BShape as update_c / draw_c / dirty_c."""
+    """Bind C emitters onto T2BShape as update_c / draw_c / dirty_c / paint."""
     cls.update_c = t2b_update_c
     cls.draw_c = t2b_draw_c
     cls.dirty_c = t2b_dirty_c
+    cls.paint_local_c = t2b_paint_local_c
+    cls.paint_screen_c = t2b_paint_screen_c
+    cls.clear_dirty_c = t2b_clear_dirty_c
 
 
 def xy_update_c(self: Any) -> str:
@@ -585,11 +678,26 @@ def xy_dirty_c(self: Any) -> str:
     return _one_child_dirty_c(self, kind="XY")
 
 
+def xy_paint_local_c(self: Any) -> str:
+    return _one_child_paint_local_c(self, kind="XY")
+
+
+def xy_paint_screen_c(self: Any) -> str:
+    return _xy_paint_screen_c(self)
+
+
+def xy_clear_dirty_c(self: Any) -> str:
+    return _one_child_clear_dirty_c(self, kind="XY")
+
+
 def install_xy(cls: Type[Any]) -> None:
-    """Bind C emitters onto XYShape as update_c / draw_c / dirty_c."""
+    """Bind C emitters onto XYShape as update_c / draw_c / dirty_c / paint."""
     cls.update_c = xy_update_c
     cls.draw_c = xy_draw_c
     cls.dirty_c = xy_dirty_c
+    cls.paint_local_c = xy_paint_local_c
+    cls.paint_screen_c = xy_paint_screen_c
+    cls.clear_dirty_c = xy_clear_dirty_c
 
 
 def _leaf_dirty_c(self: Any) -> str:
@@ -687,6 +795,310 @@ def _pack_dirty_c(self: Any, *, kind: str) -> str:
     )
 
 
+def _leaf_paint_local_c(self: Any) -> str:
+    """Leaf 2a: skip if not dirty; local bake; stay dirty."""
+    name: str = type(self).__name__
+    fn: str = str(self.c_paint_local_name)
+    st: str = str(self.c_struct_name)
+    dirty_fn: str = str(self.c_dirty_name)
+    enum: str = f"{name}_enum_value"
+    return (
+        f"/* {fn} -- 1:1 with Python {name}.paint_local (leaf 2a).\n"
+        " * Skip if not dirty. Local pixmap bake. Stay dirty.\n"
+        " */\n"
+        f"#ifndef {enum}\n"
+        f"#define {enum} {int(type(self).enum_value)}  "
+        "/* Class.enum_value */\n"
+        "#endif\n"
+        "\n"
+        f"void {fn}(void *self)\n"
+        "{\n"
+        f"    {st} *s;\n"
+        "\n"
+        f"    s = ({st} *)self;\n"
+        f"    if (s == NULL || s->tag != {enum}) {{\n"
+        "        return;\n"
+        "    }\n"
+        f"    if (!{dirty_fn}(self)) {{\n"
+        "        return;\n"
+        "    }\n"
+        "    /* local pixmap bake; stay dirty */\n"
+        "}\n"
+    )
+
+
+def _one_child_paint_local_c(self: Any, *, kind: str) -> str:
+    """2a: skip if not dirty; recurse one ContentShape child; stay dirty."""
+    name: str = type(self).__name__
+    fn: str = str(self.c_paint_local_name)
+    st: str = str(self.c_struct_name)
+    dirty_fn: str = str(self.c_dirty_name)
+    enum: str = f"{name}_enum_value"
+    var: str = "xy" if kind == "XY" else "s"
+    extra: str = (
+        "    /* XY has no local glass; child bake only. Stay dirty. */\n"
+        if kind == "XY"
+        else "    /* local pixmap bake; stay dirty */\n"
+    )
+    return (
+        f"/* {fn} -- 1:1 with Python {name}.paint_local.\n"
+        f" * Paint 2a: {kind} recurse one ContentShape child. Stay dirty.\n"
+        " */\n"
+        f"#ifndef {enum}\n"
+        f"#define {enum} {int(type(self).enum_value)}  "
+        "/* Class.enum_value */\n"
+        "#endif\n"
+        "\n"
+        f"void {fn}(void *self)\n"
+        "{\n"
+        f"    {st} *{var};\n"
+        "\n"
+        f"    {var} = ({st} *)self;\n"
+        f"    if ({var} == NULL || {var}->tag != {enum}) {{\n"
+        "        return;\n"
+        "    }\n"
+        f"    if (!{dirty_fn}(self)) {{\n"
+        "        return;\n"
+        "    }\n"
+        f"    ContentShape_paint_local_dispatch("
+        f"ir_shape_at({var}->child_idx));\n"
+        f"{extra}"
+        "}\n"
+    )
+
+
+def _pack_paint_local_c(self: Any, *, kind: str) -> str:
+    """2a: skip if not dirty; packed children; stay dirty."""
+    name: str = type(self).__name__
+    fn: str = str(self.c_paint_local_name)
+    st: str = str(self.c_struct_name)
+    dirty_fn: str = str(self.c_dirty_name)
+    enum: str = f"{name}_enum_value"
+    var: str = "p"
+    return (
+        f"/* {fn} -- 1:1 with Python {name}.paint_local.\n"
+        f" * Paint 2a: {kind} packed ContentShape idxs. Stay dirty.\n"
+        " */\n"
+        f"#ifndef {enum}\n"
+        f"#define {enum} {int(type(self).enum_value)}  "
+        "/* Class.enum_value */\n"
+        "#endif\n"
+        "\n"
+        f"void {fn}(void *self)\n"
+        "{\n"
+        f"    {st} *{var};\n"
+        "\n"
+        f"    {var} = ({st} *)self;\n"
+        f"    if ({var} == NULL || {var}->tag != {enum}) {{\n"
+        "        return;\n"
+        "    }\n"
+        f"    if (!{dirty_fn}(self)) {{\n"
+        "        return;\n"
+        "    }\n"
+        f"    ir_pack_paint_local({var}->pack);\n"
+        "    /* local pixmap bake; stay dirty */\n"
+        "}\n"
+    )
+
+
+def _swap_paint_local_c(self: Any) -> str:
+    """2a: selected child only; stay dirty."""
+    name: str = type(self).__name__
+    fn: str = str(self.c_paint_local_name)
+    st: str = str(self.c_struct_name)
+    dirty_fn: str = str(self.c_dirty_name)
+    enum: str = f"{name}_enum_value"
+    return (
+        f"/* {fn} -- 1:1 with Python {name}.paint_local.\n"
+        " * Paint 2a: Swap follows the selected child. Stay dirty.\n"
+        " */\n"
+        f"#ifndef {enum}\n"
+        f"#define {enum} {int(type(self).enum_value)}  "
+        "/* Class.enum_value */\n"
+        "#endif\n"
+        "\n"
+        f"void {fn}(void *self)\n"
+        "{\n"
+        f"    {st} *sw;\n"
+        "\n"
+        f"    sw = ({st} *)self;\n"
+        f"    if (sw == NULL || sw->tag != {enum}) {{\n"
+        "        return;\n"
+        "    }\n"
+        f"    if (!{dirty_fn}(self)) {{\n"
+        "        return;\n"
+        "    }\n"
+        "    if (sw->n != 0u && sw->active < sw->n) {\n"
+        "        ContentShape_paint_local_dispatch("
+        "ir_shape_at(sw->child_idx[sw->active]));\n"
+        "    }\n"
+        "    /* local pixmap bake; stay dirty */\n"
+        "}\n"
+    )
+
+
+def _content_paint_screen_c(self: Any) -> str:
+    """Paint 2b: ContentShape does not write glass."""
+    name: str = type(self).__name__
+    fn: str = str(self.c_paint_screen_name)
+    return (
+        f"/* {fn} -- 1:1 with Python {name}.paint_screen (content no-op).\n"
+        " * Paint 2b: only XYShape writes the panel.\n"
+        " */\n"
+        f"void {fn}(void *self)\n"
+        "{\n"
+        "    (void)self;\n"
+        "}\n"
+    )
+
+
+def _xy_paint_screen_c(self: Any) -> str:
+    """Paint 2b: XY glass write stub; stay dirty until clear."""
+    name: str = type(self).__name__
+    fn: str = str(self.c_paint_screen_name)
+    st: str = str(self.c_struct_name)
+    dirty_fn: str = str(self.c_dirty_name)
+    enum: str = f"{name}_enum_value"
+    return (
+        f"/* {fn} -- 1:1 with Python {name}.paint_screen.\n"
+        " * Paint 2b: only XYShape writes the panel. Stay dirty until clear.\n"
+        " */\n"
+        f"#ifndef {enum}\n"
+        f"#define {enum} {int(type(self).enum_value)}  "
+        "/* Class.enum_value */\n"
+        "#endif\n"
+        "\n"
+        f"void {fn}(void *self)\n"
+        "{\n"
+        f"    {st} *xy;\n"
+        "\n"
+        f"    xy = ({st} *)self;\n"
+        f"    if (xy == NULL || xy->tag != {enum}) {{\n"
+        "        return;\n"
+        "    }\n"
+        f"    if (!{dirty_fn}(self)) {{\n"
+        "        return;\n"
+        "    }\n"
+        "    /* glass write stub: xy->x, xy->y, xy->w, xy->h */\n"
+        "}\n"
+    )
+
+
+def _leaf_clear_dirty_c(self: Any) -> str:
+    name: str = type(self).__name__
+    fn: str = str(self.c_clear_dirty_name)
+    st: str = str(self.c_struct_name)
+    enum: str = f"{name}_enum_value"
+    return (
+        f"/* {fn} -- 1:1 with Python {name}.clear_dirty (leaf). */\n"
+        f"#ifndef {enum}\n"
+        f"#define {enum} {int(type(self).enum_value)}  "
+        "/* Class.enum_value */\n"
+        "#endif\n"
+        "\n"
+        f"void {fn}(void *self)\n"
+        "{\n"
+        f"    {st} *s;\n"
+        "\n"
+        f"    s = ({st} *)self;\n"
+        f"    if (s == NULL || s->tag != {enum}) {{\n"
+        "        return;\n"
+        "    }\n"
+        "    s->dirty = 0;\n"
+        "}\n"
+    )
+
+
+def _one_child_clear_dirty_c(self: Any, *, kind: str) -> str:
+    name: str = type(self).__name__
+    fn: str = str(self.c_clear_dirty_name)
+    st: str = str(self.c_struct_name)
+    enum: str = f"{name}_enum_value"
+    var: str = "xy" if kind == "XY" else "s"
+    return (
+        f"/* {fn} -- 1:1 with Python {name}.clear_dirty.\n"
+        f" * After paint 2b: {kind} child then own bit.\n"
+        " */\n"
+        f"#ifndef {enum}\n"
+        f"#define {enum} {int(type(self).enum_value)}  "
+        "/* Class.enum_value */\n"
+        "#endif\n"
+        "\n"
+        f"void {fn}(void *self)\n"
+        "{\n"
+        f"    {st} *{var};\n"
+        "\n"
+        f"    {var} = ({st} *)self;\n"
+        f"    if ({var} == NULL || {var}->tag != {enum}) {{\n"
+        "        return;\n"
+        "    }\n"
+        f"    ContentShape_clear_dirty_dispatch("
+        f"ir_shape_at({var}->child_idx));\n"
+        f"    {var}->dirty = 0;\n"
+        "}\n"
+    )
+
+
+def _pack_clear_dirty_c(self: Any, *, kind: str) -> str:
+    name: str = type(self).__name__
+    fn: str = str(self.c_clear_dirty_name)
+    st: str = str(self.c_struct_name)
+    enum: str = f"{name}_enum_value"
+    var: str = "p"
+    return (
+        f"/* {fn} -- 1:1 with Python {name}.clear_dirty.\n"
+        f" * After paint 2b: {kind} packed children then own bit.\n"
+        " */\n"
+        f"#ifndef {enum}\n"
+        f"#define {enum} {int(type(self).enum_value)}  "
+        "/* Class.enum_value */\n"
+        "#endif\n"
+        "\n"
+        f"void {fn}(void *self)\n"
+        "{\n"
+        f"    {st} *{var};\n"
+        "\n"
+        f"    {var} = ({st} *)self;\n"
+        f"    if ({var} == NULL || {var}->tag != {enum}) {{\n"
+        "        return;\n"
+        "    }\n"
+        f"    ir_pack_clear_dirty({var}->pack);\n"
+        f"    {var}->dirty = 0;\n"
+        "}\n"
+    )
+
+
+def _swap_clear_dirty_c(self: Any) -> str:
+    name: str = type(self).__name__
+    fn: str = str(self.c_clear_dirty_name)
+    st: str = str(self.c_struct_name)
+    enum: str = f"{name}_enum_value"
+    return (
+        f"/* {fn} -- 1:1 with Python {name}.clear_dirty.\n"
+        " * Selected child only (idle children keep dirty).\n"
+        " */\n"
+        f"#ifndef {enum}\n"
+        f"#define {enum} {int(type(self).enum_value)}  "
+        "/* Class.enum_value */\n"
+        "#endif\n"
+        "\n"
+        f"void {fn}(void *self)\n"
+        "{\n"
+        f"    {st} *sw;\n"
+        "\n"
+        f"    sw = ({st} *)self;\n"
+        f"    if (sw == NULL || sw->tag != {enum}) {{\n"
+        "        return;\n"
+        "    }\n"
+        "    if (sw->n != 0u && sw->active < sw->n) {\n"
+        "        ContentShape_clear_dirty_dispatch("
+        "ir_shape_at(sw->child_idx[sw->active]));\n"
+        "    }\n"
+        "    sw->dirty = 0;\n"
+        "}\n"
+    )
+
+
 def _enum_define(leaf: Type[Any]) -> str:
     name: str = leaf.__name__
     value: int = int(leaf.enum_value)
@@ -702,10 +1114,16 @@ def _forward_decls(leaf: Type[Any]) -> str:
     update_name: str = str(leaf.c_update_name)
     draw_name: str = str(leaf.c_draw_name)
     dirty_name: str = str(leaf.c_dirty_name)
+    paint_local_name: str = str(leaf.c_paint_local_name)
+    paint_screen_name: str = str(leaf.c_paint_screen_name)
+    clear_dirty_name: str = str(leaf.c_clear_dirty_name)
     return (
         f"void {update_name}(void *self, uint32_t time_millis);\n"
         f"void {draw_name}(void *self);\n"
         f"int {dirty_name}(void *self);\n"
+        f"void {paint_local_name}(void *self);\n"
+        f"void {paint_screen_name}(void *self);\n"
+        f"void {clear_dirty_name}(void *self);\n"
     )
 
 
@@ -963,6 +1381,169 @@ def emit_pack_any_dirty_c(cls: Type[Any]) -> str:
     )
 
 
+def _emit_void_tag_dispatch_c(
+    cls: Type[Any],
+    *,
+    kind: str,
+    attr: str,
+    py_method: str,
+    comment: str,
+) -> str:
+    """Switch dispatch calling leaf.c_{attr}_name (void)."""
+    py_name = _py_dispatch_name(cls)
+    fn = _c_dispatch_fn(cls, kind)
+    if kind in ("dirty",):
+        leaves: list[Type[Any]] = list(cls.walk_for_dirty())
+    elif kind in ("clear_dirty",):
+        leaves = list(cls.walk_for_dirty())
+    else:
+        leaves = list(cls.walk_registered())
+    cases: list[str] = []
+    for leaf in leaves:
+        name = leaf.__name__
+        callee = str(getattr(leaf, attr))
+        value = int(leaf.enum_value)
+        cases.append(
+            f"    case {name}_enum_value: /* {value} */\n"
+            f"        {callee}(self);\n"
+            f"        break;"
+        )
+    body: str = "\n".join(cases) if cases else "    /* no registered shape classes */"
+    _ = py_method
+    return (
+        f"/* {fn} -- 1:1 with Python {py_name}.{py_method}.\n"
+        f" * {comment}\n"
+        " */\n"
+        f"void {fn}(void *self)\n"
+        "{\n"
+        "    Shape_struct *s;\n"
+        "\n"
+        "    s = (Shape_struct *)self;\n"
+        "    if (s == NULL) {\n"
+        "        return;\n"
+        "    }\n"
+        "    switch (s->tag) {\n"
+        f"{body}\n"
+        "    default:\n"
+        "        break;\n"
+        "    }\n"
+        "}\n"
+    )
+
+
+def emit_paint_local_dispatch_c(cls: Type[Any]) -> str:
+    """Emit *_paint_local_dispatch -- 1:1 with Python cls.dispatch_paint_local."""
+    return _emit_void_tag_dispatch_c(
+        cls,
+        kind="paint_local",
+        attr="c_paint_local_name",
+        py_method="dispatch_paint_local",
+        comment="Paint 2a: local pixmap bake. Stay dirty. No glass.",
+    )
+
+
+def emit_paint_screen_dispatch_c(cls: Type[Any]) -> str:
+    """Emit *_paint_screen_dispatch -- 1:1 with Python cls.dispatch_paint_screen."""
+    return _emit_void_tag_dispatch_c(
+        cls,
+        kind="paint_screen",
+        attr="c_paint_screen_name",
+        py_method="dispatch_paint_screen",
+        comment="Paint 2b: only XYShape writes the panel. Content is a no-op.",
+    )
+
+
+def emit_clear_dirty_dispatch_c(cls: Type[Any]) -> str:
+    """Emit *_clear_dirty_dispatch -- 1:1 with Python cls.dispatch_clear_dirty."""
+    return _emit_void_tag_dispatch_c(
+        cls,
+        kind="clear_dirty",
+        attr="c_clear_dirty_name",
+        py_method="dispatch_clear_dirty",
+        comment="After paint 2b: recurse like dirty(), then clear own bit.",
+    )
+
+
+def emit_pack_paint_local_c(cls: Type[Any]) -> str:
+    """L2R/T2B shapepack walk: paint 2a via ContentShape_paint_local_dispatch."""
+    _ = cls
+    return _pack_walk_void_c(
+        fn="ir_pack_paint_local",
+        inner="ContentShape_paint_local_dispatch(ir_shape_at(idx))",
+        comment=(
+            "L2R/T2B shapepack: paint 2a each ContentShape.\n"
+            " * 1:1 with Python L2RShape/T2BShape.paint_local packed_idxs walk."
+        ),
+    )
+
+
+def emit_pack_clear_dirty_c(cls: Type[Any]) -> str:
+    """L2R/T2B shapepack walk: clear_dirty via ContentShape_clear_dirty_dispatch."""
+    _ = cls
+    return _pack_walk_void_c(
+        fn="ir_pack_clear_dirty",
+        inner="ContentShape_clear_dirty_dispatch(ir_shape_at(idx))",
+        comment=(
+            "L2R/T2B shapepack: clear_dirty each ContentShape.\n"
+            " * 1:1 with Python L2RShape/T2BShape.clear_dirty packed_idxs walk."
+        ),
+    )
+
+
+def _pack_walk_void_c(*, fn: str, inner: str, comment: str) -> str:
+    return (
+        f"/* {fn} -- {comment}\n"
+        " */\n"
+        f"void {fn}(const uint32_t *pack)\n"
+        "{\n"
+        "    unsigned wi;\n"
+        "\n"
+        "    if (pack == NULL) {\n"
+        "        return;\n"
+        "    }\n"
+        "    for (wi = 0;; wi++) {\n"
+        "        uint32_t word;\n"
+        "        unsigned tag;\n"
+        "        unsigned bpi;\n"
+        "        unsigned ipw;\n"
+        "        unsigned slot;\n"
+        "        int any_nz;\n"
+        "\n"
+        "        word = pack[wi];\n"
+        "        tag = (word >> 30) & 3u;\n"
+        "        if (tag == 3u) {\n"
+        "            bpi = 10u;\n"
+        "            ipw = 3u;\n"
+        "        } else if (tag == 2u) {\n"
+        "            bpi = 7u;\n"
+        "            ipw = 4u;\n"
+        "        } else if (tag == 1u) {\n"
+        "            bpi = 6u;\n"
+        "            ipw = 5u;\n"
+        "        } else {\n"
+        "            bpi = 5u;\n"
+        "            ipw = 6u;\n"
+        "        }\n"
+        "        any_nz = 0;\n"
+        "        for (slot = 0; slot < ipw; slot++) {\n"
+        "            unsigned mask;\n"
+        "            unsigned idx;\n"
+        "\n"
+        "            mask = (1u << bpi) - 1u;\n"
+        "            idx = (word >> (slot * bpi)) & mask;\n"
+        "            if (idx != 0u) {\n"
+        "                any_nz = 1;\n"
+        f"                {inner};\n"
+        "            }\n"
+        "        }\n"
+        "        if (!any_nz) {\n"
+        "            break;\n"
+        "        }\n"
+        "    }\n"
+        "}\n"
+    )
+
+
 def emit_dispatch_c(cls: Type[Any]) -> str:
     """Emit the dispatch compilation unit (struct + forwards + switches).
 
@@ -989,6 +1570,12 @@ def emit_dispatch_c(cls: Type[Any]) -> str:
     parts.append("")
     parts.append(emit_dirty_dispatch_c(cls).rstrip())
     parts.append("")
+    parts.append(emit_paint_local_dispatch_c(cls).rstrip())
+    parts.append("")
+    parts.append(emit_paint_screen_dispatch_c(cls).rstrip())
+    parts.append("")
+    parts.append(emit_clear_dirty_dispatch_c(cls).rstrip())
+    parts.append("")
     if cls is Shape:
         parts.append(emit_update_dispatch_c(ContentShape).rstrip())
         parts.append("")
@@ -996,13 +1583,29 @@ def emit_dispatch_c(cls: Type[Any]) -> str:
         parts.append("")
         parts.append(emit_dirty_dispatch_c(ContentShape).rstrip())
         parts.append("")
+        parts.append(emit_paint_local_dispatch_c(ContentShape).rstrip())
+        parts.append("")
+        parts.append(emit_paint_screen_dispatch_c(ContentShape).rstrip())
+        parts.append("")
+        parts.append(emit_clear_dirty_dispatch_c(ContentShape).rstrip())
+        parts.append("")
         parts.append(emit_update_dispatch_c(XYShapeBase).rstrip())
         parts.append("")
         parts.append(emit_draw_dispatch_c(XYShapeBase).rstrip())
         parts.append("")
         parts.append(emit_dirty_dispatch_c(XYShapeBase).rstrip())
         parts.append("")
+        parts.append(emit_paint_local_dispatch_c(XYShapeBase).rstrip())
+        parts.append("")
+        parts.append(emit_paint_screen_dispatch_c(XYShapeBase).rstrip())
+        parts.append("")
+        parts.append(emit_clear_dirty_dispatch_c(XYShapeBase).rstrip())
+        parts.append("")
         parts.append(emit_pack_any_dirty_c(cls).rstrip())
+        parts.append("")
+        parts.append(emit_pack_paint_local_c(cls).rstrip())
+        parts.append("")
+        parts.append(emit_pack_clear_dirty_c(cls).rstrip())
         parts.append("")
     return "\n".join(parts)
 
@@ -1012,6 +1615,11 @@ def install_dispatch(cls: Type[Any]) -> None:
     cls.emit_update_dispatch_c = classmethod(emit_update_dispatch_c)
     cls.emit_draw_dispatch_c = classmethod(emit_draw_dispatch_c)
     cls.emit_dirty_dispatch_c = classmethod(emit_dirty_dispatch_c)
+    cls.emit_paint_local_dispatch_c = classmethod(emit_paint_local_dispatch_c)
+    cls.emit_paint_screen_dispatch_c = classmethod(emit_paint_screen_dispatch_c)
+    cls.emit_clear_dirty_dispatch_c = classmethod(emit_clear_dirty_dispatch_c)
     cls.emit_dispatch_c = classmethod(emit_dispatch_c)
     cls.emit_content_reject_c = classmethod(emit_content_reject_c)
     cls.emit_pack_any_dirty_c = classmethod(emit_pack_any_dirty_c)
+    cls.emit_pack_paint_local_c = classmethod(emit_pack_paint_local_c)
+    cls.emit_pack_clear_dirty_c = classmethod(emit_pack_clear_dirty_c)

@@ -36,6 +36,8 @@ from .shape import (
     ContentShape,
     Shape,
     content_child_any_dirty,
+    content_child_clear_dirty,
+    content_child_paint_local,
     require_content_child,
 )
 
@@ -67,6 +69,9 @@ class ViewportShape(ContentShape):
     c_update_name: ClassVar[str] = "ViewportShape_update"
     c_draw_name: ClassVar[str] = "ViewportShape_draw"
     c_dirty_name: ClassVar[str] = "ViewportShape_dirty"
+    c_paint_local_name: ClassVar[str] = "ViewportShape_paint_local"
+    c_paint_screen_name: ClassVar[str] = "ViewportShape_paint_screen"
+    c_clear_dirty_name: ClassVar[str] = "ViewportShape_clear_dirty"
 
     # -- ta_shape_viewport_t prefix (packing spirit) --
     tag: int = TA_SHAPE_TAG_VIEWPORT
@@ -149,6 +154,17 @@ class ViewportShape(ContentShape):
         if int(self.dirty):
             return 1
         return content_child_any_dirty(self.child_idx)
+
+    def paint_local(self) -> None:
+        """Paint 2a: child then window bake. Stay dirty. No glass."""
+        if not int(self.any_dirty()):
+            return
+        content_child_paint_local(self.child_idx)
+        self.local_bake_hits = int(getattr(self, "local_bake_hits", 0)) + 1
+
+    def clear_dirty(self) -> None:
+        content_child_clear_dirty(self.child_idx)
+        self.dirty = 0
 
 
 # Class defs load emitters to add update_c / draw_c (not defined above).

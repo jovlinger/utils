@@ -5,12 +5,16 @@ ContentShape (local pixmap bake) vs XYShape (absolute panel place; paint 2b).
 Live objects are 10-bit idx table slots (TA_SHAPE_MAX = TA_SD_SLOTS = 1024),
 not PyObjects.
 
-Python update(self, time_millis) / draw(self) / any_dirty() own behavior.
+Python update(self, time_millis) / draw(self) / any_dirty() /
+paint_local() / paint_screen() / clear_dirty() own behavior.
 C emitters live in emitters_c.py and are loaded onto classes as update_c /
-draw_c / dirty_c. ContentShape vs XYShape registries emit split
-update/draw/dirty dispatch switches; C library wrappers are
+draw_c / dirty_c / paint_local_c / paint_screen_c / clear_dirty_c.
+ContentShape vs XYShape registries emit split update/draw/dirty/paint
+dispatch switches; C library wrappers are
 shapes/lib/ta_shape_dispatch.c (ta_shape_update / ta_shape_draw /
-ta_shape_dirty). ir_content_reject_xy_tag rejects XY-in-L2R in generated C.
+ta_shape_dirty / ta_shape_paint). ir_content_reject_xy_tag rejects
+XY-in-L2R in generated C. Target paint: 2a local bake, 2b XY screen,
+then clear dirty (shapes.paint.paint).
 """
 
 from .bitmap import BitMapShape
@@ -33,6 +37,7 @@ from .shape import ContentShape, Shape, XYShapeBase, require_content_child
 from .swap import SwapShape
 from .t2b import T2BShape
 from .viewport import ViewportMotion, ViewportShape
+from .paint import paint, paint_one
 from .xy import XYShape
 
 __all__ = [
@@ -59,5 +64,7 @@ __all__ = [
     "ViewportShape",
     "XYShape",
     "XYShapeBase",
+    "paint",
+    "paint_one",
     "require_content_child",
 ]

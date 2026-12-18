@@ -27,6 +27,7 @@ GEN_DEPS := \
 	xy.py \
 	pack66.py \
 	shape.py \
+	paint.py \
 	constants.py \
 	lib/ta_shape_dispatch.c \
 	lib/ta_shape_dispatch.h \

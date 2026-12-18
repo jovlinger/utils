@@ -91,6 +91,10 @@ class ShapeDispatchTests(unittest.TestCase):
             Shape.emit_dirty_dispatch_c.__func__.__module__,
             "shapes.emitters_c",
         )
+        self.assertEqual(
+            Shape.emit_paint_local_dispatch_c.__func__.__module__,
+            "shapes.emitters_c",
+        )
         self.assertIs(Shape.emit_update_dispatch_c.__func__, emit_update_dispatch_c)
         self.assertIs(Shape.emit_draw_dispatch_c.__func__, emit_draw_dispatch_c)
         self.assertIs(Shape.emit_dirty_dispatch_c.__func__, emit_dirty_dispatch_c)
@@ -133,6 +137,10 @@ class ShapeDispatchTests(unittest.TestCase):
         self.assertIn("void ViewportShape_draw(void *self);", text)
         self.assertIn("int ViewportShape_dirty(void *self);", text)
         self.assertIn("int Shape_dirty_dispatch(void *self)", text)
+        self.assertIn("void ViewportShape_paint_local(void *self);", text)
+        self.assertIn("void Shape_paint_local_dispatch(void *self)", text)
+        self.assertIn("void XYShape_paint_screen_dispatch(void *self)", text)
+        self.assertIn("void Shape_clear_dirty_dispatch(void *self)", text)
 
     def test_c_library_wrappers_are_thin(self) -> None:
         hdr: str = (_SHAPES_DIR / "lib" / "ta_shape_dispatch.h").read_text(
@@ -144,9 +152,15 @@ class ShapeDispatchTests(unittest.TestCase):
         self.assertIn("void ta_shape_update(void *self, uint32_t time_millis);", hdr)
         self.assertIn("void ta_shape_draw(void *self);", hdr)
         self.assertIn("int ta_shape_dirty(void *self);", hdr)
+        self.assertIn("void ta_shape_paint_local(void *self);", hdr)
+        self.assertIn("void ta_shape_paint_screen(void *self);", hdr)
+        self.assertIn("void ta_shape_clear_dirty(void *self);", hdr)
+        self.assertIn("void ta_shape_paint(void *xy_root);", hdr)
         self.assertIn("void Shape_update_dispatch(void *self, uint32_t time_millis);", hdr)
         self.assertIn("void Shape_draw_dispatch(void *self);", hdr)
         self.assertIn("int Shape_dirty_dispatch(void *self);", hdr)
+        self.assertIn("void ContentShape_paint_local_dispatch", hdr)
+        self.assertIn("void XYShape_paint_screen_dispatch", hdr)
         self.assertIn("void ContentShape_update_dispatch", hdr)
         self.assertIn("void XYShape_draw_dispatch", hdr)
         self.assertIn("int ContentShape_dirty_dispatch", hdr)
@@ -158,6 +172,10 @@ class ShapeDispatchTests(unittest.TestCase):
         self.assertIn("Shape_update_dispatch(self, time_millis);", src)
         self.assertIn("Shape_draw_dispatch(self);", src)
         self.assertIn("Shape_dirty_dispatch(self);", src)
+        self.assertIn("Shape_paint_local_dispatch(self);", src)
+        self.assertIn("XYShape_paint_screen_dispatch(self);", src)
+        self.assertIn("Shape_clear_dirty_dispatch(self);", src)
+        self.assertIn("XYShape_paint_local_dispatch(xy_root);", src)
         self.assertNotIn("time_millis", src.split("ta_shape_draw")[1].split("ta_shape_dirty")[0])
 
     def test_c_library_basic_dispatch_compiles(self) -> None:

@@ -31,6 +31,18 @@ int main(void)
     if (XYShape_dirty_dispatch((void *)0) != 0) {
         return 1;
     }
+    ContentShape_paint_local_dispatch((void *)0);
+    ContentShape_paint_screen_dispatch((void *)0);
+    ContentShape_clear_dirty_dispatch((void *)0);
+    XYShape_paint_local_dispatch((void *)0);
+    XYShape_paint_screen_dispatch((void *)0);
+    XYShape_clear_dirty_dispatch((void *)0);
+    ta_shape_paint_local((void *)0);
+    ta_shape_paint_screen((void *)0);
+    ta_shape_clear_dirty((void *)0);
+    ta_shape_paint((void *)0);
+    ir_pack_paint_local((const uint32_t *)0);
+    ir_pack_clear_dirty((const uint32_t *)0);
     if (ir_shape_at(0u) != (void *)0) {
         return 1;
     }

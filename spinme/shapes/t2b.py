@@ -36,6 +36,8 @@ from .shape import (
     ContentShape,
     Shape,
     content_child_any_dirty,
+    content_child_clear_dirty,
+    content_child_paint_local,
     require_content_child,
 )
 
@@ -79,6 +81,9 @@ class T2BShape(ContentShape):
     c_update_name: ClassVar[str] = "T2BShape_update"
     c_draw_name: ClassVar[str] = "T2BShape_draw"
     c_dirty_name: ClassVar[str] = "T2BShape_dirty"
+    c_paint_local_name: ClassVar[str] = "T2BShape_paint_local"
+    c_paint_screen_name: ClassVar[str] = "T2BShape_paint_screen"
+    c_clear_dirty_name: ClassVar[str] = "T2BShape_clear_dirty"
 
     tag: int = TA_SHAPE_TAG_T2B
     dirty: int = 0
@@ -227,6 +232,21 @@ class T2BShape(ContentShape):
             if content_child_any_dirty(idx):
                 return 1
         return 0
+
+    def paint_local(self) -> None:
+        """Paint 2a: recurse packed children, bake stack, stay dirty."""
+        if not int(self.any_dirty()):
+            return
+        idx: int
+        for idx in self.packed_idxs():
+            content_child_paint_local(idx)
+        self.local_bake_hits = int(getattr(self, "local_bake_hits", 0)) + 1
+
+    def clear_dirty(self) -> None:
+        idx: int
+        for idx in self.packed_idxs():
+            content_child_clear_dirty(idx)
+        self.dirty = 0
 
 
 from .emitters_c import install_t2b  # noqa: E402

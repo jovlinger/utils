@@ -33,6 +33,8 @@ from .shape import (
     ContentShape,
     Shape,
     content_child_any_dirty,
+    content_child_clear_dirty,
+    content_child_paint_local,
     require_content_child,
 )
 
@@ -61,6 +63,9 @@ class SwapShape(ContentShape):
     c_update_name: ClassVar[str] = "SwapShape_update"
     c_draw_name: ClassVar[str] = "SwapShape_draw"
     c_dirty_name: ClassVar[str] = "SwapShape_dirty"
+    c_paint_local_name: ClassVar[str] = "SwapShape_paint_local"
+    c_paint_screen_name: ClassVar[str] = "SwapShape_paint_screen"
+    c_clear_dirty_name: ClassVar[str] = "SwapShape_clear_dirty"
 
     tag: int = TA_SHAPE_TAG_SWAP
     dirty: int = 0
@@ -182,6 +187,29 @@ class SwapShape(ContentShape):
         if self.active >= len(self.child_idx):
             return 0
         return content_child_any_dirty(int(self.child_idx[self.active]))
+
+    def _selected_idx(self) -> int:
+        if self.n == 0 or self.active >= self.n:
+            return -1
+        if self.active >= len(self.child_idx):
+            return -1
+        return int(self.child_idx[self.active])
+
+    def paint_local(self) -> None:
+        """Paint 2a: selected child only, then swap bake. Stay dirty."""
+        if not int(self.any_dirty()):
+            return
+        sel: int = self._selected_idx()
+        if sel >= 0:
+            content_child_paint_local(sel)
+        self.local_bake_hits = int(getattr(self, "local_bake_hits", 0)) + 1
+
+    def clear_dirty(self) -> None:
+        """Clear selected child only (idle children keep dirty)."""
+        sel: int = self._selected_idx()
+        if sel >= 0:
+            content_child_clear_dirty(sel)
+        self.dirty = 0
 
 
 from .emitters_c import install_swap  # noqa: E402
