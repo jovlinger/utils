@@ -5,11 +5,12 @@ ContentShape (local pixmap bake) vs XYShape (absolute panel place; paint 2b).
 Live objects are 10-bit idx table slots (TA_SHAPE_MAX = TA_SD_SLOTS = 1024),
 not PyObjects.
 
-Python update(self, time_millis) / draw(self) own behavior. C emitters live
-in emitters_c.py and are loaded onto classes as update_c / draw_c.
-ContentShape vs XYShape registries emit split update/draw dispatch switches;
-C library wrappers are shapes/lib/ta_shape_dispatch.c (ta_shape_update /
-ta_shape_draw). ir_content_reject_xy_tag rejects XY-in-L2R in generated C.
+Python update(self, time_millis) / draw(self) / any_dirty() own behavior.
+C emitters live in emitters_c.py and are loaded onto classes as update_c /
+draw_c / dirty_c. ContentShape vs XYShape registries emit split
+update/draw/dirty dispatch switches; C library wrappers are
+shapes/lib/ta_shape_dispatch.c (ta_shape_update / ta_shape_draw /
+ta_shape_dirty). ir_content_reject_xy_tag rejects XY-in-L2R in generated C.
 """
 
 from .bitmap import BitMapShape

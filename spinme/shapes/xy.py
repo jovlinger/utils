@@ -16,7 +16,9 @@ Foreshadow: XY may share the child's pixmap (share_child_pixmap stub)
 to avoid a duplicate buffer. Optional; not required for this WI.
 
 Dirty is a shape field: cleared on update entry; draw clears dirty at
-end of draw phase. Target 1.5 (dirty WI) may treat XY as dirty-if-child.
+end of draw phase. Target 1.5 query: own place bit (coord moves) OR the
+one ContentShape child (docs "no own bit" is the content channel; the
+field still exists so update can mark a move).
 """
 
 from __future__ import annotations
@@ -29,7 +31,12 @@ from .constants import (
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_XY,
 )
-from .shape import ContentShape, XYShapeBase, require_content_child
+from .shape import (
+    ContentShape,
+    XYShapeBase,
+    content_child_any_dirty,
+    require_content_child,
+)
 
 
 @dataclass
@@ -45,6 +52,7 @@ class XYShape(XYShapeBase):
     c_struct_name: ClassVar[str] = "XYShape_struct"
     c_update_name: ClassVar[str] = "XYShape_update"
     c_draw_name: ClassVar[str] = "XYShape_draw"
+    c_dirty_name: ClassVar[str] = "XYShape_dirty"
 
     tag: int = TA_SHAPE_TAG_XY
     dirty: int = 0
@@ -102,6 +110,12 @@ class XYShape(XYShapeBase):
     def draw(self) -> None:
         """Stub paint 2b. Clears dirty at end of draw phase."""
         self.dirty = 0
+
+    def any_dirty(self) -> int:
+        """Place bit (coord move) or the one ContentShape child."""
+        if int(self.dirty):
+            return 1
+        return content_child_any_dirty(self.child_idx)
 
 
 from .emitters_c import install_xy  # noqa: E402

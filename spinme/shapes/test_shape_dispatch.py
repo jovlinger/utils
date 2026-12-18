@@ -19,6 +19,7 @@ from shapes import (
 )
 from shapes.emitters_c import (
     emit_dispatch_c,
+    emit_dirty_dispatch_c,
     emit_draw_dispatch_c,
     emit_update_dispatch_c,
 )
@@ -75,6 +76,7 @@ class ShapeDispatchTests(unittest.TestCase):
     def test_python_dispatch_none_is_noop(self) -> None:
         self.assertIsNone(Shape.dispatch_update(None, 140))
         self.assertIsNone(Shape.dispatch_draw(None))
+        self.assertEqual(Shape.dispatch_dirty(None), 0)
 
     def test_emitters_loaded_from_separate_file(self) -> None:
         self.assertEqual(
@@ -85,8 +87,13 @@ class ShapeDispatchTests(unittest.TestCase):
             Shape.emit_draw_dispatch_c.__func__.__module__,
             "shapes.emitters_c",
         )
+        self.assertEqual(
+            Shape.emit_dirty_dispatch_c.__func__.__module__,
+            "shapes.emitters_c",
+        )
         self.assertIs(Shape.emit_update_dispatch_c.__func__, emit_update_dispatch_c)
         self.assertIs(Shape.emit_draw_dispatch_c.__func__, emit_draw_dispatch_c)
+        self.assertIs(Shape.emit_dirty_dispatch_c.__func__, emit_dirty_dispatch_c)
         self.assertIs(Shape.emit_dispatch_c.__func__, emit_dispatch_c)
 
     def test_update_dispatch_c_wires_viewport_void_dirty_field(self) -> None:
@@ -124,6 +131,8 @@ class ShapeDispatchTests(unittest.TestCase):
         self.assertIn("typedef struct Shape_struct", text)
         self.assertIn("void ViewportShape_update(void *self, uint32_t time_millis);", text)
         self.assertIn("void ViewportShape_draw(void *self);", text)
+        self.assertIn("int ViewportShape_dirty(void *self);", text)
+        self.assertIn("int Shape_dirty_dispatch(void *self)", text)
 
     def test_c_library_wrappers_are_thin(self) -> None:
         hdr: str = (_SHAPES_DIR / "lib" / "ta_shape_dispatch.h").read_text(
@@ -134,16 +143,22 @@ class ShapeDispatchTests(unittest.TestCase):
         )
         self.assertIn("void ta_shape_update(void *self, uint32_t time_millis);", hdr)
         self.assertIn("void ta_shape_draw(void *self);", hdr)
+        self.assertIn("int ta_shape_dirty(void *self);", hdr)
         self.assertIn("void Shape_update_dispatch(void *self, uint32_t time_millis);", hdr)
         self.assertIn("void Shape_draw_dispatch(void *self);", hdr)
+        self.assertIn("int Shape_dirty_dispatch(void *self);", hdr)
         self.assertIn("void ContentShape_update_dispatch", hdr)
         self.assertIn("void XYShape_draw_dispatch", hdr)
+        self.assertIn("int ContentShape_dirty_dispatch", hdr)
+        self.assertIn("int XYShape_dirty_dispatch", hdr)
         self.assertIn("int ir_content_reject_xy_tag", hdr)
+        self.assertIn("void *ir_shape_at(unsigned idx);", hdr)
         self.assertIn("Shape.dispatch_update", hdr)
         self.assertNotIn("bool ta_shape_update", hdr)
         self.assertIn("Shape_update_dispatch(self, time_millis);", src)
         self.assertIn("Shape_draw_dispatch(self);", src)
-        self.assertNotIn("time_millis", src.split("ta_shape_draw")[1])
+        self.assertIn("Shape_dirty_dispatch(self);", src)
+        self.assertNotIn("time_millis", src.split("ta_shape_draw")[1].split("ta_shape_dirty")[0])
 
     def test_c_library_basic_dispatch_compiles(self) -> None:
         gen: Path = _SHAPES_DIR / "generated" / "dispatch.gen.c"

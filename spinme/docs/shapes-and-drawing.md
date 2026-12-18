@@ -9,7 +9,7 @@ contract; the sections below are what ships today. Sibling docs:
 
 **Authority today (live product):** C under `spinme/host/shape/` (firmware
 `src/ta_host/` mirrors the same names) via `DRAW_CORE`. Python IR under
-`spinme/shapes/` emits isomorphic C (`update_c` / `draw_c` / soon `dirty_c`)
+`spinme/shapes/` emits isomorphic C (`update_c` / `draw_c` / `dirty_c`)
 into `shapes/generated/`, compiled as host `ir_shapes` -- a twin, not yet
 swapped into product paint. Events SoT remains `taskevent/`.
 
@@ -738,7 +738,8 @@ focused C constructors (`test_text`, `test_viewport`, `test_shape_swap`,
 
 Normative **target** org for how paint should assemble (Python IR + emitted C).
 Not as-built unless a line says so. Tracking: `todo:7a76d309` (incl. early
-WorkItem `objid:004f` for `dirty` / `dirty_c`).
+WorkItem `objid:004f` for `dirty` / `dirty_c`; IR query landed as
+`any_dirty` / `Shape_dirty_dispatch`).
 
 1. **update** changes the shape struct only. It adjusts Viewport offsets, can
    pulse colors, can change XYShape coords to move across the screen. Any
@@ -799,7 +800,7 @@ consolidation.
 
 | Target | As-built today |
 |--------|----------------|
-| Recursive typed `dirty(shape)` + `dirty_c` | `hdr->dirty` bit + static `shadow_higher[]`; no assembled `dirty()` |
+| Recursive typed `dirty(shape)` + `dirty_c` | IR: `any_dirty` / `dirty_c` assembled into `Shape_dirty_dispatch` (`todo:7a76d309` objid:004f). Product glass still `hdr->dirty` + static `shadow_higher[]` |
 | Local bake with no glass compositing | phase1 often bakes base crop into local L2R/Viewport (`base_shape_idx`); TITLE uses `viewport_no_base` |
 | Only XYShapes to screen | UILayout exteriors + phase2 coverage cull + `push_rect`; SD XY table is test helpers, not product glass |
 | ContentShape vs XYShape type hierarchy; XY forbidden in L2R | IR (`spinme/shapes/`): ContentShape vs XYShape + `ir_content_reject_xy_tag` (`todo:7a76d309` objid:0056). Product glass still UILayout exteriors; host generation C still two tables |
@@ -824,7 +825,7 @@ From [`../PLAN.md`](../PLAN.md). These are **not** as-built unless noted.
 | Granular RLC bands | Optional XY/RLC test APIs; product uses bounding-rect `push_rect` | **As-built** (`todo:15ee6723` done); further RLC API delete optional |
 | HW 2D accel seam | ESP32-P4 PPA fill/blend/SRM under Draw without pack66 rewrite | Research ticket `todo:1fbcad87` (groom); not in host yet |
 | Delete retired paint | Drop `retired/uimk2_paint/` / optionally `uimk2/` | Needs explicit delete OK |
-| Target paint assembly (above) | update / dirty / paint 2a-2b; XY-only screen | **PLAN**; IR has ContentShape vs XYShape + tag reject; twin emits update/draw; dirty_c next |
+| Target paint assembly (above) | update / dirty / paint 2a-2b; XY-only screen | **PLAN**; IR has ContentShape vs XYShape + tag reject; twin emits update/draw/dirty; paint 2a/2b next |
 
 Permanent non-goals (PLAN + host-map): LVGL; Gaussian calm (Q8 only);
 function pointers on shapes or events.

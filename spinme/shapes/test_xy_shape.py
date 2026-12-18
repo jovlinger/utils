@@ -221,6 +221,7 @@ class ContentVsXYHierarchyTests(unittest.TestCase):
         self.assertEqual(text, render_xy_methods())
         self.assertIn(self.xy.update_c().rstrip(), text)
         self.assertIn(self.xy.draw_c().rstrip(), text)
+        self.assertIn(self.xy.dirty_c().rstrip(), text)
         self.assertIn("share_child_pixmap", text)
         self.assertIn("not TA_SD_TAG_XY=3", text)
 

@@ -38,6 +38,7 @@ class BitMapShape(ContentShape):
     c_struct_name: ClassVar[str] = "BitMapShape_struct"
     c_update_name: ClassVar[str] = "BitMapShape_update"
     c_draw_name: ClassVar[str] = "BitMapShape_draw"
+    c_dirty_name: ClassVar[str] = "BitMapShape_dirty"
 
     tag: int = TA_SHAPE_TAG_BITMAP
     dirty: int = 0

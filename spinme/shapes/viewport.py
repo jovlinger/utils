@@ -32,7 +32,12 @@ from .constants import (
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_VIEWPORT,
 )
-from .shape import ContentShape, Shape, require_content_child
+from .shape import (
+    ContentShape,
+    Shape,
+    content_child_any_dirty,
+    require_content_child,
+)
 
 
 class ViewportMotion:
@@ -61,6 +66,7 @@ class ViewportShape(ContentShape):
     c_struct_name: ClassVar[str] = "ViewportShape_struct"
     c_update_name: ClassVar[str] = "ViewportShape_update"
     c_draw_name: ClassVar[str] = "ViewportShape_draw"
+    c_dirty_name: ClassVar[str] = "ViewportShape_dirty"
 
     # -- ta_shape_viewport_t prefix (packing spirit) --
     tag: int = TA_SHAPE_TAG_VIEWPORT
@@ -137,6 +143,12 @@ class ViewportShape(ContentShape):
         bboxes are not dirty, skip redraw. Stub: always fall through.
         """
         self.dirty = 0
+
+    def any_dirty(self) -> int:
+        """Own dirty bit or recursive any on the ContentShape child."""
+        if int(self.dirty):
+            return 1
+        return content_child_any_dirty(self.child_idx)
 
 
 # Class defs load emitters to add update_c / draw_c (not defined above).

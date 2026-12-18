@@ -31,7 +31,12 @@ from .constants import (
     TA_SHAPE_TAG_RECOLOR,
 )
 from .pack66 import TA_PACK66_TRANSPARENT, pack66_rgba, unpack66
-from .shape import ContentShape, Shape, require_content_child
+from .shape import (
+    ContentShape,
+    Shape,
+    content_child_any_dirty,
+    require_content_child,
+)
 
 
 class _PixmapChild(Protocol):
@@ -52,6 +57,7 @@ class RecolorShape(ContentShape):
     c_struct_name: ClassVar[str] = "RecolorShape_struct"
     c_update_name: ClassVar[str] = "RecolorShape_update"
     c_draw_name: ClassVar[str] = "RecolorShape_draw"
+    c_dirty_name: ClassVar[str] = "RecolorShape_dirty"
 
     tag: int = TA_SHAPE_TAG_RECOLOR
     dirty: int = 0
@@ -153,6 +159,12 @@ class RecolorShape(ContentShape):
     def draw(self) -> None:
         """Stub draw. Clears dirty at end of draw phase."""
         self.dirty = 0
+
+    def any_dirty(self) -> int:
+        """Own dirty bit or recursive any on the ContentShape child."""
+        if int(self.dirty):
+            return 1
+        return content_child_any_dirty(self.child_idx)
 
 
 from .emitters_c import install_recolor  # noqa: E402

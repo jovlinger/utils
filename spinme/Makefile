@@ -86,6 +86,7 @@ test-shapes: $(SHAPES_GEN)
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_swap_shape.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_t2b_shape.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_xy_shape.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_dirty.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_glyph_bin.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_pack66.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_app_title.py

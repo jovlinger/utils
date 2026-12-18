@@ -27,7 +27,12 @@ from .constants import (
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_L2R,
 )
-from .shape import ContentShape, Shape, require_content_child
+from .shape import (
+    ContentShape,
+    Shape,
+    content_child_any_dirty,
+    require_content_child,
+)
 
 # Word tag in top 2 bits: packing density. C: TA_PACK_TAG_* in ta_shape_l2r.h.
 TA_PACK_TAG_3x10: int = 3  # 11: three 10-bit idxs
@@ -135,6 +140,7 @@ class L2RShape(ContentShape):
     c_struct_name: ClassVar[str] = "L2RShape_struct"
     c_update_name: ClassVar[str] = "L2RShape_update"
     c_draw_name: ClassVar[str] = "L2RShape_draw"
+    c_dirty_name: ClassVar[str] = "L2RShape_dirty"
 
     tag: int = TA_SHAPE_TAG_L2R
     dirty: int = 0
@@ -240,6 +246,16 @@ class L2RShape(ContentShape):
     def draw(self) -> None:
         """Stub draw. Clears dirty at end of draw phase."""
         self.dirty = 0
+
+    def any_dirty(self) -> int:
+        """Own dirty bit or recursive any on packed ContentShape children."""
+        if int(self.dirty):
+            return 1
+        idx: int
+        for idx in self.packed_idxs():
+            if content_child_any_dirty(idx):
+                return 1
+        return 0
 
 
 from .emitters_c import install_l2r  # noqa: E402

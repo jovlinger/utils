@@ -29,7 +29,12 @@ from .constants import (
     TA_SHAPE_TAG_SWAP,
     TA_SWAP_MAX,
 )
-from .shape import ContentShape, Shape, require_content_child
+from .shape import (
+    ContentShape,
+    Shape,
+    content_child_any_dirty,
+    require_content_child,
+)
 
 
 class _PixmapChild(Protocol):
@@ -55,6 +60,7 @@ class SwapShape(ContentShape):
     c_struct_name: ClassVar[str] = "SwapShape_struct"
     c_update_name: ClassVar[str] = "SwapShape_update"
     c_draw_name: ClassVar[str] = "SwapShape_draw"
+    c_dirty_name: ClassVar[str] = "SwapShape_dirty"
 
     tag: int = TA_SHAPE_TAG_SWAP
     dirty: int = 0
@@ -166,6 +172,16 @@ class SwapShape(ContentShape):
     def draw(self) -> None:
         """Stub draw. Clears dirty at end of draw phase."""
         self.dirty = 0
+
+    def any_dirty(self) -> int:
+        """Own dirty bit, else follow the selected child only (not any)."""
+        if int(self.dirty):
+            return 1
+        if self.n == 0 or self.active >= self.n:
+            return 0
+        if self.active >= len(self.child_idx):
+            return 0
+        return content_child_any_dirty(int(self.child_idx[self.active]))
 
 
 from .emitters_c import install_swap  # noqa: E402

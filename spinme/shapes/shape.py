@@ -9,8 +9,12 @@ Name mangling (1:1):
   Python Shape.draw         <->  C Shape_draw   (per subclass)
   Python Shape.update_c     <->  C emitter (loaded from emitters_c.py)
   Python Shape.draw_c       <->  C emitter (loaded from emitters_c.py)
+  Python Shape.any_dirty    <->  C *_dirty (field is named dirty; Python
+                                   cannot use a method of the same name)
+  Python Shape.dirty_c      <->  C emitter (loaded from emitters_c.py)
   Python Shape.dispatch_update <->  C Shape_update_dispatch (generated switch)
   Python Shape.dispatch_draw   <->  C Shape_draw_dispatch (generated switch)
+  Python Shape.dispatch_dirty  <->  C Shape_dirty_dispatch (assembled dirty())
   Python Shape.emit_*_dispatch_c <->  C emitters in emitters_c.py
 
 Hierarchy: ContentShape (local pixmap bake) vs XYShape (absolute panel
@@ -24,6 +28,13 @@ Only XYShapes reach paint 2b screen. Content composites
 Dirty is a shape field (uint8_t dirty on every ta_shape_*_t): cleared on
 update entry, set if the shape changed, cleared at end of draw. update does
 not return dirty/bool. draw has no time_millis.
+
+Target 1.5 query: Shape.dispatch_dirty(shape) / any_dirty() -- leaf reads
+the dirty bit; content composites recurse any via the 10-bit slot table;
+Swap follows the selected child; XY is dirty if its place bit is set or
+its one ContentShape child is. dirty_c emits C *_dirty, assembled into
+Shape_dirty_dispatch (C dirty()). ContentShape vs XYShape walk_for_dirty
+keeps XY out of content recursion.
 """
 
 from __future__ import annotations
@@ -46,8 +57,11 @@ class Shape:
     c_struct_name: ClassVar[str] = "Shape_struct"
     c_update_name: ClassVar[str] = "Shape_update"
     c_draw_name: ClassVar[str] = "Shape_draw"
+    c_dirty_name: ClassVar[str] = "Shape_dirty"
 
     _registry: ClassVar[List[Type["Shape"]]] = []
+    # 10-bit idx table for recursive any_dirty (C: ir_shape_at / bind).
+    _slots: ClassVar[List[Optional["Shape"]]] = [None] * TA_SHAPE_MAX
 
     @classmethod
     def register(cls, shape_cls: Type["Shape"]) -> Type["Shape"]:
@@ -94,13 +108,36 @@ class Shape:
 
     @classmethod
     def walk_for_dirty(cls) -> List[Type["Shape"]]:
-        """Hook for dirty_c (todo:7a76d309 objid:004f). Same split as update/draw.
+        """Registry for dirty_c / dispatch_dirty. Same split as update/draw.
 
         Content composites must walk ContentShape.walk_for_dirty, never the
         Shape union -- otherwise generated dirty() could treat XY as an L2R
-        child. XY dirty follows the one content child (no own bit in target).
+        child. XY query follows the one content child plus its own place bit.
         """
         return cls.walk_registered()
+
+    @classmethod
+    def bind_slot(cls, idx: int, shape: Optional["Shape"]) -> None:
+        """Place a shape in the 10-bit IR table (C: ir_shape_table_bind)."""
+        i: int = int(idx)
+        if i < 0 or i >= int(TA_SHAPE_MAX):
+            raise IndexError(f"shape slot {i} out of 10-bit table")
+        Shape._slots[i] = shape
+
+    @classmethod
+    def slot_at(cls, idx: int) -> Optional["Shape"]:
+        """C: ir_shape_at. None if idx is out of range or empty."""
+        i: int = int(idx)
+        if i < 0 or i >= int(TA_SHAPE_MAX):
+            return None
+        return Shape._slots[i]
+
+    @classmethod
+    def clear_slots(cls) -> None:
+        """Drop every table entry (tests). Does not shrink TA_SHAPE_MAX."""
+        i: int
+        for i in range(int(TA_SHAPE_MAX)):
+            Shape._slots[i] = None
 
     @classmethod
     def dispatch_update(cls, shape: Optional["Shape"], time_millis: int) -> None:
@@ -133,6 +170,30 @@ class Shape:
             if tag == int(leaf.enum_value):
                 shape.draw()
                 return
+
+    @classmethod
+    def dispatch_dirty(cls, shape: Optional["Shape"]) -> int:
+        """Python SoT for Shape_dirty_dispatch. C assembled dirty().
+
+        Switch on shape.tag == Class.enum_value; call that class's any_dirty.
+        Unknown tag / None -> 0. ContentShape walks content only; XYShapeBase
+        the XY registry; Shape the union. Composites recurse via slot_at.
+        """
+        if shape is None:
+            return 0
+        tag: int = int(shape.tag)
+        for leaf in cls.walk_for_dirty():
+            if tag == int(leaf.enum_value):
+                return int(shape.any_dirty())
+        return 0
+
+    def any_dirty(self) -> int:
+        """Target 1.5 query. Leaf default: read the dirty bit.
+
+        Named any_dirty because the uint8 field is already `dirty` (Python
+        cannot host a method of the same name). C function is *_dirty.
+        """
+        return 1 if int(self.dirty) else 0
 
     def struct_c(self) -> str:
         """Emit the C typedef isomorphic to this class (common header only)."""
@@ -191,6 +252,28 @@ class Shape:
             "}\n"
         )
 
+    def dirty_c(self) -> str:
+        """Stub dirty emitter: leaf reads the dirty bit, int return."""
+        name = self.c_dirty_name
+        st = self.c_struct_name
+        cls = type(self).__name__
+        enum = f"{cls}_enum_value"
+        return (
+            f"/* {name} -- 1:1 with Python {cls}.any_dirty (leaf bit). */\n"
+            f"#ifndef {enum}\n"
+            f"#define {enum} {int(type(self).enum_value)}\n"
+            "#endif\n"
+            "\n"
+            f"int {name}(void *self)\n"
+            "{\n"
+            f"    {st} *s = ({st} *)self;\n"
+            "    if (s == NULL) {\n"
+            "        return 0;\n"
+            "    }\n"
+            "    return s->dirty != 0;\n"
+            "}\n"
+        )
+
 
 class ContentShape(Shape):
     """Local pixmap builder (BitMap, L2R, Viewport, T2B, Recolor, Swap, ...).
@@ -212,6 +295,11 @@ class XYShapeBase(Shape):
 
     _registry: ClassVar[List[Type[Shape]]] = []
     c_struct_name: ClassVar[str] = "XYShape_struct"
+
+
+def content_child_any_dirty(idx: int) -> int:
+    """Recurse into a ContentShape slot. XY in a content idx is 0."""
+    return int(ContentShape.dispatch_dirty(Shape.slot_at(idx)))
 
 
 def require_content_child(child: object, parent: str) -> ContentShape:

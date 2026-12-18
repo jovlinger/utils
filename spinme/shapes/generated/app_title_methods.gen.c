@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "ir_pack66.h"
+#include "ta_shape_dispatch.h"
 
 void Shape_update_dispatch(void *self, uint32_t time_millis);
 void Shape_draw_dispatch(void *self);
