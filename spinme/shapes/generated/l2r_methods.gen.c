@@ -20,7 +20,7 @@ typedef struct L2RShape_struct {
     uint16_t w;
     uint16_t h;
     ta_pack66_t *pixels;   /* optional bake; may be NULL */
-    const uint32_t *pack;  /* zero-terminated pack words */
+    const uint32_t *pack;  /* ContentShape idxs; XY rejected */
     const int8_t *kernings; /* signed int8 per unpacked item */
     size_t n_items;        /* unpacked count (excl terminator) */
 } L2RShape_struct;
@@ -30,6 +30,8 @@ typedef struct L2RShape_struct {
  * idx table (TA_SHAPE_MAX=1024).
  * This instance: w=18 h=12 n_items=3.
  * Static child row: no time-driven field changes.
+ * Pack idxs are ContentShape only; call ir_content_reject_xy_tag
+ * (assert) if a packed child tag is TA_SHAPE_TAG_XY.
  * Dirty: cleared on entry. No bool return.
  */
 #define L2RShape_enum_value 2  /* TA_SHAPE_TAG_L2R; Class.enum_value */

@@ -31,7 +31,7 @@ from .constants import (
     TA_SHAPE_TAG_RECOLOR,
 )
 from .pack66 import TA_PACK66_TRANSPARENT, pack66_rgba, unpack66
-from .shape import Shape
+from .shape import ContentShape, Shape, require_content_child
 
 
 class _PixmapChild(Protocol):
@@ -41,7 +41,7 @@ class _PixmapChild(Protocol):
 
 
 @dataclass
-class RecolorShape(Shape):
+class RecolorShape(ContentShape):
     """Python IR Recolor. C: RecolorShape_struct / ta_shape_recolor_t.
 
     pixels is the bake target (table-owned in C); not a PyObject on device.
@@ -81,8 +81,8 @@ class RecolorShape(Shape):
             "    uint16_t w;\n"
             "    uint16_t h;\n"
             "    ta_pack66_t *pixels;   /* bake target; table-owned */\n"
-            "    unsigned child_idx;    /* 10-bit idx; BitMap/L2R/"
-            "Viewport/Recolor */\n"
+            "    unsigned child_idx;    /* 10-bit ContentShape idx; "
+            "XY rejected */\n"
             "    uint8_t from_r6;\n"
             "    uint8_t from_g6;\n"
             "    uint8_t from_b6;\n"
@@ -92,11 +92,24 @@ class RecolorShape(Shape):
             "} RecolorShape_struct;\n"
         )
 
+    def check_content_child(self, table: Mapping[int, object]) -> None:
+        """Type-check child_idx. Raises TypeError if the child is XYShape."""
+        ch: Optional[object] = table.get(int(self.child_idx))
+        if isinstance(ch, Shape):
+            require_content_child(ch, "Recolor")
+
+    def set_content_child(self, child: ContentShape, idx: int) -> None:
+        """Bind the ContentShape child. Raises TypeError on XYShape."""
+        require_content_child(child, "Recolor")
+        self.child_idx = int(idx)
+
     def bake(self, table: Mapping[int, _PixmapChild]) -> int:
         """1:1 ta_shape_recolor_bake. Sets w/h; fills pixels. 0 or -1."""
         if self.pixels is None:
             return -1
         child: Optional[_PixmapChild] = table.get(self.child_idx)
+        if isinstance(child, Shape):
+            require_content_child(child, "Recolor")
         if (
             child is None
             or child.pixels is None
@@ -145,4 +158,4 @@ class RecolorShape(Shape):
 from .emitters_c import install_recolor  # noqa: E402
 
 install_recolor(RecolorShape)
-Shape.register(RecolorShape)
+ContentShape.register(RecolorShape)

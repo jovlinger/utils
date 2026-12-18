@@ -20,7 +20,7 @@ typedef struct RecolorShape_struct {
     uint16_t w;
     uint16_t h;
     ta_pack66_t *pixels;   /* bake target; table-owned */
-    unsigned child_idx;    /* 10-bit idx; BitMap/L2R/Viewport/Recolor */
+    unsigned child_idx;    /* 10-bit ContentShape idx; XY rejected */
     uint8_t from_r6;
     uint8_t from_g6;
     uint8_t from_b6;

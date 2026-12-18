@@ -31,6 +31,7 @@ SHAPES_GEN := \
 	$(ROOT)/shapes/generated/swap_methods.gen.c \
 	$(ROOT)/shapes/generated/t2b_methods.gen.c \
 	$(ROOT)/shapes/generated/dispatch.gen.c \
+	$(ROOT)/shapes/generated/xy_methods.gen.c \
 	$(ROOT)/shapes/generated/app_title_methods.gen.c
 SHAPES_GEN_DEPS := \
 	$(ROOT)/shapes/gen_c_methods.py \
@@ -41,6 +42,7 @@ SHAPES_GEN_DEPS := \
 	$(ROOT)/shapes/recolor.py \
 	$(ROOT)/shapes/swap.py \
 	$(ROOT)/shapes/t2b.py \
+	$(ROOT)/shapes/xy.py \
 	$(ROOT)/shapes/pack66.py \
 	$(ROOT)/shapes/shape.py \
 	$(ROOT)/shapes/constants.py \
@@ -83,6 +85,7 @@ test-shapes: $(SHAPES_GEN)
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_recolor_shape.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_swap_shape.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_t2b_shape.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_xy_shape.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_glyph_bin.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_pack66.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_app_title.py

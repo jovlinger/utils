@@ -20,7 +20,7 @@ typedef struct T2BShape_struct {
     uint16_t w;
     uint16_t h;
     ta_pack66_t *pixels;   /* bake target; may be NULL */
-    const uint32_t *pack;  /* shapepack of BitMap/L2R idxs */
+    const uint32_t *pack;  /* ContentShape idxs; XY rejected */
     const int8_t *kernings; /* signed vertical gap after item */
     size_t n_items;
     uint8_t justify;       /* TA_T2B_JUSTIFY_* */

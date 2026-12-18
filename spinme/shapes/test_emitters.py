@@ -25,6 +25,7 @@ from shapes import (
     SwapShape,
     T2BShape,
     ViewportShape,
+    XYShape,
 )
 from shapes.gen_c_methods import (
     bitmap_body_fixture,
@@ -38,8 +39,10 @@ from shapes.gen_c_methods import (
     render_swap_methods,
     render_t2b_methods,
     render_viewport_methods,
+    render_xy_methods,
     swap_body_fixture,
     t2b_body_fixture,
+    xy_body_fixture,
 )
 
 
@@ -92,6 +95,13 @@ _FIXTURES: Sequence[
         render_recolor_methods,
         "recolor_methods.gen.c",
         ("child_idx=1", "from=(63,63,63)", "to=(63,0,0)"),
+    ),
+    (
+        XYShape,
+        xy_body_fixture,
+        render_xy_methods,
+        "xy_methods.gen.c",
+        ("x=24", "y=96", "XYShape_update", "XYShape_draw"),
     ),
 )
 

@@ -29,7 +29,7 @@ from .constants import (
     TA_SHAPE_TAG_SWAP,
     TA_SWAP_MAX,
 )
-from .shape import Shape
+from .shape import ContentShape, Shape, require_content_child
 
 
 class _PixmapChild(Protocol):
@@ -43,7 +43,7 @@ def _child_idx_slot() -> List[int]:
 
 
 @dataclass
-class SwapShape(Shape):
+class SwapShape(ContentShape):
     """Python IR swap. C: SwapShape_struct / ta_shape_swap_t.
 
     pixels is aliased to the active child's pixels after bind (table-owned
@@ -82,9 +82,20 @@ class SwapShape(Shape):
             "    ta_pack66_t *pixels;   /* aliased to active child after bind */\n"
             "    unsigned n;\n"
             "    unsigned active;\n"
-            f"    unsigned child_idx[{TA_SWAP_MAX}];  /* TA_SWAP_MAX */\n"
+            f"    unsigned child_idx[{TA_SWAP_MAX}];  /* ContentShape; "
+            "XY rejected */\n"
             "} SwapShape_struct;\n"
         )
+
+    def check_content_children(self, table: Mapping[int, object]) -> None:
+        """Type-check bound idxs. Raises TypeError if any child is XYShape."""
+        i: int
+        for i in range(int(self.n)):
+            if i >= len(self.child_idx):
+                break
+            ch: Optional[object] = table.get(int(self.child_idx[i]))
+            if isinstance(ch, Shape):
+                require_content_child(ch, "Swap")
 
     def bind(self, table: Mapping[int, _PixmapChild]) -> int:
         """1:1 ta_shape_swap_bind. Sets w/h; aliases pixels. 0 or -1."""
@@ -97,6 +108,8 @@ class SwapShape(Shape):
 
         def child_bitmap(idx: int) -> Optional[_PixmapChild]:
             ch: Optional[_PixmapChild] = table.get(idx)
+            if isinstance(ch, Shape):
+                require_content_child(ch, "Swap")
             if (
                 ch is None
                 or ch.pixels is None
@@ -158,4 +171,4 @@ class SwapShape(Shape):
 from .emitters_c import install_swap  # noqa: E402
 
 install_swap(SwapShape)
-Shape.register(SwapShape)
+ContentShape.register(SwapShape)

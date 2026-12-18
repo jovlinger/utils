@@ -1,13 +1,15 @@
 """Python IR for spinme shapes: classes emit isomorphic C (zero runtime).
 
-Library layer (this package) stays separate from application UI. Iteration 1
-exemplar is ViewportShape. Live objects are 10-bit idx table slots
-(TA_SHAPE_MAX = TA_SD_SLOTS = 1024), not PyObjects.
+Library layer (this package) stays separate from application UI. Hierarchy:
+ContentShape (local pixmap bake) vs XYShape (absolute panel place; paint 2b).
+Live objects are 10-bit idx table slots (TA_SHAPE_MAX = TA_SD_SLOTS = 1024),
+not PyObjects.
 
 Python update(self, time_millis) / draw(self) own behavior. C emitters live
 in emitters_c.py and are loaded onto classes as update_c / draw_c.
-Shape.walk_registered emits core update/draw dispatch switches; C library
-wrappers are shapes/lib/ta_shape_dispatch.c (ta_shape_update / ta_shape_draw).
+ContentShape vs XYShape registries emit split update/draw dispatch switches;
+C library wrappers are shapes/lib/ta_shape_dispatch.c (ta_shape_update /
+ta_shape_draw). ir_content_reject_xy_tag rejects XY-in-L2R in generated C.
 """
 
 from .bitmap import BitMapShape
@@ -20,18 +22,21 @@ from .constants import (
     TA_SHAPE_TAG_SWAP,
     TA_SHAPE_TAG_T2B,
     TA_SHAPE_TAG_VIEWPORT,
+    TA_SHAPE_TAG_XY,
     TA_SWAP_MAX,
 )
 from .glyph_bin import GlyphBin, GlyphMap
 from .l2r import L2RShape
 from .recolor import RecolorShape
-from .shape import Shape
+from .shape import ContentShape, Shape, XYShapeBase, require_content_child
 from .swap import SwapShape
 from .t2b import T2BShape
 from .viewport import ViewportMotion, ViewportShape
+from .xy import XYShape
 
 __all__ = [
     "BitMapShape",
+    "ContentShape",
     "GlyphBin",
     "GlyphMap",
     "L2RShape",
@@ -46,8 +51,12 @@ __all__ = [
     "TA_SHAPE_TAG_SWAP",
     "TA_SHAPE_TAG_T2B",
     "TA_SHAPE_TAG_VIEWPORT",
+    "TA_SHAPE_TAG_XY",
     "TA_SWAP_MAX",
     "Shape",
     "ViewportMotion",
     "ViewportShape",
+    "XYShape",
+    "XYShapeBase",
+    "require_content_child",
 ]

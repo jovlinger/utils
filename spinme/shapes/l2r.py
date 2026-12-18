@@ -27,7 +27,7 @@ from .constants import (
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_L2R,
 )
-from .shape import Shape
+from .shape import ContentShape, Shape, require_content_child
 
 # Word tag in top 2 bits: packing density. C: TA_PACK_TAG_* in ta_shape_l2r.h.
 TA_PACK_TAG_3x10: int = 3  # 11: three 10-bit idxs
@@ -123,7 +123,7 @@ def shapepack_decode_word(word: int, max_n: int = 8) -> List[int]:
 
 
 @dataclass
-class L2RShape(Shape):
+class L2RShape(ContentShape):
     """Python IR left-to-right row. C: L2RShape_struct / ta_shape_l2r_t.
 
     pack is zero-terminated shapepack words; kernings is signed int8 per
@@ -160,14 +160,44 @@ class L2RShape(Shape):
             "    uint16_t w;\n"
             "    uint16_t h;\n"
             "    ta_pack66_t *pixels;   /* optional bake; may be NULL */\n"
-            "    const uint32_t *pack;  /* zero-terminated pack words */\n"
+            "    const uint32_t *pack;  /* ContentShape idxs; XY rejected */\n"
             "    const int8_t *kernings; /* signed int8 per unpacked item */\n"
             "    size_t n_items;        /* unpacked count (excl terminator) */\n"
             "} L2RShape_struct;\n"
         )
 
+    def packed_idxs(self) -> List[int]:
+        """Unpacked child idxs from pack (excludes terminator zeros)."""
+        out: List[int] = []
+        if self.pack is None:
+            return out
+        wi: int
+        for wi in range(len(self.pack)):
+            got: List[int] = shapepack_decode_word(self.pack[wi], 8)
+            if len(got) == 0:
+                break
+            v: int
+            for v in got:
+                if v != TA_SHAPEPACK_END:
+                    out.append(v)
+        return out
+
+    def check_content_children(self, table: Mapping[int, object]) -> None:
+        """Type-check packed idxs. Raises TypeError if any child is XYShape."""
+        idx: int
+        for idx in self.packed_idxs():
+            ch: Optional[object] = table.get(idx)
+            if ch is None:
+                continue
+            if isinstance(ch, Shape):
+                require_content_child(ch, "L2R")
+
     def compute_size(self, table: Mapping[int, _SizedChild]) -> int:
-        """1:1 ta_shape_l2r_compute_size. Sets self.w / self.h. 0 or -1."""
+        """1:1 ta_shape_l2r_compute_size. Sets self.w / self.h. 0 or -1.
+
+        Shape children must be ContentShape (XYShape is a hard TypeError).
+        Protocol-only size stubs (w/h) remain legal for packing tests.
+        """
         if self.pack is None:
             return -1
         wsum: int = 0
@@ -187,6 +217,8 @@ class L2RShape(Shape):
                 ch: Optional[_SizedChild] = table.get(v)
                 if ch is None:
                     return -1
+                if isinstance(ch, Shape):
+                    require_content_child(ch, "L2R")
                 wsum += int(ch.w)
                 if int(ch.h) > hmax:
                     hmax = int(ch.h)
@@ -213,4 +245,4 @@ class L2RShape(Shape):
 from .emitters_c import install_l2r  # noqa: E402
 
 install_l2r(L2RShape)
-Shape.register(L2RShape)
+ContentShape.register(L2RShape)

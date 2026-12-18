@@ -18,12 +18,14 @@ from shapes import (
     TA_SHAPE_MAX,
     TA_SWAP_MAX,
     BitMapShape,
+    ContentShape,
     L2RShape,
     RecolorShape,
     Shape,
     SwapShape,
     T2BShape,
     ViewportShape,
+    XYShape,
 )
 from shapes.l2r import TA_PACK_TAG_3x10, shapepack_encode
 from shapes.pack66 import pack66_rgba
@@ -203,8 +205,8 @@ class ComposeLayerTests(unittest.TestCase):
             self.assertEqual(shape.dirty, 0)
 
     def test_compose_does_not_register_an_app_tag(self) -> None:
-        """Composition is idx wiring, not a seventh library shape tag."""
-        names = [c.__name__ for c in Shape.walk_registered()]
+        """Composition is idx wiring, not a library shape tag."""
+        names = [c.__name__ for c in ContentShape.walk_registered()]
         self.assertEqual(
             names,
             [
@@ -216,8 +218,12 @@ class ComposeLayerTests(unittest.TestCase):
                 "RecolorShape",
             ],
         )
-        tags = [int(c.enum_value) for c in Shape.walk_registered()]
+        tags = [int(c.enum_value) for c in ContentShape.walk_registered()]
         self.assertEqual(tags, [1, 2, 3, 4, 5, 6])
+        union = [c.__name__ for c in Shape.walk_registered()]
+        self.assertIn("XYShape", union)
+        self.assertNotIn("TitleCompose", union)
+        self.assertTrue(issubclass(XYShape, Shape))
 
 
 if __name__ == "__main__":

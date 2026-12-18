@@ -12,6 +12,7 @@ GEN := \
 	generated/swap_methods.gen.c \
 	generated/t2b_methods.gen.c \
 	generated/dispatch.gen.c \
+	generated/xy_methods.gen.c \
 	generated/app_title_methods.gen.c
 
 GEN_DEPS := \
@@ -23,6 +24,7 @@ GEN_DEPS := \
 	recolor.py \
 	swap.py \
 	t2b.py \
+	xy.py \
 	pack66.py \
 	shape.py \
 	constants.py \

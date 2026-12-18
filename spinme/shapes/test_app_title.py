@@ -1,7 +1,7 @@
 """Iteration 4: minimal app UI TITLE compose (Python + emitted C).
 
 Does not touch spinme/host/tests (frozen C/golden regression gate).
-Does not register a seventh library shape tag.
+Does not register a library shape tag (ContentShape 1..6 plus XY=7).
 """
 
 from __future__ import annotations
@@ -40,7 +40,10 @@ class TitleComposeTests(unittest.TestCase):
     def test_not_a_library_shape_tag(self) -> None:
         names = [c.__name__ for c in Shape.walk_registered()]
         self.assertNotIn("TitleCompose", names)
-        self.assertEqual(len(names), 6)
+        from shapes import ContentShape
+
+        self.assertEqual(len(ContentShape.walk_registered()), 6)
+        self.assertEqual(len(names), 7)
 
     def test_product_idxs_are_10bit(self) -> None:
         self.assertEqual(self.app.l2r_idx, TA_GLASS_IDX_TITLE_L2R)

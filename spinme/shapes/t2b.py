@@ -32,7 +32,7 @@ from .constants import (
     TA_SHAPE_TAG_T2B,
 )
 from .l2r import TA_SHAPEPACK_END, shapepack_decode_word
-from .shape import Shape
+from .shape import ContentShape, Shape, require_content_child
 
 # Horizontal placement of each child within the T2B exterior.
 # C: TA_T2B_JUSTIFY_* in ta_shape_t2b.h.
@@ -61,7 +61,7 @@ def t2b_isqrt(n: int) -> int:
 
 
 @dataclass
-class T2BShape(Shape):
+class T2BShape(ContentShape):
     """Python IR top-to-bottom stack. C: T2BShape_struct / ta_shape_t2b_t.
 
     pack is zero-terminated shapepack words; kernings is signed int8 per
@@ -102,7 +102,7 @@ class T2BShape(Shape):
             "    uint16_t w;\n"
             "    uint16_t h;\n"
             "    ta_pack66_t *pixels;   /* bake target; may be NULL */\n"
-            "    const uint32_t *pack;  /* shapepack of BitMap/L2R idxs */\n"
+            "    const uint32_t *pack;  /* ContentShape idxs; XY rejected */\n"
             "    const int8_t *kernings; /* signed vertical gap after item */\n"
             "    size_t n_items;\n"
             "    uint8_t justify;       /* TA_T2B_JUSTIFY_* */\n"
@@ -111,6 +111,30 @@ class T2BShape(Shape):
             "    int16_t circle_cy;\n"
             "} T2BShape_struct;\n"
         )
+
+    def packed_idxs(self) -> List[int]:
+        """Unpacked child idxs from pack (excludes terminator zeros)."""
+        out: List[int] = []
+        if self.pack is None:
+            return out
+        wi: int
+        for wi in range(len(self.pack)):
+            got: List[int] = shapepack_decode_word(self.pack[wi], 8)
+            if len(got) == 0:
+                break
+            v: int
+            for v in got:
+                if v != TA_SHAPEPACK_END:
+                    out.append(v)
+        return out
+
+    def check_content_children(self, table: Mapping[int, object]) -> None:
+        """Type-check packed idxs. Raises TypeError if any child is XYShape."""
+        idx: int
+        for idx in self.packed_idxs():
+            ch: Optional[object] = table.get(idx)
+            if isinstance(ch, Shape):
+                require_content_child(ch, "T2B")
 
     def child_ox(self, ex: int, abs_y: int, child_w: int) -> int:
         """1:1 ta_t2b_child_ox. Child origin x relative to exterior at (ex,ey)."""
@@ -159,6 +183,8 @@ class T2BShape(Shape):
                 ch: Optional[_TaggedSizedChild] = table.get(v)
                 if ch is None:
                     return -1
+                if isinstance(ch, Shape):
+                    require_content_child(ch, "T2B")
                 if ch.tag == TA_SHAPE_TAG_L2R or ch.tag == TA_SHAPE_TAG_BITMAP:
                     cw: int = int(ch.w)
                     chh: int = int(ch.h)
@@ -190,4 +216,4 @@ class T2BShape(Shape):
 from .emitters_c import install_t2b  # noqa: E402
 
 install_t2b(T2BShape)
-Shape.register(T2BShape)
+ContentShape.register(T2BShape)

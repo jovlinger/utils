@@ -22,7 +22,7 @@ typedef struct ViewportShape_struct {
     uint16_t w;            /* window width */
     uint16_t h;
     ta_pack66_t *pixels;   /* window bake target; table-owned */
-    unsigned child_idx;    /* 10-bit idx; TA_SD_REF_BITS */
+    unsigned child_idx;    /* 10-bit ContentShape idx; TA_SD_REF_BITS */
     int16_t ox;
     int16_t oy;
     uint8_t motion;        /* IR; LEFT2RIGHT = product title ox */

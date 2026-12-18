@@ -25,14 +25,14 @@ at end of draw. update does not return dirty/bool.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import ClassVar, Optional
+from typing import ClassVar, Mapping, Optional
 
 from .constants import (
     TA_SD_SLOTS,
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_VIEWPORT,
 )
-from .shape import Shape
+from .shape import ContentShape, Shape, require_content_child
 
 
 class ViewportMotion:
@@ -48,7 +48,7 @@ class ViewportMotion:
 
 
 @dataclass
-class ViewportShape(Shape):
+class ViewportShape(ContentShape):
     """Python IR Viewport. C: ViewportShape_struct.
 
     Prefix fields pack like ta_shape_viewport_t (host/shape/ta_viewport.h).
@@ -92,7 +92,8 @@ class ViewportShape(Shape):
             "    uint16_t w;            /* window width */\n"
             "    uint16_t h;\n"
             "    ta_pack66_t *pixels;   /* window bake target; table-owned */\n"
-            "    unsigned child_idx;    /* 10-bit idx; TA_SD_REF_BITS */\n"
+            "    unsigned child_idx;    /* 10-bit ContentShape idx; "
+            "TA_SD_REF_BITS */\n"
             "    int16_t ox;\n"
             "    int16_t oy;\n"
             "    uint8_t motion;        /* IR; LEFT2RIGHT = product title ox */\n"
@@ -100,6 +101,17 @@ class ViewportShape(Shape):
             "scroll_ms/scroll_step_px */\n"
             "} ViewportShape_struct;\n"
         )
+
+    def check_content_child(self, table: Mapping[int, object]) -> None:
+        """Type-check child_idx. Raises TypeError if the child is XYShape."""
+        ch: Optional[object] = table.get(int(self.child_idx))
+        if isinstance(ch, Shape):
+            require_content_child(ch, "Viewport")
+
+    def set_content_child(self, child: ContentShape, idx: int) -> None:
+        """Bind the ContentShape child. Raises TypeError on XYShape."""
+        require_content_child(child, "Viewport")
+        self.child_idx = int(idx)
 
     def update(self, time_millis: int) -> None:
         """Advance ox from time_millis. Dirty field, no bool return.
@@ -131,4 +143,4 @@ class ViewportShape(Shape):
 from .emitters_c import install_viewport  # noqa: E402
 
 install_viewport(ViewportShape)
-Shape.register(ViewportShape)
+ContentShape.register(ViewportShape)

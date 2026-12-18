@@ -28,6 +28,7 @@ typedef struct BitMapShape_struct {
  * This instance: w=2 h=2.
  * Static pixmap: no time-driven field changes.
  * Dirty: cleared on entry. No bool return.
+ * ContentShape leaf: not a paint 2b root.
  */
 #define BitMapShape_enum_value 1  /* TA_SHAPE_TAG_BITMAP; Class.enum_value */
 

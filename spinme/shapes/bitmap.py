@@ -23,11 +23,11 @@ from .constants import (
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_BITMAP,
 )
-from .shape import Shape
+from .shape import ContentShape
 
 
 @dataclass
-class BitMapShape(Shape):
+class BitMapShape(ContentShape):
     """Python IR bitmap. C: BitMapShape_struct / ta_shape_bitmap_t.
 
     pixels is a w*h list of pack66 words (table-owned in C); not a PyObject
@@ -76,4 +76,4 @@ class BitMapShape(Shape):
 from .emitters_c import install_bitmap  # noqa: E402
 
 install_bitmap(BitMapShape)
-Shape.register(BitMapShape)
+ContentShape.register(BitMapShape)

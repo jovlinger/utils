@@ -136,6 +136,9 @@ class ShapeDispatchTests(unittest.TestCase):
         self.assertIn("void ta_shape_draw(void *self);", hdr)
         self.assertIn("void Shape_update_dispatch(void *self, uint32_t time_millis);", hdr)
         self.assertIn("void Shape_draw_dispatch(void *self);", hdr)
+        self.assertIn("void ContentShape_update_dispatch", hdr)
+        self.assertIn("void XYShape_draw_dispatch", hdr)
+        self.assertIn("int ir_content_reject_xy_tag", hdr)
         self.assertIn("Shape.dispatch_update", hdr)
         self.assertNotIn("bool ta_shape_update", hdr)
         self.assertIn("Shape_update_dispatch(self, time_millis);", src)
@@ -193,6 +196,7 @@ class ShapeDispatchTests(unittest.TestCase):
         self.assertIn("shapes/emitters_c.py", mk)
         self.assertIn("shapes/shape.py", mk)
         self.assertIn("shapes/viewport.py", mk)
+        self.assertIn("shapes/xy.py", mk)
         self.assertIn("test_shape_dispatch.py", mk)
         host_mk: str = (_SPINME_DIR / "host" / "Makefile").read_text(
             encoding="ascii"

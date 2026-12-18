@@ -19,13 +19,16 @@ from shapes import (
     TA_SHAPE_TAG_SWAP,
     TA_SHAPE_TAG_T2B,
     TA_SHAPE_TAG_VIEWPORT,
+    TA_SHAPE_TAG_XY,
     BitMapShape,
+    ContentShape,
     L2RShape,
     RecolorShape,
     Shape,
     SwapShape,
     T2BShape,
     ViewportShape,
+    XYShape,
 )
 from shapes.gen_c_methods import (
     bitmap_body_fixture,
@@ -35,6 +38,7 @@ from shapes.gen_c_methods import (
     render_dispatch,
     swap_body_fixture,
     t2b_body_fixture,
+    xy_body_fixture,
 )
 from shapes.l2r import TA_PACK_TAG_3x10, shapepack_decode_word, shapepack_encode
 
@@ -47,11 +51,25 @@ _DISPATCH_PACK: Sequence[Tuple[Type[Shape], int, str, str]] = (
     (SwapShape, TA_SHAPE_TAG_SWAP, "SwapShape_update", "SwapShape_draw"),
     (T2BShape, TA_SHAPE_TAG_T2B, "T2BShape_update", "T2BShape_draw"),
     (RecolorShape, TA_SHAPE_TAG_RECOLOR, "RecolorShape_update", "RecolorShape_draw"),
+    (XYShape, TA_SHAPE_TAG_XY, "XYShape_update", "XYShape_draw"),
 )
 
 
 class DispatchPackingTests(unittest.TestCase):
     def test_all_library_shapes_registered_in_enum_order(self) -> None:
+        content: List[Type[Shape]] = ContentShape.walk_registered()
+        self.assertEqual(
+            [c.__name__ for c in content],
+            [
+                "BitMapShape",
+                "L2RShape",
+                "ViewportShape",
+                "SwapShape",
+                "T2BShape",
+                "RecolorShape",
+            ],
+        )
+        self.assertEqual([int(c.enum_value) for c in content], [1, 2, 3, 4, 5, 6])
         walked: List[Type[Shape]] = Shape.walk_registered()
         names: List[str] = [c.__name__ for c in walked]
         self.assertEqual(
@@ -63,10 +81,11 @@ class DispatchPackingTests(unittest.TestCase):
                 "SwapShape",
                 "T2BShape",
                 "RecolorShape",
+                "XYShape",
             ],
         )
         tags: List[int] = [int(c.enum_value) for c in walked]
-        self.assertEqual(tags, [1, 2, 3, 4, 5, 6])
+        self.assertEqual(tags, [1, 2, 3, 4, 5, 6, 7])
 
     def test_enum_value_packs_as_uint8_tag(self) -> None:
         """tag+dirty prefix is little-endian uint8,uint8; tags fit 8 bits."""
@@ -96,7 +115,7 @@ class DispatchPackingTests(unittest.TestCase):
             self.assertNotIn(f"{draw_name}(self, time_millis)", draw_c)
             self.assertIn(f"#define {cls.__name__}_enum_value {tag}", text)
 
-    def test_generated_file_matches_emitters_and_packs_all_six(self) -> None:
+    def test_generated_file_matches_emitters_and_packs_all_seven(self) -> None:
         gen_path: Path = (
             Path(__file__).resolve().parent / "generated" / "dispatch.gen.c"
         )
@@ -115,8 +134,9 @@ class DispatchPackingTests(unittest.TestCase):
             swap_body_fixture(),
             t2b_body_fixture(),
             recolor_body_fixture(),
+            xy_body_fixture(),
         ]
-        self.assertEqual(len(fixtures), 6)
+        self.assertEqual(len(fixtures), 7)
         for shape in fixtures:
             shape.dirty = 1
             self.assertIsNone(Shape.dispatch_update(shape, 0))

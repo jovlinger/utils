@@ -22,7 +22,7 @@ typedef struct SwapShape_struct {
     ta_pack66_t *pixels;   /* aliased to active child after bind */
     unsigned n;
     unsigned active;
-    unsigned child_idx[8];  /* TA_SWAP_MAX */
+    unsigned child_idx[8];  /* ContentShape; XY rejected */
 } SwapShape_struct;
 
 /* SwapShape_update -- 1:1 with Python SwapShape.update.
