@@ -29,7 +29,7 @@ TESTS := $(BUILD)/test_smoke $(BUILD)/test_event_envelope $(BUILD)/test_queue \
 	$(BUILD)/test_net_http_event $(BUILD)/test_debug $(BUILD)/test_runtime_cfg \
 	$(BUILD)/test_debug_all
 
-.PHONY: test test-py clean test-badness-music uitest test_driver
+.PHONY: test test-py clean test-badness-music uitest test_driver ir-shapes
 
 TESTS := $(TESTS) $(BUILD)/test_under_image $(BUILD)/test_draw_glass_contract \
 	$(BUILD)/test_input_isr $(BUILD)/test_mpd_net $(BUILD)/test_draw_glass_owner \
@@ -62,9 +62,34 @@ DRAW_HDRS := ta_draw_events.h ta_draw_glass.h ta_draw_update.h ta_ws_ui.h \
 	ta_wire.h ta_stack_compose.h ta_runtime_cfg.h ta_kv.h ta_uilayout.h \
 	ta_isr_mail.h ta_queue.h ta_net_http_event.h
 
-test: $(TESTS) $(BUILD)/test_driver
+# Python-IR generated C (shapes/generated). Compiled here so host WARN
+# flags apply. Not linked into DRAW_CORE: host/shape remains C authority
+# and frozen host/tests keep their existing link sets.
+SHAPES := $(abspath ../shapes)
+IR_GEN := \
+	$(SHAPES)/generated/bitmap_methods.gen.c \
+	$(SHAPES)/generated/l2r_methods.gen.c \
+	$(SHAPES)/generated/viewport_methods.gen.c \
+	$(SHAPES)/generated/swap_methods.gen.c \
+	$(SHAPES)/generated/t2b_methods.gen.c \
+	$(SHAPES)/generated/recolor_methods.gen.c \
+	$(SHAPES)/generated/dispatch.gen.c \
+	$(SHAPES)/generated/xy_methods.gen.c \
+	$(SHAPES)/generated/app_title_methods.gen.c
+IR_WRAP := $(SHAPES)/lib/ta_shape_dispatch.c
+IR_MAIN := $(SHAPES)/lib/ir_host_main.c
+IR_CFLAGS := -DSPINME_IR_HOST -I$(SHAPES)/lib
+
+test: $(TESTS) $(BUILD)/test_driver $(BUILD)/ir_shapes
 	@set -e; for t in $(TESTS); do ./$$t; done
+	./$(BUILD)/ir_shapes
 	$(MAKE) test-py
+
+ir-shapes: $(BUILD)/ir_shapes
+
+$(BUILD)/ir_shapes: $(IR_GEN) $(IR_WRAP) $(IR_MAIN) | $(BUILD)
+	$(MAKE) -C $(SHAPES) regen
+	$(CC) $(WARN) $(CFLAGS) $(IR_CFLAGS) -o $@ $(IR_GEN) $(IR_WRAP) $(IR_MAIN)
 
 test-py: $(BUILD)/test_driver
 	@test -x $(PYTEST) || { \

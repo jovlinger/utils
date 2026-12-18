@@ -1,19 +1,22 @@
 # Shapes and drawing
 
-As-built catalog for the glass path. Directional product intent that is not
-yet code lives under **Future directions (PLAN)** at the end. Sibling
-docs: [`taskactors.md`](taskactors.md) (Draw events), [`isr-and-flows.md`](isr-and-flows.md)
+As-built catalog for the glass path. The **target paint assembly** (update /
+dirty / paint phases, including "only XYShapes reach the screen") lives under
+**Target paint assembly** in Future directions -- that org is the design
+contract; the sections below are what ships today. Sibling docs:
+[`taskactors.md`](taskactors.md) (Draw events), [`isr-and-flows.md`](isr-and-flows.md)
 (hit walk), [`host-map-and-gaps.md`](host-map-and-gaps.md) (file map).
 
-**Authority today:** C under `spinme/host/shape/` (firmware
-`src/ta_host/` mirrors the same names). There is no Python SoT that emits
-Shape or UILayout tables; Python owns events (`taskevent/`) and the legacy
-glyph generator (`uimk2/gen_glyphs.py`).
+**Authority today (live product):** C under `spinme/host/shape/` (firmware
+`src/ta_host/` mirrors the same names) via `DRAW_CORE`. Python IR under
+`spinme/shapes/` emits isomorphic C (`update_c` / `draw_c` / soon `dirty_c`)
+into `shapes/generated/`, compiled as host `ir_shapes` -- a twin, not yet
+swapped into product paint. Events SoT remains `taskevent/`.
 
 Shape generation table: `TA_SHAPE_MAX` 1024 (`ta_uilayout.h`). Display list
-cap: `TA_UILAYOUT_MAX` 64. Only UILayouts (plus chrome `ta_stack_compose`)
-paint to glass. Draw is the sole glass owner (`ta_draw_glass` /
-`ta_glass_paint`).
+cap: `TA_UILAYOUT_MAX` 64. **As-built:** UILayouts (plus chrome
+`ta_stack_compose`) push exteriors to glass -- not an XYShape-only screen
+list. Draw is the sole glass owner (`ta_draw_glass` / `ta_glass_paint`).
 
 ## Two tables (do not conflate)
 
@@ -26,10 +29,11 @@ Product paint bakes generation shapes in phase1, then
 `glass_push_xy` calls `backend->push_rect` once per dirty **bounding
 exterior** (already composited pixels + stride).
 
-## Glass path without flicker
+## Glass path without flicker (as-built)
 
 Goal: alpha-composited bits reach the ST77916 without tearing, full-frame
-flashes, or "base wiped then chrome pops in" frames.
+flashes, or "base wiped then chrome pops in" frames. For the target
+update / dirty / paint org, see Future directions -- Target paint assembly.
 
 **No full-frame SRAM double buffer.** A 360x360 RGB565 pair is ~518 KB and
 was rejected. The panel path is **partial updates** through a small **QSPI
@@ -730,6 +734,80 @@ focused C constructors (`test_text`, `test_viewport`, `test_shape_swap`,
 
 ## Future directions (PLAN)
 
+### Target paint assembly
+
+Normative **target** org for how paint should assemble (Python IR + emitted C).
+Not as-built unless a line says so. Tracking: `todo:7a76d309` (incl. early
+WorkItem `objid:004f` for `dirty` / `dirty_c`).
+
+1. **update** changes the shape struct only. It adjusts Viewport offsets, can
+   pulse colors, can change XYShape coords to move across the screen. Any
+   change marks that shape dirty. It never rewrites local `*pixels` and never
+   talks to glass.
+
+1.5 **dirty(shape)** -- a shape method that takes a shape. Switch on shape
+    type. For most shapes, read the dirty bit. For composites, recursive
+    **any**. For Swap (one-or-the-other), follow the selected child. This is
+    also a python-text-to-C method (`dirty_c`), assembled into C `dirty()`.
+
+2. **paint** (prefer this name over "draw" for the glass path) always works in
+   two internal phases:
+
+2a. **Paint the local buffer** for shapes reachable from Roots: redraw all
+    **dirty** ones' local pixmaps only. These pixmaps are local and do
+    **not** perform glass compositing. They stay dirty after this phase.
+
+2b. **Paint local buffers onto the screen.** **Only XYShapes are drawn to
+    the screen.** Start by drawing the base, then each XYShape composited in
+    order (correct first; may be slow -- try it). Foreshadowing: XYShape and
+    its one sub-shape sharing the same pixmap looks wasteful. Finally clear
+    all shape dirty flags.
+
+**Why this org (kept on purpose):** statements like "only XYShapes reach the
+screen" fix the assembly seam -- update/dirty/local bake vs glass write -- so
+reviewers and emitters know what the tag switch is for.
+
+#### Type hierarchy (target): screen vs content
+
+Split the Python/C type tree so nesting is illegal by construction, not only
+by convention:
+
+| Kind | Role | May nest inside L2R / Viewport / T2B / Recolor / Swap? | Reaches glass in paint 2b? |
+|------|------|------------------------------------------------------|----------------------------|
+| **ContentShape** (working name) | Local pixmap builders: BitMap, L2R, Viewport, T2B, Recolor, Swap, ... | Yes (subject to each parent's child rules) | **No** -- bake only |
+| **XYShape** | Absolute place on the panel (x,y + one content child) | **No** -- XYShape cannot be a child of L2R (or other content composites) | **Yes** -- only XYShapes are drawn to the screen |
+
+Invariants:
+
+- L2R (and other content composites) child idxs are **ContentShape** only.
+  An XYShape idx in an L2R pack is a hard error (Python type check + C assert
+  / tag reject).
+- XYShape has exactly one content child (foreshadowing: may share that child's
+  pixmap to avoid a duplicate buffer).
+- Roots for paint 2b are XYShapes (plus the base policy), not raw L2Rs.
+- Emitters / `dirty_c` / dispatch switches follow the same split (separate
+  registries or tagged base classes), so generated C cannot quietly allow
+  XY-in-L2R.
+
+**As-built hint:** the host already has two tables (generation tags vs
+`ta_shape_draw` SD tags with `TA_SD_TAG_XY`), and follow paint does not put
+SD-XY into L2R -- but product glass still pushes **UILayout exteriors**, not
+an XYShape-only root list. The IR hierarchy above is the intended
+consolidation.
+
+**Delta vs as-built today (do not blur):**
+
+| Target | As-built today |
+|--------|----------------|
+| Recursive typed `dirty(shape)` + `dirty_c` | `hdr->dirty` bit + static `shadow_higher[]`; no assembled `dirty()` |
+| Local bake with no glass compositing | phase1 often bakes base crop into local L2R/Viewport (`base_shape_idx`); TITLE uses `viewport_no_base` |
+| Only XYShapes to screen | UILayout exteriors + phase2 coverage cull + `push_rect`; SD XY table is test helpers, not product glass |
+| ContentShape vs XYShape type hierarchy; XY forbidden in L2R | IR (`spinme/shapes/`): ContentShape vs XYShape + `ir_content_reject_xy_tag` (`todo:7a76d309` objid:0056). Product glass still UILayout exteriors; host generation C still two tables |
+| Clear dirty at end of paint | phase2 clears dirty when emitting the push list |
+| Base then each XY in order | Partial exterior pushes; TRANSPORT/NAV/TITLE often `stack_compose` scratch |
+
+### Other PLAN rows
+
 From [`../PLAN.md`](../PLAN.md). These are **not** as-built unless noted.
 
 | Topic | PLAN intent | Status vs code |
@@ -746,6 +824,7 @@ From [`../PLAN.md`](../PLAN.md). These are **not** as-built unless noted.
 | Granular RLC bands | Optional XY/RLC test APIs; product uses bounding-rect `push_rect` | **As-built** (`todo:15ee6723` done); further RLC API delete optional |
 | HW 2D accel seam | ESP32-P4 PPA fill/blend/SRM under Draw without pack66 rewrite | Research ticket `todo:1fbcad87` (groom); not in host yet |
 | Delete retired paint | Drop `retired/uimk2_paint/` / optionally `uimk2/` | Needs explicit delete OK |
+| Target paint assembly (above) | update / dirty / paint 2a-2b; XY-only screen | **PLAN**; IR has ContentShape vs XYShape + tag reject; twin emits update/draw; dirty_c next |
 
 Permanent non-goals (PLAN + host-map): LVGL; Gaussian calm (Q8 only);
 function pointers on shapes or events.

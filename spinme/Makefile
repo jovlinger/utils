@@ -16,10 +16,41 @@ PIO_ENV := waveshare_knob_18_s3
 TASKS_DIR := $(ROOT)/build/tasks
 BUILD_DIR := $(ROOT)/build
 
-.PHONY: binlinks test all-tests test-taskevent uitest
+.PHONY: binlinks test all-tests test-taskevent test-shapes uitest
 .PHONY: build build-nucleus build-tasks
 .PHONY: clean distclean
 .PHONY: usbinstallall usbinstalltasks otainstalltasks
+.PHONY: shapes-c-methods
+
+# Emitted C from Python IR. Regen when emitter sources change.
+SHAPES_GEN := \
+	$(ROOT)/shapes/generated/viewport_methods.gen.c \
+	$(ROOT)/shapes/generated/bitmap_methods.gen.c \
+	$(ROOT)/shapes/generated/l2r_methods.gen.c \
+	$(ROOT)/shapes/generated/recolor_methods.gen.c \
+	$(ROOT)/shapes/generated/swap_methods.gen.c \
+	$(ROOT)/shapes/generated/t2b_methods.gen.c \
+	$(ROOT)/shapes/generated/dispatch.gen.c \
+	$(ROOT)/shapes/generated/xy_methods.gen.c \
+	$(ROOT)/shapes/generated/app_title_methods.gen.c
+SHAPES_GEN_DEPS := \
+	$(ROOT)/shapes/gen_c_methods.py \
+	$(ROOT)/shapes/emitters_c.py \
+	$(ROOT)/shapes/viewport.py \
+	$(ROOT)/shapes/bitmap.py \
+	$(ROOT)/shapes/l2r.py \
+	$(ROOT)/shapes/recolor.py \
+	$(ROOT)/shapes/swap.py \
+	$(ROOT)/shapes/t2b.py \
+	$(ROOT)/shapes/xy.py \
+	$(ROOT)/shapes/pack66.py \
+	$(ROOT)/shapes/shape.py \
+	$(ROOT)/shapes/constants.py \
+	$(ROOT)/shapes/lib/ta_shape_dispatch.c \
+	$(ROOT)/shapes/lib/ta_shape_dispatch.h \
+	$(ROOT)/shapes/lib/ir_pack66.h \
+	$(ROOT)/shapes/app/title.py \
+	$(ROOT)/shapes/app/emitters_c.py
 
 binlinks:
 	mkdir -p $(BINLINKS)
@@ -29,13 +60,36 @@ binlinks:
 uitest:
 	$(MAKE) -C host uitest
 
-# Fast suite: Python TaskEvent SoT + host C tests when present.
-test: test-taskevent
+# Fast suite: Python TaskEvent SoT + shape IR exemplar + host C tests.
+test: test-taskevent test-shapes
 	$(MAKE) -C host test
 
 test-taskevent:
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest taskevent/test_taskevent.py
 	cd "$(ROOT)" && PYTHONPATH=. ./taskevent/gen_c_header.py --check
+
+shapes-c-methods:
+	$(MAKE) -C "$(ROOT)/shapes" regen
+
+$(SHAPES_GEN): $(SHAPES_GEN_DEPS)
+	$(MAKE) -C "$(ROOT)/shapes" regen
+
+test-shapes: $(SHAPES_GEN)
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_shape_dispatch.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_dispatch_packing.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_emitters.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_compose.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_viewport_shape.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_bitmap_shape.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_l2r_shape.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_recolor_shape.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_swap_shape.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_t2b_shape.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_xy_shape.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_glyph_bin.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_pack66.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_app_title.py
+	cd "$(ROOT)" && PYTHONPATH=. python3 ./shapes/gen_c_methods.py --check
 
 all-tests: test
 
