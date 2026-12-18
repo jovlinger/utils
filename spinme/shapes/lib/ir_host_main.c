@@ -5,7 +5,7 @@
  * NULL self is a no-op in the dispatch wrappers (dirty -> 0).
  *
  * Also probes ir_content_reject_xy_tag / ir_tag_is_content so the XY
- * reject helper is linked (not DRAW_CORE).
+ * reject helper. Product glass also links these units via DRAW_CORE.
  */
 #include "ta_shape_dispatch.h"
 

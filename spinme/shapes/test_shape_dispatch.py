@@ -236,7 +236,12 @@ class ShapeDispatchTests(unittest.TestCase):
         )
         self.assertIn("ir_shapes", host_mk)
         self.assertIn("SPINME_IR_HOST", host_mk)
-        self.assertNotIn("DRAW_CORE := $(DRAW_CORE) $(IR_GEN)", host_mk)
+        self.assertIn("DRAW_CORE := $(DRAW_CORE) $(IR_LINK)", host_mk)
+        self.assertIn("ta_ir_glass.c", host_mk)
+        glass: str = (_SPINME_DIR / "host" / "shape" / "ta_draw_glass.c").read_text(
+            encoding="ascii"
+        )
+        self.assertIn("ta_ir_glass_paint()", glass)
 
     def test_does_not_touch_host_tests(self) -> None:
         host_tests: Path = _SPINME_DIR / "host" / "tests"

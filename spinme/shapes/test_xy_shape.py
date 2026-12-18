@@ -266,7 +266,7 @@ class ContentVsXYHierarchyTests(unittest.TestCase):
             encoding="ascii"
         )
         self.assertIn("xy_methods.gen.c", host_mk)
-        self.assertNotIn("DRAW_CORE := $(DRAW_CORE) $(IR_GEN)", host_mk)
+        self.assertIn("DRAW_CORE := $(DRAW_CORE) $(IR_LINK)", host_mk)
 
     def test_l2r_tag_unchanged(self) -> None:
         self.assertEqual(L2RShape.enum_value, TA_SHAPE_TAG_L2R)

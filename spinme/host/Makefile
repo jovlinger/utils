@@ -62,9 +62,10 @@ DRAW_HDRS := ta_draw_events.h ta_draw_glass.h ta_draw_update.h ta_ws_ui.h \
 	ta_wire.h ta_stack_compose.h ta_runtime_cfg.h ta_kv.h ta_uilayout.h \
 	ta_isr_mail.h ta_queue.h ta_net_http_event.h
 
-# Python-IR generated C (shapes/generated). Compiled here so host WARN
-# flags apply. Not linked into DRAW_CORE: host/shape remains C authority
-# and frozen host/tests keep their existing link sets.
+# Python-IR generated C (shapes/generated). Linked into DRAW_CORE so
+# ta_glass_paint calls ContentShape bake + XYShape screen dispatch.
+# ir_shapes remains a smoke binary. Product pixels still phase1/phase2
+# until the cutover WI. Frozen host/tests are not edited here.
 SHAPES := $(abspath ../shapes)
 IR_GEN := \
 	$(SHAPES)/generated/bitmap_methods.gen.c \
@@ -79,6 +80,10 @@ IR_GEN := \
 IR_WRAP := $(SHAPES)/lib/ta_shape_dispatch.c
 IR_MAIN := $(SHAPES)/lib/ir_host_main.c
 IR_CFLAGS := -DSPINME_IR_HOST -I$(SHAPES)/lib
+IR_LINK := ta_ir_glass.c $(IR_GEN) $(IR_WRAP)
+DRAW_CORE := $(DRAW_CORE) $(IR_LINK)
+DRAW_HDRS := $(DRAW_HDRS) ta_ir_glass.h
+WARN += $(IR_CFLAGS)
 
 test: $(TESTS) $(BUILD)/test_driver $(BUILD)/ir_shapes
 	@set -e; for t in $(TESTS); do ./$$t; done
@@ -344,7 +349,7 @@ SHOT_SRCS := test_screenshots.c ta_pack66_png.c ta_glyph_bin.c ta_kv_editor.c \
 	ta_shape_recolor.c ta_shape_draw.c \
 	ta_chrome_icons.c ta_wire.c ta_debug.c ta_log_accept.c ta_log_rings.c \
 	ta_kv_actor.c ta_stack_compose.c ta_uilayout.c ta_isr_mail.c ta_queue.c \
-	ta_viewport.c ta_registry.c $(HTTP_EVENT) ta_event.c
+	ta_viewport.c ta_registry.c $(HTTP_EVENT) ta_event.c $(IR_LINK)
 $(BUILD)/test_screenshots: $(SHOT_SRCS) ta_pack66_png.h ta_glyph_bin.h \
 		ta_kv_editor.h ta_draw_glass.h ta_follow_chrome.h ta_wire.h | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^) -lz -lpthread
@@ -358,7 +363,7 @@ UITEST_SRCS := uitest.c ta_pack66_png.c ta_glyph_bin.c ta_artwork.c \
 	ta_shape_recolor.c ta_shape_draw.c \
 	ta_chrome_icons.c ta_wire.c ta_debug.c ta_log_accept.c ta_log_rings.c \
 	ta_kv_actor.c ta_stack_compose.c ta_uilayout.c ta_isr_mail.c ta_queue.c \
-	ta_viewport.c ta_registry.c $(HTTP_EVENT) ta_event.c
+	ta_viewport.c ta_registry.c $(HTTP_EVENT) ta_event.c $(IR_LINK)
 $(BUILD)/uitest: $(UITEST_SRCS) ta_pack66_png.h ta_glyph_bin.h ta_artwork.h \
 		ta_draw_glass.h | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^) -lz -lpthread
@@ -373,7 +378,7 @@ TEST_DRIVER_SRCS := test_driver.c ta_pack66_png.c ta_glyph_bin.c \
 	ta_shape_recolor.c ta_shape_draw.c ta_chrome_icons.c ta_wire.c \
 	ta_debug.c ta_log_accept.c ta_log_rings.c ta_kv_actor.c \
 	ta_stack_compose.c ta_uilayout.c ta_isr_mail.c ta_queue.c ta_viewport.c \
-	ta_registry.c $(HTTP_EVENT) ta_event.c
+	ta_registry.c $(HTTP_EVENT) ta_event.c $(IR_LINK)
 $(BUILD)/test_driver: $(TEST_DRIVER_SRCS) ta_draw_glass.h ta_pack66_png.h \
 		ta_glyph_bin.h | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^) -lz -lpthread
@@ -396,7 +401,7 @@ DISI_SRCS := test_disi_glyphs_full.c ta_pack66_png.c ta_glyph_bin.c \
 	ta_shape_recolor.c ta_shape_draw.c \
 	ta_chrome_icons.c ta_wire.c ta_debug.c ta_log_accept.c ta_log_rings.c \
 	ta_kv_actor.c ta_stack_compose.c ta_uilayout.c ta_isr_mail.c ta_queue.c \
-	ta_viewport.c ta_registry.c $(HTTP_EVENT) ta_event.c
+	ta_viewport.c ta_registry.c $(HTTP_EVENT) ta_event.c $(IR_LINK)
 $(BUILD)/test_disi_glyphs_full: $(DISI_SRCS) ta_draw_glass.h ta_glyph_bin.h \
 		ta_pack66_png.h | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^) -lz -lpthread
@@ -410,7 +415,7 @@ BADNESS_MUSIC_SRCS := test_badness_music_paint.c ta_pack66_png.c ta_glyph_bin.c 
 	ta_wire.c ta_debug.c \
 	ta_log_accept.c ta_log_rings.c ta_kv_actor.c ta_stack_compose.c ta_kv.c \
 	ta_runtime_cfg.c ta_uilayout.c ta_isr_mail.c ta_queue.c ta_viewport.c \
-	ta_event.c ta_registry.c $(HTTP_EVENT) ta_syslog_host.c
+	ta_event.c ta_registry.c $(HTTP_EVENT) ta_syslog_host.c $(IR_LINK)
 $(BUILD)/test_badness_music_paint: $(BADNESS_MUSIC_SRCS) | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^) -lz -lpthread
 
