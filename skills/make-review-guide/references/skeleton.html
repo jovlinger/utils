@@ -52,10 +52,17 @@
     LINK RULES (normative; see make-review-guide SKILL.md):
     - In-document: href="#anchor" only (no target, or target="_self").
     - All code / PR / blob links: target="code" (same window name everywhere).
-    - Committed on tip/PR: blob at tip SHA with #Lstart-Lend; multiple region
-      links per file when several foci matter.
-    - WIP / uncommitted: file:// absolute path (clickable, target=code); no tip
-      #L anchors; name function and/or line in prose beside the link.
+    - TEMPLATE: cite committed code as href="code:REPO_PATH:START-END"
+      (or code:REPO_PATH:START). Optional old side: ...:START-END:L.
+      Then run rewrite_review_guide.py to emit the final linked HTML.
+    - FINAL: committed in the PR diff -> /pull/N/changes#diff-<sha256(path)>Rstart-Rend
+      ranges; multiple range links per file when several foci matter.
+      Do not use /blob/<sha>/path for those files.
+    - FINAL: no PR yet, or unchanged context not in the PR files list:
+      blob at tip / PR-head SHA with #Lstart-Lend, and say so.
+    - WIP / uncommitted: file:// absolute path (clickable, target=code); no
+      fabricated #diff- or #L anchors; name function and/or line in prose
+      beside the link.
     - Each new or updated file gets a short overview (file-header style).
   -->
 
@@ -107,15 +114,15 @@
       <p><span class="path">path/one.ext</span> (new) -- overview: what this file
         owns and the first entry point to read.</p>
       <p>Regions:
-        <a href="BLOB_TIP/.../one.ext#L10-L40" target="code">entry_fn (L10-L40)</a>,
-        <a href="BLOB_TIP/.../one.ext#L80-L120" target="code">helper (L80-L120)</a>.
+        <a href="code:path/one.ext:10-40" target="code">entry_fn (L10-L40)</a>,
+        <a href="code:path/one.ext:80-120" target="code">helper (L80-L120)</a>.
       </p>
     </li>
     <li>
       <p><span class="path">path/two.ext</span> (updated) -- overview: how its role
         changed for this FC.</p>
       <p>Regions:
-        <a href="BLOB_TIP/.../two.ext#L200-L250" target="code">hotspot (L200-L250)</a>.
+        <a href="code:path/two.ext:200-250" target="code">hotspot (L200-L250)</a>.
       </p>
     </li>
     <li>
@@ -126,27 +133,27 @@
   </ol>
 
   <h3 class="tier-must">Must review</h3>
-  <p>Critical logic, with tip region links (or WIP file:// + function/line):</p>
+  <p>Critical logic, with PR Changes range links (or WIP file:// + function/line):</p>
   <ul>
-    <li><a href="BLOB_TIP/.../one.ext#L10-L40" target="code">entry_fn (L10-L40)</a> -- why it matters.</li>
+    <li><a href="code:path/one.ext:10-40" target="code">entry_fn (L10-L40)</a> -- why it matters.</li>
     <li>WIP: <a href="file:///ABS/PATH/to/path/wip_only.ext" target="code"><span class="path">path/wip_only.ext</span></a>
       -- <code>other_fn</code> (line 99).</li>
   </ul>
 
   <h3 class="tier-skim">Should skim</h3>
   <ul>
-    <li><a href="BLOB_TIP/.../two.ext#L200-L250" target="code">wiring hotspot (L200-L250)</a> -- what to notice.</li>
+    <li><a href="code:path/two.ext:200-250" target="code">wiring hotspot (L200-L250)</a> -- what to notice.</li>
   </ul>
 
   <h3 class="tier-skip">Can skip</h3>
   <ul>
-    <li><a href="BLOB_TIP/.../gen.ext#L1-L5" target="code">mechanical / generated (L1-L5)</a> -- listed so the diff is not mysterious.</li>
+    <li><a href="code:path/gen.ext:1-5" target="code">mechanical / generated (L1-L5)</a> -- listed so the diff is not mysterious.</li>
   </ul>
 
   <h3>Tests</h3>
   <p>Happy path (preferred):</p>
   <ul>
-    <li><a href="BLOB_TIP/.../test_foo.py#L20-L60" target="code"><span class="path">tests/.../test_foo.py</span>::test_happy (L20-L60)</a> -- common simple flow.</li>
+    <li><a href="code:tests/test_foo.py:20-60" target="code"><span class="path">tests/.../test_foo.py</span>::test_happy (L20-L60)</a> -- common simple flow.</li>
   </ul>
   <p>Also:</p>
   <ul>
