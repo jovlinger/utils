@@ -4,9 +4,8 @@
  * cleared at end of paint (2a stays dirty; 2b then clear_dirty).
  * Update does not return bool. Draw has no time_millis.
  * Target paint: paint_local (2a) / paint_screen (2b XY only).
- * Host/shape remains C authority until the twin lands;
- * host Makefile compiles this under build/ir_shapes; firmware still
- * uses host/shape until the twin replaces it. */
+ * Linked into host DRAW_CORE and firmware ta_host (static).
+ * ir_shapes remains smoke; product pixels still phase1/phase2. */
 
 #include <stdint.h>
 #include <stddef.h>
@@ -18,12 +17,15 @@
  * Table slot: 10-bit idx, TA_SHAPE_MAX=1024 TA_SD_SLOTS=1024.
  */
 typedef struct RecolorShape_struct {
-    uint8_t tag;           /* TA_SHAPE_TAG_RECOLOR = 6; Class.enum_value */
+    /* TA_SHAPE_TAG_RECOLOR = 6; Class.enum_value */
+    uint8_t tag;
     uint8_t dirty;
     uint16_t w;
     uint16_t h;
-    ta_pack66_t *pixels;   /* bake target; table-owned */
-    unsigned child_idx;    /* 10-bit ContentShape idx; XY rejected */
+    /* bake target; table-owned */
+    ta_pack66_t *pixels;
+    /* 10-bit ContentShape idx; XY rejected */
+    unsigned child_idx;
     uint8_t from_r6;
     uint8_t from_g6;
     uint8_t from_b6;
@@ -40,7 +42,8 @@ typedef struct RecolorShape_struct {
  * Static from/to remap: no time-driven field changes.
  * Dirty: cleared on entry. No bool return.
  */
-#define RecolorShape_enum_value 6  /* TA_SHAPE_TAG_RECOLOR; Class.enum_value */
+/* TA_SHAPE_TAG_RECOLOR; Class.enum_value */
+#define RecolorShape_enum_value 6
 
 void RecolorShape_update(void *self, uint32_t time_millis)
 {
@@ -60,7 +63,8 @@ void RecolorShape_update(void *self, uint32_t time_millis)
  * Dirty is cleared at end of the draw phase.
  */
 #ifndef RecolorShape_enum_value
-#define RecolorShape_enum_value 6  /* TA_SHAPE_TAG_RECOLOR; Class.enum_value */
+/* TA_SHAPE_TAG_RECOLOR; Class.enum_value */
+#define RecolorShape_enum_value 6
 #endif
 
 void RecolorShape_draw(void *self)
@@ -80,7 +84,8 @@ void RecolorShape_draw(void *self)
  * Recurses via ContentShape_dirty_dispatch (walk_for_dirty).
  */
 #ifndef RecolorShape_enum_value
-#define RecolorShape_enum_value 6  /* Class.enum_value */
+/* Class.enum_value */
+#define RecolorShape_enum_value 6
 #endif
 
 int RecolorShape_dirty(void *self)
@@ -101,7 +106,8 @@ int RecolorShape_dirty(void *self)
  * Paint 2a: Recolor recurse one ContentShape child. Stay dirty.
  */
 #ifndef RecolorShape_enum_value
-#define RecolorShape_enum_value 6  /* Class.enum_value */
+/* Class.enum_value */
+#define RecolorShape_enum_value 6
 #endif
 
 void RecolorShape_paint_local(void *self)
@@ -131,7 +137,8 @@ void RecolorShape_paint_screen(void *self)
  * After paint 2b: Recolor child then own bit.
  */
 #ifndef RecolorShape_enum_value
-#define RecolorShape_enum_value 6  /* Class.enum_value */
+/* Class.enum_value */
+#define RecolorShape_enum_value 6
 #endif
 
 void RecolorShape_clear_dirty(void *self)

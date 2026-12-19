@@ -4,9 +4,8 @@
  * cleared at end of paint (2a stays dirty; 2b then clear_dirty).
  * Update does not return bool. Draw has no time_millis.
  * Target paint: paint_local (2a) / paint_screen (2b XY only).
- * Host/shape remains C authority until the twin lands;
- * host Makefile compiles this under build/ir_shapes; firmware still
- * uses host/shape until the twin replaces it. */
+ * Linked into host DRAW_CORE and firmware ta_host (static).
+ * ir_shapes remains smoke; product pixels still phase1/phase2. */
 
 #include <stdint.h>
 #include <stddef.h>
@@ -18,11 +17,13 @@
  * Table slot: 10-bit idx, TA_SHAPE_MAX=1024 TA_SD_SLOTS=1024.
  */
 typedef struct BitMapShape_struct {
-    uint8_t tag;           /* TA_SHAPE_TAG_BITMAP = 1; Class.enum_value */
+    /* TA_SHAPE_TAG_BITMAP = 1; Class.enum_value */
+    uint8_t tag;
     uint8_t dirty;
     uint16_t w;
     uint16_t h;
-    ta_pack66_t *pixels;   /* w*h pack66; table-owned */
+    /* w*h pack66; table-owned */
+    ta_pack66_t *pixels;
 } BitMapShape_struct;
 
 /* BitMapShape_update -- 1:1 with Python BitMapShape.update.
@@ -33,7 +34,8 @@ typedef struct BitMapShape_struct {
  * Dirty: cleared on entry. No bool return.
  * ContentShape leaf: not a paint 2b root.
  */
-#define BitMapShape_enum_value 1  /* TA_SHAPE_TAG_BITMAP; Class.enum_value */
+/* TA_SHAPE_TAG_BITMAP; Class.enum_value */
+#define BitMapShape_enum_value 1
 
 void BitMapShape_update(void *self, uint32_t time_millis)
 {
@@ -52,7 +54,8 @@ void BitMapShape_update(void *self, uint32_t time_millis)
  * Dirty is cleared at end of the draw phase.
  */
 #ifndef BitMapShape_enum_value
-#define BitMapShape_enum_value 1  /* TA_SHAPE_TAG_BITMAP; Class.enum_value */
+/* TA_SHAPE_TAG_BITMAP; Class.enum_value */
+#define BitMapShape_enum_value 1
 #endif
 
 void BitMapShape_draw(void *self)
@@ -71,7 +74,8 @@ void BitMapShape_draw(void *self)
  * Target 1.5: leaf reads the dirty bit.
  */
 #ifndef BitMapShape_enum_value
-#define BitMapShape_enum_value 1  /* Class.enum_value */
+/* Class.enum_value */
+#define BitMapShape_enum_value 1
 #endif
 
 int BitMapShape_dirty(void *self)
@@ -89,7 +93,8 @@ int BitMapShape_dirty(void *self)
  * Skip if not dirty. Local pixmap bake. Stay dirty.
  */
 #ifndef BitMapShape_enum_value
-#define BitMapShape_enum_value 1  /* Class.enum_value */
+/* Class.enum_value */
+#define BitMapShape_enum_value 1
 #endif
 
 void BitMapShape_paint_local(void *self)
@@ -116,7 +121,8 @@ void BitMapShape_paint_screen(void *self)
 
 /* BitMapShape_clear_dirty -- 1:1 with Python BitMapShape.clear_dirty (leaf). */
 #ifndef BitMapShape_enum_value
-#define BitMapShape_enum_value 1  /* Class.enum_value */
+/* Class.enum_value */
+#define BitMapShape_enum_value 1
 #endif
 
 void BitMapShape_clear_dirty(void *self)

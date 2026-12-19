@@ -29,9 +29,9 @@
  * dirty_c walks ContentShape.walk_for_dirty vs XYShape.walk_for_dirty.
  * Slot table: ir_shape_table_bind / ir_shape_at (10-bit idx).
  *
- * Host landing: generated units plus this wrapper are linked into DRAW_CORE
- * (ta_ir_glass_paint from ta_glass_paint). ir_shapes remains smoke.
- * Do not edit host/tests (cutover WI).
+ * Host DRAW_CORE and firmware ta_host static-link generated units plus
+ * this wrapper (ta_ir_glass_paint from ta_glass_paint). ir_shapes remains
+ * smoke. Do not edit host/tests (cutover WI).
  */
 #ifndef SPINME_SHAPES_TA_SHAPE_DISPATCH_H
 #define SPINME_SHAPES_TA_SHAPE_DISPATCH_H

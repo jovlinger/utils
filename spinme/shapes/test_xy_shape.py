@@ -204,7 +204,7 @@ class ContentVsXYHierarchyTests(unittest.TestCase):
         self.assertIn("void ContentShape_draw_dispatch", text)
         self.assertIn("void XYShape_update_dispatch", text)
         self.assertIn("void XYShape_draw_dispatch", text)
-        self.assertIn("case XYShape_enum_value: /* 7 */", text)
+        self.assertIn("/* 7 */\n    case XYShape_enum_value:", text)
         self.assertIn("walk_for_dirty", text)
         content_update = ContentShape.emit_update_dispatch_c()
         self.assertIn("void ContentShape_update_dispatch", content_update)

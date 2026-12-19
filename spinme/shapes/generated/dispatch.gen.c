@@ -8,9 +8,8 @@
 /* Dirty is a shape field: cleared on update entry, set if changed,
  * cleared at end of paint (2a stays dirty; 2b then clear_dirty).
  * Update does not return bool. Draw has no time_millis.
- * Host/shape remains C authority until the twin lands;
- * host Makefile compiles this under build/ir_shapes; firmware still
- * uses host/shape until the twin replaces it. */
+ * Linked into host DRAW_CORE and firmware ta_host (static).
+ * ir_shapes remains smoke; product pixels still phase1/phase2. */
 
 #include <stdint.h>
 #include <stddef.h>
@@ -25,12 +24,14 @@
  * paint 2b. See ir_content_reject_xy_tag.
  */
 typedef struct Shape_struct {
-    uint8_t tag;   /* Class.enum_value / TA_SHAPE_TAG_* */
+    /* Class.enum_value / TA_SHAPE_TAG_* */
+    uint8_t tag;
     uint8_t dirty;
 } Shape_struct;
 
 #ifndef BitMapShape_enum_value
-#define BitMapShape_enum_value 1  /* Class.enum_value */
+/* Class.enum_value */
+#define BitMapShape_enum_value 1
 #endif
 void BitMapShape_update(void *self, uint32_t time_millis);
 void BitMapShape_draw(void *self);
@@ -40,7 +41,8 @@ void BitMapShape_paint_screen(void *self);
 void BitMapShape_clear_dirty(void *self);
 
 #ifndef L2RShape_enum_value
-#define L2RShape_enum_value 2  /* Class.enum_value */
+/* Class.enum_value */
+#define L2RShape_enum_value 2
 #endif
 void L2RShape_update(void *self, uint32_t time_millis);
 void L2RShape_draw(void *self);
@@ -50,7 +52,8 @@ void L2RShape_paint_screen(void *self);
 void L2RShape_clear_dirty(void *self);
 
 #ifndef ViewportShape_enum_value
-#define ViewportShape_enum_value 3  /* Class.enum_value */
+/* Class.enum_value */
+#define ViewportShape_enum_value 3
 #endif
 void ViewportShape_update(void *self, uint32_t time_millis);
 void ViewportShape_draw(void *self);
@@ -60,7 +63,8 @@ void ViewportShape_paint_screen(void *self);
 void ViewportShape_clear_dirty(void *self);
 
 #ifndef SwapShape_enum_value
-#define SwapShape_enum_value 4  /* Class.enum_value */
+/* Class.enum_value */
+#define SwapShape_enum_value 4
 #endif
 void SwapShape_update(void *self, uint32_t time_millis);
 void SwapShape_draw(void *self);
@@ -70,7 +74,8 @@ void SwapShape_paint_screen(void *self);
 void SwapShape_clear_dirty(void *self);
 
 #ifndef T2BShape_enum_value
-#define T2BShape_enum_value 5  /* Class.enum_value */
+/* Class.enum_value */
+#define T2BShape_enum_value 5
 #endif
 void T2BShape_update(void *self, uint32_t time_millis);
 void T2BShape_draw(void *self);
@@ -80,7 +85,8 @@ void T2BShape_paint_screen(void *self);
 void T2BShape_clear_dirty(void *self);
 
 #ifndef RecolorShape_enum_value
-#define RecolorShape_enum_value 6  /* Class.enum_value */
+/* Class.enum_value */
+#define RecolorShape_enum_value 6
 #endif
 void RecolorShape_update(void *self, uint32_t time_millis);
 void RecolorShape_draw(void *self);
@@ -90,7 +96,8 @@ void RecolorShape_paint_screen(void *self);
 void RecolorShape_clear_dirty(void *self);
 
 #ifndef XYShape_enum_value
-#define XYShape_enum_value 7  /* Class.enum_value */
+/* Class.enum_value */
+#define XYShape_enum_value 7
 #endif
 void XYShape_update(void *self, uint32_t time_millis);
 void XYShape_draw(void *self);
@@ -116,12 +123,18 @@ int ir_content_reject_xy_tag(uint8_t child_tag)
 int ir_tag_is_content(uint8_t tag)
 {
     switch (tag) {
-    case BitMapShape_enum_value: /* 1 */
-    case L2RShape_enum_value: /* 2 */
-    case ViewportShape_enum_value: /* 3 */
-    case SwapShape_enum_value: /* 4 */
-    case T2BShape_enum_value: /* 5 */
-    case RecolorShape_enum_value: /* 6 */
+    /* 1 */
+    case BitMapShape_enum_value:
+    /* 2 */
+    case L2RShape_enum_value:
+    /* 3 */
+    case ViewportShape_enum_value:
+    /* 4 */
+    case SwapShape_enum_value:
+    /* 5 */
+    case T2BShape_enum_value:
+    /* 6 */
+    case RecolorShape_enum_value:
         return 1;
     default:
         return 0;
@@ -149,25 +162,32 @@ void Shape_update_dispatch(void *self, uint32_t time_millis)
         return;
     }
     switch (s->tag) {
-    case BitMapShape_enum_value: /* 1 */
+    /* 1 */
+    case BitMapShape_enum_value:
         BitMapShape_update(self, time_millis);
         break;
-    case L2RShape_enum_value: /* 2 */
+    /* 2 */
+    case L2RShape_enum_value:
         L2RShape_update(self, time_millis);
         break;
-    case ViewportShape_enum_value: /* 3 */
+    /* 3 */
+    case ViewportShape_enum_value:
         ViewportShape_update(self, time_millis);
         break;
-    case SwapShape_enum_value: /* 4 */
+    /* 4 */
+    case SwapShape_enum_value:
         SwapShape_update(self, time_millis);
         break;
-    case T2BShape_enum_value: /* 5 */
+    /* 5 */
+    case T2BShape_enum_value:
         T2BShape_update(self, time_millis);
         break;
-    case RecolorShape_enum_value: /* 6 */
+    /* 6 */
+    case RecolorShape_enum_value:
         RecolorShape_update(self, time_millis);
         break;
-    case XYShape_enum_value: /* 7 */
+    /* 7 */
+    case XYShape_enum_value:
         XYShape_update(self, time_millis);
         break;
     default:
@@ -188,25 +208,32 @@ void Shape_draw_dispatch(void *self)
         return;
     }
     switch (s->tag) {
-    case BitMapShape_enum_value: /* 1 */
+    /* 1 */
+    case BitMapShape_enum_value:
         BitMapShape_draw(self);
         break;
-    case L2RShape_enum_value: /* 2 */
+    /* 2 */
+    case L2RShape_enum_value:
         L2RShape_draw(self);
         break;
-    case ViewportShape_enum_value: /* 3 */
+    /* 3 */
+    case ViewportShape_enum_value:
         ViewportShape_draw(self);
         break;
-    case SwapShape_enum_value: /* 4 */
+    /* 4 */
+    case SwapShape_enum_value:
         SwapShape_draw(self);
         break;
-    case T2BShape_enum_value: /* 5 */
+    /* 5 */
+    case T2BShape_enum_value:
         T2BShape_draw(self);
         break;
-    case RecolorShape_enum_value: /* 6 */
+    /* 6 */
+    case RecolorShape_enum_value:
         RecolorShape_draw(self);
         break;
-    case XYShape_enum_value: /* 7 */
+    /* 7 */
+    case XYShape_enum_value:
         XYShape_draw(self);
         break;
     default:
@@ -228,19 +255,26 @@ int Shape_dirty_dispatch(void *self)
         return 0;
     }
     switch (s->tag) {
-    case BitMapShape_enum_value: /* 1 */
+    /* 1 */
+    case BitMapShape_enum_value:
         return BitMapShape_dirty(self);
-    case L2RShape_enum_value: /* 2 */
+    /* 2 */
+    case L2RShape_enum_value:
         return L2RShape_dirty(self);
-    case ViewportShape_enum_value: /* 3 */
+    /* 3 */
+    case ViewportShape_enum_value:
         return ViewportShape_dirty(self);
-    case SwapShape_enum_value: /* 4 */
+    /* 4 */
+    case SwapShape_enum_value:
         return SwapShape_dirty(self);
-    case T2BShape_enum_value: /* 5 */
+    /* 5 */
+    case T2BShape_enum_value:
         return T2BShape_dirty(self);
-    case RecolorShape_enum_value: /* 6 */
+    /* 6 */
+    case RecolorShape_enum_value:
         return RecolorShape_dirty(self);
-    case XYShape_enum_value: /* 7 */
+    /* 7 */
+    case XYShape_enum_value:
         return XYShape_dirty(self);
     default:
         return 0;
@@ -259,25 +293,32 @@ void Shape_paint_local_dispatch(void *self)
         return;
     }
     switch (s->tag) {
-    case BitMapShape_enum_value: /* 1 */
+    /* 1 */
+    case BitMapShape_enum_value:
         BitMapShape_paint_local(self);
         break;
-    case L2RShape_enum_value: /* 2 */
+    /* 2 */
+    case L2RShape_enum_value:
         L2RShape_paint_local(self);
         break;
-    case ViewportShape_enum_value: /* 3 */
+    /* 3 */
+    case ViewportShape_enum_value:
         ViewportShape_paint_local(self);
         break;
-    case SwapShape_enum_value: /* 4 */
+    /* 4 */
+    case SwapShape_enum_value:
         SwapShape_paint_local(self);
         break;
-    case T2BShape_enum_value: /* 5 */
+    /* 5 */
+    case T2BShape_enum_value:
         T2BShape_paint_local(self);
         break;
-    case RecolorShape_enum_value: /* 6 */
+    /* 6 */
+    case RecolorShape_enum_value:
         RecolorShape_paint_local(self);
         break;
-    case XYShape_enum_value: /* 7 */
+    /* 7 */
+    case XYShape_enum_value:
         XYShape_paint_local(self);
         break;
     default:
@@ -297,25 +338,32 @@ void Shape_paint_screen_dispatch(void *self)
         return;
     }
     switch (s->tag) {
-    case BitMapShape_enum_value: /* 1 */
+    /* 1 */
+    case BitMapShape_enum_value:
         BitMapShape_paint_screen(self);
         break;
-    case L2RShape_enum_value: /* 2 */
+    /* 2 */
+    case L2RShape_enum_value:
         L2RShape_paint_screen(self);
         break;
-    case ViewportShape_enum_value: /* 3 */
+    /* 3 */
+    case ViewportShape_enum_value:
         ViewportShape_paint_screen(self);
         break;
-    case SwapShape_enum_value: /* 4 */
+    /* 4 */
+    case SwapShape_enum_value:
         SwapShape_paint_screen(self);
         break;
-    case T2BShape_enum_value: /* 5 */
+    /* 5 */
+    case T2BShape_enum_value:
         T2BShape_paint_screen(self);
         break;
-    case RecolorShape_enum_value: /* 6 */
+    /* 6 */
+    case RecolorShape_enum_value:
         RecolorShape_paint_screen(self);
         break;
-    case XYShape_enum_value: /* 7 */
+    /* 7 */
+    case XYShape_enum_value:
         XYShape_paint_screen(self);
         break;
     default:
@@ -335,25 +383,32 @@ void Shape_clear_dirty_dispatch(void *self)
         return;
     }
     switch (s->tag) {
-    case BitMapShape_enum_value: /* 1 */
+    /* 1 */
+    case BitMapShape_enum_value:
         BitMapShape_clear_dirty(self);
         break;
-    case L2RShape_enum_value: /* 2 */
+    /* 2 */
+    case L2RShape_enum_value:
         L2RShape_clear_dirty(self);
         break;
-    case ViewportShape_enum_value: /* 3 */
+    /* 3 */
+    case ViewportShape_enum_value:
         ViewportShape_clear_dirty(self);
         break;
-    case SwapShape_enum_value: /* 4 */
+    /* 4 */
+    case SwapShape_enum_value:
         SwapShape_clear_dirty(self);
         break;
-    case T2BShape_enum_value: /* 5 */
+    /* 5 */
+    case T2BShape_enum_value:
         T2BShape_clear_dirty(self);
         break;
-    case RecolorShape_enum_value: /* 6 */
+    /* 6 */
+    case RecolorShape_enum_value:
         RecolorShape_clear_dirty(self);
         break;
-    case XYShape_enum_value: /* 7 */
+    /* 7 */
+    case XYShape_enum_value:
         XYShape_clear_dirty(self);
         break;
     default:
@@ -375,22 +430,28 @@ void ContentShape_update_dispatch(void *self, uint32_t time_millis)
         return;
     }
     switch (s->tag) {
-    case BitMapShape_enum_value: /* 1 */
+    /* 1 */
+    case BitMapShape_enum_value:
         BitMapShape_update(self, time_millis);
         break;
-    case L2RShape_enum_value: /* 2 */
+    /* 2 */
+    case L2RShape_enum_value:
         L2RShape_update(self, time_millis);
         break;
-    case ViewportShape_enum_value: /* 3 */
+    /* 3 */
+    case ViewportShape_enum_value:
         ViewportShape_update(self, time_millis);
         break;
-    case SwapShape_enum_value: /* 4 */
+    /* 4 */
+    case SwapShape_enum_value:
         SwapShape_update(self, time_millis);
         break;
-    case T2BShape_enum_value: /* 5 */
+    /* 5 */
+    case T2BShape_enum_value:
         T2BShape_update(self, time_millis);
         break;
-    case RecolorShape_enum_value: /* 6 */
+    /* 6 */
+    case RecolorShape_enum_value:
         RecolorShape_update(self, time_millis);
         break;
     default:
@@ -411,22 +472,28 @@ void ContentShape_draw_dispatch(void *self)
         return;
     }
     switch (s->tag) {
-    case BitMapShape_enum_value: /* 1 */
+    /* 1 */
+    case BitMapShape_enum_value:
         BitMapShape_draw(self);
         break;
-    case L2RShape_enum_value: /* 2 */
+    /* 2 */
+    case L2RShape_enum_value:
         L2RShape_draw(self);
         break;
-    case ViewportShape_enum_value: /* 3 */
+    /* 3 */
+    case ViewportShape_enum_value:
         ViewportShape_draw(self);
         break;
-    case SwapShape_enum_value: /* 4 */
+    /* 4 */
+    case SwapShape_enum_value:
         SwapShape_draw(self);
         break;
-    case T2BShape_enum_value: /* 5 */
+    /* 5 */
+    case T2BShape_enum_value:
         T2BShape_draw(self);
         break;
-    case RecolorShape_enum_value: /* 6 */
+    /* 6 */
+    case RecolorShape_enum_value:
         RecolorShape_draw(self);
         break;
     default:
@@ -448,17 +515,23 @@ int ContentShape_dirty_dispatch(void *self)
         return 0;
     }
     switch (s->tag) {
-    case BitMapShape_enum_value: /* 1 */
+    /* 1 */
+    case BitMapShape_enum_value:
         return BitMapShape_dirty(self);
-    case L2RShape_enum_value: /* 2 */
+    /* 2 */
+    case L2RShape_enum_value:
         return L2RShape_dirty(self);
-    case ViewportShape_enum_value: /* 3 */
+    /* 3 */
+    case ViewportShape_enum_value:
         return ViewportShape_dirty(self);
-    case SwapShape_enum_value: /* 4 */
+    /* 4 */
+    case SwapShape_enum_value:
         return SwapShape_dirty(self);
-    case T2BShape_enum_value: /* 5 */
+    /* 5 */
+    case T2BShape_enum_value:
         return T2BShape_dirty(self);
-    case RecolorShape_enum_value: /* 6 */
+    /* 6 */
+    case RecolorShape_enum_value:
         return RecolorShape_dirty(self);
     default:
         return 0;
@@ -477,22 +550,28 @@ void ContentShape_paint_local_dispatch(void *self)
         return;
     }
     switch (s->tag) {
-    case BitMapShape_enum_value: /* 1 */
+    /* 1 */
+    case BitMapShape_enum_value:
         BitMapShape_paint_local(self);
         break;
-    case L2RShape_enum_value: /* 2 */
+    /* 2 */
+    case L2RShape_enum_value:
         L2RShape_paint_local(self);
         break;
-    case ViewportShape_enum_value: /* 3 */
+    /* 3 */
+    case ViewportShape_enum_value:
         ViewportShape_paint_local(self);
         break;
-    case SwapShape_enum_value: /* 4 */
+    /* 4 */
+    case SwapShape_enum_value:
         SwapShape_paint_local(self);
         break;
-    case T2BShape_enum_value: /* 5 */
+    /* 5 */
+    case T2BShape_enum_value:
         T2BShape_paint_local(self);
         break;
-    case RecolorShape_enum_value: /* 6 */
+    /* 6 */
+    case RecolorShape_enum_value:
         RecolorShape_paint_local(self);
         break;
     default:
@@ -512,22 +591,28 @@ void ContentShape_paint_screen_dispatch(void *self)
         return;
     }
     switch (s->tag) {
-    case BitMapShape_enum_value: /* 1 */
+    /* 1 */
+    case BitMapShape_enum_value:
         BitMapShape_paint_screen(self);
         break;
-    case L2RShape_enum_value: /* 2 */
+    /* 2 */
+    case L2RShape_enum_value:
         L2RShape_paint_screen(self);
         break;
-    case ViewportShape_enum_value: /* 3 */
+    /* 3 */
+    case ViewportShape_enum_value:
         ViewportShape_paint_screen(self);
         break;
-    case SwapShape_enum_value: /* 4 */
+    /* 4 */
+    case SwapShape_enum_value:
         SwapShape_paint_screen(self);
         break;
-    case T2BShape_enum_value: /* 5 */
+    /* 5 */
+    case T2BShape_enum_value:
         T2BShape_paint_screen(self);
         break;
-    case RecolorShape_enum_value: /* 6 */
+    /* 6 */
+    case RecolorShape_enum_value:
         RecolorShape_paint_screen(self);
         break;
     default:
@@ -547,22 +632,28 @@ void ContentShape_clear_dirty_dispatch(void *self)
         return;
     }
     switch (s->tag) {
-    case BitMapShape_enum_value: /* 1 */
+    /* 1 */
+    case BitMapShape_enum_value:
         BitMapShape_clear_dirty(self);
         break;
-    case L2RShape_enum_value: /* 2 */
+    /* 2 */
+    case L2RShape_enum_value:
         L2RShape_clear_dirty(self);
         break;
-    case ViewportShape_enum_value: /* 3 */
+    /* 3 */
+    case ViewportShape_enum_value:
         ViewportShape_clear_dirty(self);
         break;
-    case SwapShape_enum_value: /* 4 */
+    /* 4 */
+    case SwapShape_enum_value:
         SwapShape_clear_dirty(self);
         break;
-    case T2BShape_enum_value: /* 5 */
+    /* 5 */
+    case T2BShape_enum_value:
         T2BShape_clear_dirty(self);
         break;
-    case RecolorShape_enum_value: /* 6 */
+    /* 6 */
+    case RecolorShape_enum_value:
         RecolorShape_clear_dirty(self);
         break;
     default:
@@ -584,7 +675,8 @@ void XYShape_update_dispatch(void *self, uint32_t time_millis)
         return;
     }
     switch (s->tag) {
-    case XYShape_enum_value: /* 7 */
+    /* 7 */
+    case XYShape_enum_value:
         XYShape_update(self, time_millis);
         break;
     default:
@@ -605,7 +697,8 @@ void XYShape_draw_dispatch(void *self)
         return;
     }
     switch (s->tag) {
-    case XYShape_enum_value: /* 7 */
+    /* 7 */
+    case XYShape_enum_value:
         XYShape_draw(self);
         break;
     default:
@@ -627,7 +720,8 @@ int XYShape_dirty_dispatch(void *self)
         return 0;
     }
     switch (s->tag) {
-    case XYShape_enum_value: /* 7 */
+    /* 7 */
+    case XYShape_enum_value:
         return XYShape_dirty(self);
     default:
         return 0;
@@ -646,7 +740,8 @@ void XYShape_paint_local_dispatch(void *self)
         return;
     }
     switch (s->tag) {
-    case XYShape_enum_value: /* 7 */
+    /* 7 */
+    case XYShape_enum_value:
         XYShape_paint_local(self);
         break;
     default:
@@ -666,7 +761,8 @@ void XYShape_paint_screen_dispatch(void *self)
         return;
     }
     switch (s->tag) {
-    case XYShape_enum_value: /* 7 */
+    /* 7 */
+    case XYShape_enum_value:
         XYShape_paint_screen(self);
         break;
     default:
@@ -686,7 +782,8 @@ void XYShape_clear_dirty_dispatch(void *self)
         return;
     }
     switch (s->tag) {
-    case XYShape_enum_value: /* 7 */
+    /* 7 */
+    case XYShape_enum_value:
         XYShape_clear_dirty(self);
         break;
     default:

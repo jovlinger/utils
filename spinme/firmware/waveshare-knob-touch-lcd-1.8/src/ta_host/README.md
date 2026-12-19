@@ -12,7 +12,7 @@ cd spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host
 HOST=../../../../host
 link() { ln -sfn "$HOST/$1/$2" "$2"; }
 
-rm -f ta_*.c ta_*.h
+rm -f ta_*.c ta_*.h ir_pack66.h *_methods.gen.c dispatch.gen.c
 
 # event/
 for f in ta_event.c ta_event.h ta_event_bodies.gen.h \
@@ -36,8 +36,21 @@ for f in ta_draw_glass.c ta_draw_glass.h ta_draw_update.c ta_draw_update.h \
          ta_shape_draw.c ta_shape_draw.h ta_wire.c ta_wire.h \
          ta_artwork.c ta_artwork.h ta_kv_editor.c ta_kv_editor.h \
          ta_viewport.c ta_viewport.h ta_under_image.c ta_under_image.h \
-         ta_pack66_png.c ta_pack66_png.h ta_glyph_bin.c ta_glyph_bin.h; do
+         ta_pack66_png.c ta_pack66_png.h ta_glyph_bin.c ta_glyph_bin.h \
+         ta_ir_glass.c ta_ir_glass.h; do
   link shape "$f"
+done
+
+# Python-IR generated C + dispatch (static link into nucleus; same units
+# as host DRAW_CORE). Not a TaskActor blob. Base bin is USB-wired only.
+SHAPES=../../../../shapes
+ln -sfn "$SHAPES/lib/ta_shape_dispatch.c" ta_shape_dispatch.c
+ln -sfn "$SHAPES/lib/ta_shape_dispatch.h" ta_shape_dispatch.h
+ln -sfn "$SHAPES/lib/ir_pack66.h" ir_pack66.h
+for f in bitmap_methods.gen.c l2r_methods.gen.c viewport_methods.gen.c \
+         swap_methods.gen.c t2b_methods.gen.c recolor_methods.gen.c \
+         dispatch.gen.c xy_methods.gen.c app_title_methods.gen.c; do
+  ln -sfn "$SHAPES/generated/$f" "$f"
 done
 
 # actor/
@@ -63,3 +76,8 @@ done
 ```
 
 Build with `-DSPINME_TA_DEVICE=1` (see `platformio.ini`) for FreeRTOS sync.
+IR units also get `-DSPINME_IR_HOST` so generated C uses host `ta_pack66_t`.
+
+Delivery path (this WI): **static link** of Python-emitted C into the
+Waveshare nucleus (same `ta_glass_paint` -> `ta_ir_glass_paint` as host
+DRAW_CORE). Not a TaskActor OTA blob. Nucleus updates are USB-wired only.

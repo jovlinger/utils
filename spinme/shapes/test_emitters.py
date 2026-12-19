@@ -232,7 +232,7 @@ class EmitterLayerTests(unittest.TestCase):
         self.assertIn(Shape.emit_dirty_dispatch_c().rstrip(), text)
         for cls, _make, _render, _name, _snips in _FIXTURES:
             tag: int = int(cls.enum_value)
-            self.assertIn(f"case {cls.__name__}_enum_value: /* {tag} */", text)
+            self.assertIn(f"/* {tag} */\n    case {cls.__name__}_enum_value:", text)
 
     def test_generated_method_units_compile(self) -> None:
         files: List[Path] = [

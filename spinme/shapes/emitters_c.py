@@ -11,6 +11,9 @@ ir_content_reject_xy_tag so generated C cannot quietly allow XY-in-L2R.
 dirty_c walks ContentShape.walk_for_dirty vs XYShape.walk_for_dirty.
 Paint 2a: ContentShape_paint_local_dispatch (stay dirty). Paint 2b:
 XYShape_paint_screen_dispatch. Then Shape_clear_dirty_dispatch.
+
+C comment style: put /* ... */ on its own line immediately ahead of the
+statement or declarator it documents (never trailing on the same line).
 """
 
 from __future__ import annotations
@@ -47,8 +50,8 @@ def viewport_update_c(self: Any) -> str:
         " * Window w stands in for period until content_w lives on the struct.\n"
         " * Dirty: cleared on entry, set if ox changed. No bool return.\n"
         " */\n"
-        "#define ViewportShape_enum_value 3  "
         "/* TA_SHAPE_TAG_VIEWPORT; Class.enum_value */\n"
+        "#define ViewportShape_enum_value 3\n"
         "enum {\n"
         "    VIEWPORT_MOTION_NONE = 0,\n"
         "    VIEWPORT_MOTION_LEFT2RIGHT = 1\n"
@@ -81,7 +84,8 @@ def viewport_update_c(self: Any) -> str:
         "    period = (vp->w == 0u) ? 1u : (uint32_t)vp->w;\n"
         "    ox_new = (int16_t)((time_millis / millisperpix) % period);\n"
         "    if (ox_new == vp->ox) {\n"
-        "        return; /* same now => quiet, like did_title=0 */\n"
+        "        /* same now => quiet, like did_title=0 */\n"
+        "        return;\n"
         "    }\n"
         "    vp->ox = ox_new;\n"
         "    vp->dirty = 1;\n"
@@ -102,8 +106,8 @@ def viewport_draw_c(self: Any) -> str:
         " * Dirty is cleared at end of the draw phase.\n"
         " */\n"
         "#ifndef ViewportShape_enum_value\n"
-        "#define ViewportShape_enum_value 3  "
         "/* TA_SHAPE_TAG_VIEWPORT; Class.enum_value */\n"
+        "#define ViewportShape_enum_value 3\n"
         "#endif\n"
         "\n"
         "void ViewportShape_draw(void *self)\n"
@@ -161,8 +165,8 @@ def bitmap_update_c(self: Any) -> str:
         " * Dirty: cleared on entry. No bool return.\n"
         " * ContentShape leaf: not a paint 2b root.\n"
         " */\n"
-        "#define BitMapShape_enum_value 1  "
         "/* TA_SHAPE_TAG_BITMAP; Class.enum_value */\n"
+        "#define BitMapShape_enum_value 1\n"
         "\n"
         "void BitMapShape_update(void *self, uint32_t time_millis)\n"
         "{\n"
@@ -186,8 +190,8 @@ def bitmap_draw_c(self: Any) -> str:
         " * Dirty is cleared at end of the draw phase.\n"
         " */\n"
         "#ifndef BitMapShape_enum_value\n"
-        "#define BitMapShape_enum_value 1  "
         "/* TA_SHAPE_TAG_BITMAP; Class.enum_value */\n"
+        "#define BitMapShape_enum_value 1\n"
         "#endif\n"
         "\n"
         "void BitMapShape_draw(void *self)\n"
@@ -246,8 +250,8 @@ def l2r_update_c(self: Any) -> str:
         " * (assert) if a packed child tag is TA_SHAPE_TAG_XY.\n"
         " * Dirty: cleared on entry. No bool return.\n"
         " */\n"
-        "#define L2RShape_enum_value 2  "
         "/* TA_SHAPE_TAG_L2R; Class.enum_value */\n"
+        "#define L2RShape_enum_value 2\n"
         "\n"
         "void L2RShape_update(void *self, uint32_t time_millis)\n"
         "{\n"
@@ -271,8 +275,8 @@ def l2r_draw_c(self: Any) -> str:
         " * Dirty is cleared at end of the draw phase.\n"
         " */\n"
         "#ifndef L2RShape_enum_value\n"
-        "#define L2RShape_enum_value 2  "
         "/* TA_SHAPE_TAG_L2R; Class.enum_value */\n"
+        "#define L2RShape_enum_value 2\n"
         "#endif\n"
         "\n"
         "void L2RShape_draw(void *self)\n"
@@ -331,8 +335,8 @@ def recolor_update_c(self: Any) -> str:
         " * Static from/to remap: no time-driven field changes.\n"
         " * Dirty: cleared on entry. No bool return.\n"
         " */\n"
-        "#define RecolorShape_enum_value 6  "
         "/* TA_SHAPE_TAG_RECOLOR; Class.enum_value */\n"
+        "#define RecolorShape_enum_value 6\n"
         "\n"
         "void RecolorShape_update(void *self, uint32_t time_millis)\n"
         "{\n"
@@ -357,8 +361,8 @@ def recolor_draw_c(self: Any) -> str:
         " * Dirty is cleared at end of the draw phase.\n"
         " */\n"
         "#ifndef RecolorShape_enum_value\n"
-        "#define RecolorShape_enum_value 6  "
         "/* TA_SHAPE_TAG_RECOLOR; Class.enum_value */\n"
+        "#define RecolorShape_enum_value 6\n"
         "#endif\n"
         "\n"
         "void RecolorShape_draw(void *self)\n"
@@ -416,8 +420,8 @@ def swap_update_c(self: Any) -> str:
         " * Static active index: no time-driven field changes.\n"
         " * Dirty: cleared on entry. No bool return.\n"
         " */\n"
-        "#define SwapShape_enum_value 4  "
         "/* TA_SHAPE_TAG_SWAP; Class.enum_value */\n"
+        "#define SwapShape_enum_value 4\n"
         "\n"
         "void SwapShape_update(void *self, uint32_t time_millis)\n"
         "{\n"
@@ -442,8 +446,8 @@ def swap_draw_c(self: Any) -> str:
         " * Dirty is cleared at end of the draw phase.\n"
         " */\n"
         "#ifndef SwapShape_enum_value\n"
-        "#define SwapShape_enum_value 4  "
         "/* TA_SHAPE_TAG_SWAP; Class.enum_value */\n"
+        "#define SwapShape_enum_value 4\n"
         "#endif\n"
         "\n"
         "void SwapShape_draw(void *self)\n"
@@ -475,8 +479,8 @@ def swap_dirty_c(self: Any) -> str:
         " * Recurses via ContentShape_dirty_dispatch (walk_for_dirty).\n"
         " */\n"
         f"#ifndef {enum}\n"
-        f"#define {enum} {int(type(self).enum_value)}  "
         "/* Class.enum_value */\n"
+        f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
         f"int {fn}(void *self)\n"
@@ -535,8 +539,8 @@ def t2b_update_c(self: Any) -> str:
         " * Static child stack: no time-driven field changes.\n"
         " * Dirty: cleared on entry. No bool return.\n"
         " */\n"
-        "#define T2BShape_enum_value 5  "
         "/* TA_SHAPE_TAG_T2B; Class.enum_value */\n"
+        "#define T2BShape_enum_value 5\n"
         "\n"
         "void T2BShape_update(void *self, uint32_t time_millis)\n"
         "{\n"
@@ -561,8 +565,8 @@ def t2b_draw_c(self: Any) -> str:
         " * Dirty is cleared at end of the draw phase.\n"
         " */\n"
         "#ifndef T2BShape_enum_value\n"
-        "#define T2BShape_enum_value 5  "
         "/* TA_SHAPE_TAG_T2B; Class.enum_value */\n"
+        "#define T2BShape_enum_value 5\n"
         "#endif\n"
         "\n"
         "void T2BShape_draw(void *self)\n"
@@ -622,8 +626,8 @@ def xy_update_c(self: Any) -> str:
         " * IR tag 7; not TA_SD_TAG_XY=3.\n"
         " * Dirty: cleared on entry. No bool return.\n"
         " */\n"
-        f"#define XYShape_enum_value {TA_SHAPE_TAG_XY}  "
         "/* TA_SHAPE_TAG_XY; Class.enum_value */\n"
+        f"#define XYShape_enum_value {TA_SHAPE_TAG_XY}\n"
         "\n"
         "void XYShape_update(void *self, uint32_t time_millis)\n"
         "{\n"
@@ -652,8 +656,8 @@ def xy_draw_c(self: Any) -> str:
         " * Dirty is cleared at end of the draw phase.\n"
         " */\n"
         "#ifndef XYShape_enum_value\n"
-        f"#define XYShape_enum_value {TA_SHAPE_TAG_XY}  "
         "/* TA_SHAPE_TAG_XY; Class.enum_value */\n"
+        f"#define XYShape_enum_value {TA_SHAPE_TAG_XY}\n"
         "#endif\n"
         "\n"
         "void XYShape_draw(void *self)\n"
@@ -711,8 +715,8 @@ def _leaf_dirty_c(self: Any) -> str:
         " * Target 1.5: leaf reads the dirty bit.\n"
         " */\n"
         f"#ifndef {enum}\n"
-        f"#define {enum} {int(type(self).enum_value)}  "
         "/* Class.enum_value */\n"
+        f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
         f"int {fn}(void *self)\n"
@@ -741,8 +745,8 @@ def _one_child_dirty_c(self: Any, *, kind: str) -> str:
         " * Recurses via ContentShape_dirty_dispatch (walk_for_dirty).\n"
         " */\n"
         f"#ifndef {enum}\n"
-        f"#define {enum} {int(type(self).enum_value)}  "
         "/* Class.enum_value */\n"
+        f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
         f"int {fn}(void *self)\n"
@@ -775,8 +779,8 @@ def _pack_dirty_c(self: Any, *, kind: str) -> str:
         " * Recurses via ir_pack_any_dirty -> ContentShape_dirty_dispatch.\n"
         " */\n"
         f"#ifndef {enum}\n"
-        f"#define {enum} {int(type(self).enum_value)}  "
         "/* Class.enum_value */\n"
+        f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
         f"int {fn}(void *self)\n"
@@ -807,8 +811,8 @@ def _leaf_paint_local_c(self: Any) -> str:
         " * Skip if not dirty. Local pixmap bake. Stay dirty.\n"
         " */\n"
         f"#ifndef {enum}\n"
-        f"#define {enum} {int(type(self).enum_value)}  "
         "/* Class.enum_value */\n"
+        f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
         f"void {fn}(void *self)\n"
@@ -845,8 +849,8 @@ def _one_child_paint_local_c(self: Any, *, kind: str) -> str:
         f" * Paint 2a: {kind} recurse one ContentShape child. Stay dirty.\n"
         " */\n"
         f"#ifndef {enum}\n"
-        f"#define {enum} {int(type(self).enum_value)}  "
         "/* Class.enum_value */\n"
+        f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
         f"void {fn}(void *self)\n"
@@ -880,8 +884,8 @@ def _pack_paint_local_c(self: Any, *, kind: str) -> str:
         f" * Paint 2a: {kind} packed ContentShape idxs. Stay dirty.\n"
         " */\n"
         f"#ifndef {enum}\n"
-        f"#define {enum} {int(type(self).enum_value)}  "
         "/* Class.enum_value */\n"
+        f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
         f"void {fn}(void *self)\n"
@@ -913,8 +917,8 @@ def _swap_paint_local_c(self: Any) -> str:
         " * Paint 2a: Swap follows the selected child. Stay dirty.\n"
         " */\n"
         f"#ifndef {enum}\n"
-        f"#define {enum} {int(type(self).enum_value)}  "
         "/* Class.enum_value */\n"
+        f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
         f"void {fn}(void *self)\n"
@@ -964,8 +968,8 @@ def _xy_paint_screen_c(self: Any) -> str:
         " * Paint 2b: only XYShape writes the panel. Stay dirty until clear.\n"
         " */\n"
         f"#ifndef {enum}\n"
-        f"#define {enum} {int(type(self).enum_value)}  "
         "/* Class.enum_value */\n"
+        f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
         f"void {fn}(void *self)\n"
@@ -992,8 +996,8 @@ def _leaf_clear_dirty_c(self: Any) -> str:
     return (
         f"/* {fn} -- 1:1 with Python {name}.clear_dirty (leaf). */\n"
         f"#ifndef {enum}\n"
-        f"#define {enum} {int(type(self).enum_value)}  "
         "/* Class.enum_value */\n"
+        f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
         f"void {fn}(void *self)\n"
@@ -1020,8 +1024,8 @@ def _one_child_clear_dirty_c(self: Any, *, kind: str) -> str:
         f" * After paint 2b: {kind} child then own bit.\n"
         " */\n"
         f"#ifndef {enum}\n"
-        f"#define {enum} {int(type(self).enum_value)}  "
         "/* Class.enum_value */\n"
+        f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
         f"void {fn}(void *self)\n"
@@ -1050,8 +1054,8 @@ def _pack_clear_dirty_c(self: Any, *, kind: str) -> str:
         f" * After paint 2b: {kind} packed children then own bit.\n"
         " */\n"
         f"#ifndef {enum}\n"
-        f"#define {enum} {int(type(self).enum_value)}  "
         "/* Class.enum_value */\n"
+        f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
         f"void {fn}(void *self)\n"
@@ -1078,8 +1082,8 @@ def _swap_clear_dirty_c(self: Any) -> str:
         " * Selected child only (idle children keep dirty).\n"
         " */\n"
         f"#ifndef {enum}\n"
-        f"#define {enum} {int(type(self).enum_value)}  "
         "/* Class.enum_value */\n"
+        f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
         f"void {fn}(void *self)\n"
@@ -1104,8 +1108,8 @@ def _enum_define(leaf: Type[Any]) -> str:
     value: int = int(leaf.enum_value)
     return (
         f"#ifndef {name}_enum_value\n"
-        f"#define {name}_enum_value {value}  "
         f"/* Class.enum_value */\n"
+        f"#define {name}_enum_value {value}\n"
         f"#endif\n"
     )
 
@@ -1152,7 +1156,7 @@ def emit_content_reject_c(cls: Type[Any]) -> str:
     for leaf in ContentShape.walk_registered():
         name = leaf.__name__
         value = int(leaf.enum_value)
-        content_cases.append(f"    case {name}_enum_value: /* {value} */")
+        content_cases.append(f"    /* {value} */\n    case {name}_enum_value:")
     cases_body = "\n".join(content_cases) if content_cases else "    /* none */"
     _ = cls
     return (
@@ -1204,7 +1208,8 @@ def emit_update_dispatch_c(cls: Type[Any]) -> str:
         update_name = str(leaf.c_update_name)
         value = int(leaf.enum_value)
         cases.append(
-            f"    case {name}_enum_value: /* {value} */\n"
+            f"    /* {value} */\n"
+            f"    case {name}_enum_value:\n"
             f"        {update_name}(self, time_millis);\n"
             f"        break;"
         )
@@ -1249,7 +1254,8 @@ def emit_draw_dispatch_c(cls: Type[Any]) -> str:
         draw_name = str(leaf.c_draw_name)
         value = int(leaf.enum_value)
         cases.append(
-            f"    case {name}_enum_value: /* {value} */\n"
+            f"    /* {value} */\n"
+            f"    case {name}_enum_value:\n"
             f"        {draw_name}(self);\n"
             f"        break;"
         )
@@ -1292,7 +1298,8 @@ def emit_dirty_dispatch_c(cls: Type[Any]) -> str:
         dirty_name = str(leaf.c_dirty_name)
         value = int(leaf.enum_value)
         cases.append(
-            f"    case {name}_enum_value: /* {value} */\n"
+            f"    /* {value} */\n"
+            f"    case {name}_enum_value:\n"
             f"        return {dirty_name}(self);"
         )
     body: str = "\n".join(cases) if cases else "    /* no registered shape classes */"
@@ -1404,7 +1411,8 @@ def _emit_void_tag_dispatch_c(
         callee = str(getattr(leaf, attr))
         value = int(leaf.enum_value)
         cases.append(
-            f"    case {name}_enum_value: /* {value} */\n"
+            f"    /* {value} */\n"
+            f"    case {name}_enum_value:\n"
             f"        {callee}(self);\n"
             f"        break;"
         )

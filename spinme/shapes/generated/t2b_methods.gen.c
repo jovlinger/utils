@@ -4,9 +4,8 @@
  * cleared at end of paint (2a stays dirty; 2b then clear_dirty).
  * Update does not return bool. Draw has no time_millis.
  * Target paint: paint_local (2a) / paint_screen (2b XY only).
- * Host/shape remains C authority until the twin lands;
- * host Makefile compiles this under build/ir_shapes; firmware still
- * uses host/shape until the twin replaces it. */
+ * Linked into host DRAW_CORE and firmware ta_host (static).
+ * ir_shapes remains smoke; product pixels still phase1/phase2. */
 
 #include <stdint.h>
 #include <stddef.h>
@@ -18,16 +17,22 @@
  * Table slot: 10-bit idx, TA_SHAPE_MAX=1024 TA_SD_SLOTS=1024.
  */
 typedef struct T2BShape_struct {
-    uint8_t tag;           /* TA_SHAPE_TAG_T2B = 5; Class.enum_value */
+    /* TA_SHAPE_TAG_T2B = 5; Class.enum_value */
+    uint8_t tag;
     uint8_t dirty;
     uint16_t w;
     uint16_t h;
-    ta_pack66_t *pixels;   /* bake target; may be NULL */
-    const uint32_t *pack;  /* ContentShape idxs; XY rejected */
-    const int8_t *kernings; /* signed vertical gap after item */
+    /* bake target; may be NULL */
+    ta_pack66_t *pixels;
+    /* ContentShape idxs; XY rejected */
+    const uint32_t *pack;
+    /* signed vertical gap after item */
+    const int8_t *kernings;
     size_t n_items;
-    uint8_t justify;       /* TA_T2B_JUSTIFY_* */
-    uint16_t radius;       /* 0 = off; circle-edge LEFT/RIGHT */
+    /* TA_T2B_JUSTIFY_* */
+    uint8_t justify;
+    /* 0 = off; circle-edge LEFT/RIGHT */
+    uint16_t radius;
     int16_t circle_cx;
     int16_t circle_cy;
 } T2BShape_struct;
@@ -39,7 +44,8 @@ typedef struct T2BShape_struct {
  * Static child stack: no time-driven field changes.
  * Dirty: cleared on entry. No bool return.
  */
-#define T2BShape_enum_value 5  /* TA_SHAPE_TAG_T2B; Class.enum_value */
+/* TA_SHAPE_TAG_T2B; Class.enum_value */
+#define T2BShape_enum_value 5
 
 void T2BShape_update(void *self, uint32_t time_millis)
 {
@@ -59,7 +65,8 @@ void T2BShape_update(void *self, uint32_t time_millis)
  * Dirty is cleared at end of the draw phase.
  */
 #ifndef T2BShape_enum_value
-#define T2BShape_enum_value 5  /* TA_SHAPE_TAG_T2B; Class.enum_value */
+/* TA_SHAPE_TAG_T2B; Class.enum_value */
+#define T2BShape_enum_value 5
 #endif
 
 void T2BShape_draw(void *self)
@@ -79,7 +86,8 @@ void T2BShape_draw(void *self)
  * Recurses via ir_pack_any_dirty -> ContentShape_dirty_dispatch.
  */
 #ifndef T2BShape_enum_value
-#define T2BShape_enum_value 5  /* Class.enum_value */
+/* Class.enum_value */
+#define T2BShape_enum_value 5
 #endif
 
 int T2BShape_dirty(void *self)
@@ -100,7 +108,8 @@ int T2BShape_dirty(void *self)
  * Paint 2a: T2B packed ContentShape idxs. Stay dirty.
  */
 #ifndef T2BShape_enum_value
-#define T2BShape_enum_value 5  /* Class.enum_value */
+/* Class.enum_value */
+#define T2BShape_enum_value 5
 #endif
 
 void T2BShape_paint_local(void *self)
@@ -130,7 +139,8 @@ void T2BShape_paint_screen(void *self)
  * After paint 2b: T2B packed children then own bit.
  */
 #ifndef T2BShape_enum_value
-#define T2BShape_enum_value 5  /* Class.enum_value */
+/* Class.enum_value */
+#define T2BShape_enum_value 5
 #endif
 
 void T2BShape_clear_dirty(void *self)

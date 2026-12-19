@@ -1,0 +1,1 @@
+../../../../shapes/generated/bitmap_methods.gen.c

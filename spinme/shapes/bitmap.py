@@ -58,12 +58,13 @@ class BitMapShape(ContentShape):
             f"TA_SD_SLOTS={TA_SD_SLOTS}.\n"
             " */\n"
             "typedef struct BitMapShape_struct {\n"
-            "    uint8_t tag;           /* TA_SHAPE_TAG_BITMAP = 1; "
-            "Class.enum_value */\n"
+            "    /* TA_SHAPE_TAG_BITMAP = 1; Class.enum_value */\n"
+            "    uint8_t tag;\n"
             "    uint8_t dirty;\n"
             "    uint16_t w;\n"
             "    uint16_t h;\n"
-            "    ta_pack66_t *pixels;   /* w*h pack66; table-owned */\n"
+            "    /* w*h pack66; table-owned */\n"
+            "    ta_pack66_t *pixels;\n"
             "} BitMapShape_struct;\n"
         )
 

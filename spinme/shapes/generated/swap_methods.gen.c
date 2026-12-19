@@ -4,9 +4,8 @@
  * cleared at end of paint (2a stays dirty; 2b then clear_dirty).
  * Update does not return bool. Draw has no time_millis.
  * Target paint: paint_local (2a) / paint_screen (2b XY only).
- * Host/shape remains C authority until the twin lands;
- * host Makefile compiles this under build/ir_shapes; firmware still
- * uses host/shape until the twin replaces it. */
+ * Linked into host DRAW_CORE and firmware ta_host (static).
+ * ir_shapes remains smoke; product pixels still phase1/phase2. */
 
 #include <stdint.h>
 #include <stddef.h>
@@ -18,14 +17,17 @@
  * Table slot: 10-bit idx, TA_SHAPE_MAX=1024 TA_SD_SLOTS=1024.
  */
 typedef struct SwapShape_struct {
-    uint8_t tag;           /* TA_SHAPE_TAG_SWAP = 4; Class.enum_value */
+    /* TA_SHAPE_TAG_SWAP = 4; Class.enum_value */
+    uint8_t tag;
     uint8_t dirty;
     uint16_t w;
     uint16_t h;
-    ta_pack66_t *pixels;   /* aliased to active child after bind */
+    /* aliased to active child after bind */
+    ta_pack66_t *pixels;
     unsigned n;
     unsigned active;
-    unsigned child_idx[8];  /* ContentShape; XY rejected */
+    /* ContentShape; XY rejected */
+    unsigned child_idx[8];
 } SwapShape_struct;
 
 /* SwapShape_update -- 1:1 with Python SwapShape.update.
@@ -35,7 +37,8 @@ typedef struct SwapShape_struct {
  * Static active index: no time-driven field changes.
  * Dirty: cleared on entry. No bool return.
  */
-#define SwapShape_enum_value 4  /* TA_SHAPE_TAG_SWAP; Class.enum_value */
+/* TA_SHAPE_TAG_SWAP; Class.enum_value */
+#define SwapShape_enum_value 4
 
 void SwapShape_update(void *self, uint32_t time_millis)
 {
@@ -55,7 +58,8 @@ void SwapShape_update(void *self, uint32_t time_millis)
  * Dirty is cleared at end of the draw phase.
  */
 #ifndef SwapShape_enum_value
-#define SwapShape_enum_value 4  /* TA_SHAPE_TAG_SWAP; Class.enum_value */
+/* TA_SHAPE_TAG_SWAP; Class.enum_value */
+#define SwapShape_enum_value 4
 #endif
 
 void SwapShape_draw(void *self)
@@ -75,7 +79,8 @@ void SwapShape_draw(void *self)
  * Recurses via ContentShape_dirty_dispatch (walk_for_dirty).
  */
 #ifndef SwapShape_enum_value
-#define SwapShape_enum_value 4  /* Class.enum_value */
+/* Class.enum_value */
+#define SwapShape_enum_value 4
 #endif
 
 int SwapShape_dirty(void *self)
@@ -99,7 +104,8 @@ int SwapShape_dirty(void *self)
  * Paint 2a: Swap follows the selected child. Stay dirty.
  */
 #ifndef SwapShape_enum_value
-#define SwapShape_enum_value 4  /* Class.enum_value */
+/* Class.enum_value */
+#define SwapShape_enum_value 4
 #endif
 
 void SwapShape_paint_local(void *self)
@@ -131,7 +137,8 @@ void SwapShape_paint_screen(void *self)
  * Selected child only (idle children keep dirty).
  */
 #ifndef SwapShape_enum_value
-#define SwapShape_enum_value 4  /* Class.enum_value */
+/* Class.enum_value */
+#define SwapShape_enum_value 4
 #endif
 
 void SwapShape_clear_dirty(void *self)

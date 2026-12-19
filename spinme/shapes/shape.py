@@ -344,7 +344,8 @@ class Shape:
             " * paint 2b. See ir_content_reject_xy_tag.\n"
             " */\n"
             "typedef struct Shape_struct {\n"
-            "    uint8_t tag;   /* Class.enum_value / TA_SHAPE_TAG_* */\n"
+            "    /* Class.enum_value / TA_SHAPE_TAG_* */\n"
+            "    uint8_t tag;\n"
             "    uint8_t dirty;\n"
             "} Shape_struct;\n"
         )

@@ -13,8 +13,8 @@ contract; the sections below are what ships today. Sibling docs:
 host `DRAW_CORE`; `ta_glass_paint` calls `ta_ir_glass_paint` (ContentShape
 2a + XYShape 2b + clear). IR 2b is a stub: panel pixels still come from
 phase1/phase2. `ir_shapes` remains a compile/smoke binary. Firmware
-`ta_host` does not yet link IR (`todo:7a76d309` objid:005e). Events SoT
-remains `taskevent/`.
+`ta_host` static-links the same IR units (`todo:7a76d309` objid:005e; USB
+nucleus). Events SoT remains `taskevent/`.
 
 Shape generation table: `TA_SHAPE_MAX` 1024 (`ta_uilayout.h`). Display list
 cap: `TA_UILAYOUT_MAX` 64. **As-built:** UILayouts (plus chrome
@@ -829,7 +829,7 @@ From [`../PLAN.md`](../PLAN.md). These are **not** as-built unless noted.
 | Granular RLC bands | Optional XY/RLC test APIs; product uses bounding-rect `push_rect` | **As-built** (`todo:15ee6723` done); further RLC API delete optional |
 | HW 2D accel seam | ESP32-P4 PPA fill/blend/SRM under Draw without pack66 rewrite | Research ticket `todo:1fbcad87` (groom); not in host yet |
 | Delete retired paint | Drop `retired/uimk2_paint/` / optionally `uimk2/` | Needs explicit delete OK |
-| Target paint assembly (above) | update / dirty / paint 2a-2b; XY-only screen | IR 2a/2b linked into host DRAW_CORE (`todo:7a76d309` objid:005d `ta_ir_glass_paint`). Product pixels still phase1/phase2; firmware link is objid:005e |
+| Target paint assembly (above) | update / dirty / paint 2a-2b; XY-only screen | IR 2a/2b linked into host DRAW_CORE and firmware `ta_host` (`todo:7a76d309` objid:005d/005e `ta_ir_glass_paint`). Product pixels still phase1/phase2 |
 
 Permanent non-goals (PLAN + host-map): LVGL; Gaussian calm (Q8 only);
 function pointers on shapes or events.

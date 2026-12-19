@@ -6,7 +6,8 @@
  *
  * Product pixels still come from ta_draw_phase1/phase2 until cutover.
  * This file makes ta_glass_paint call into linked IR every paint so
- * ir_shapes is no longer the sole land. Firmware link is a later WI.
+ * ir_shapes is no longer the sole land. Firmware ta_host static-links
+ * the same units (USB nucleus).
  */
 #ifndef TA_IR_GLASS_H
 #define TA_IR_GLASS_H

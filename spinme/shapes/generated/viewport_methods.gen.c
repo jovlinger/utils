@@ -4,9 +4,8 @@
  * cleared at end of paint (2a stays dirty; 2b then clear_dirty).
  * Update does not return bool. Draw has no time_millis.
  * Target paint: paint_local (2a) / paint_screen (2b XY only).
- * Host/shape remains C authority until the twin lands;
- * host Makefile compiles this under build/ir_shapes; firmware still
- * uses host/shape until the twin replaces it. */
+ * Linked into host DRAW_CORE and firmware ta_host (static).
+ * ir_shapes remains smoke; product pixels still phase1/phase2. */
 
 #include <stdint.h>
 #include <stddef.h>
@@ -20,16 +19,22 @@
  * Table slot: 10-bit idx, TA_SHAPE_MAX=1024 TA_SD_SLOTS=1024.
  */
 typedef struct ViewportShape_struct {
-    uint8_t tag;           /* TA_SHAPE_TAG_VIEWPORT = 3; Class.enum_value */
+    /* TA_SHAPE_TAG_VIEWPORT = 3; Class.enum_value */
+    uint8_t tag;
     uint8_t dirty;
-    uint16_t w;            /* window width */
+    /* window width */
+    uint16_t w;
     uint16_t h;
-    ta_pack66_t *pixels;   /* window bake target; table-owned */
-    unsigned child_idx;    /* 10-bit ContentShape idx; TA_SD_REF_BITS */
+    /* window bake target; table-owned */
+    ta_pack66_t *pixels;
+    /* 10-bit ContentShape idx; TA_SD_REF_BITS */
+    unsigned child_idx;
     int16_t ox;
     int16_t oy;
-    uint8_t motion;        /* IR; LEFT2RIGHT = product title ox */
-    uint32_t millisperpix; /* IR; product analog scroll_ms/scroll_step_px */
+    /* IR; LEFT2RIGHT = product title ox */
+    uint8_t motion;
+    /* IR; product analog scroll_ms/scroll_step_px */
+    uint32_t millisperpix;
 } ViewportShape_struct;
 
 /* ViewportShape_update -- 1:1 with Python ViewportShape.update.
@@ -42,7 +47,8 @@ typedef struct ViewportShape_struct {
  * Window w stands in for period until content_w lives on the struct.
  * Dirty: cleared on entry, set if ox changed. No bool return.
  */
-#define ViewportShape_enum_value 3  /* TA_SHAPE_TAG_VIEWPORT; Class.enum_value */
+/* TA_SHAPE_TAG_VIEWPORT; Class.enum_value */
+#define ViewportShape_enum_value 3
 enum {
     VIEWPORT_MOTION_NONE = 0,
     VIEWPORT_MOTION_LEFT2RIGHT = 1
@@ -73,7 +79,8 @@ void ViewportShape_update(void *self, uint32_t time_millis)
     period = (vp->w == 0u) ? 1u : (uint32_t)vp->w;
     ox_new = (int16_t)((time_millis / millisperpix) % period);
     if (ox_new == vp->ox) {
-        return; /* same now => quiet, like did_title=0 */
+        /* same now => quiet, like did_title=0 */
+        return;
     }
     vp->ox = ox_new;
     vp->dirty = 1;
@@ -86,7 +93,8 @@ void ViewportShape_update(void *self, uint32_t time_millis)
  * Dirty is cleared at end of the draw phase.
  */
 #ifndef ViewportShape_enum_value
-#define ViewportShape_enum_value 3  /* TA_SHAPE_TAG_VIEWPORT; Class.enum_value */
+/* TA_SHAPE_TAG_VIEWPORT; Class.enum_value */
+#define ViewportShape_enum_value 3
 #endif
 
 void ViewportShape_draw(void *self)
@@ -106,7 +114,8 @@ void ViewportShape_draw(void *self)
  * Recurses via ContentShape_dirty_dispatch (walk_for_dirty).
  */
 #ifndef ViewportShape_enum_value
-#define ViewportShape_enum_value 3  /* Class.enum_value */
+/* Class.enum_value */
+#define ViewportShape_enum_value 3
 #endif
 
 int ViewportShape_dirty(void *self)
@@ -127,7 +136,8 @@ int ViewportShape_dirty(void *self)
  * Paint 2a: Viewport recurse one ContentShape child. Stay dirty.
  */
 #ifndef ViewportShape_enum_value
-#define ViewportShape_enum_value 3  /* Class.enum_value */
+/* Class.enum_value */
+#define ViewportShape_enum_value 3
 #endif
 
 void ViewportShape_paint_local(void *self)
@@ -157,7 +167,8 @@ void ViewportShape_paint_screen(void *self)
  * After paint 2b: Viewport child then own bit.
  */
 #ifndef ViewportShape_enum_value
-#define ViewportShape_enum_value 3  /* Class.enum_value */
+/* Class.enum_value */
+#define ViewportShape_enum_value 3
 #endif
 
 void ViewportShape_clear_dirty(void *self)

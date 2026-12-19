@@ -13,10 +13,7 @@
 #include "ta_viewport.h"
 #include "ta_wire.h"
 #include "ta_ws_ui.h"
-
-#if !defined(SPINME_TA_DEVICE)
 #include "ta_ir_glass.h"
-#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -967,11 +964,10 @@ int ta_glass_paint(void) {
     if (!g.lit) {
         return 0; /* dark glass: keep dirty for the wake paint */
     }
-#if !defined(SPINME_TA_DEVICE)
     /* Linked IR: ContentShape 2a + XYShape 2b + clear. Stub screen does
-     * not write the panel; phase1/phase2 still own product pixels. */
+     * not write the panel; phase1/phase2 still own product pixels.
+     * Host DRAW_CORE and firmware ta_host both static-link the same units. */
     (void)ta_ir_glass_paint();
-#endif
     /* Non-zero SwapShape page: one full-panel child, not follow chrome. */
     if (g.swap.active != 0) {
         const ta_shape_bitmap_t *hdr;

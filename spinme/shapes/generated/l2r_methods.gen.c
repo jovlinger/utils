@@ -4,9 +4,8 @@
  * cleared at end of paint (2a stays dirty; 2b then clear_dirty).
  * Update does not return bool. Draw has no time_millis.
  * Target paint: paint_local (2a) / paint_screen (2b XY only).
- * Host/shape remains C authority until the twin lands;
- * host Makefile compiles this under build/ir_shapes; firmware still
- * uses host/shape until the twin replaces it. */
+ * Linked into host DRAW_CORE and firmware ta_host (static).
+ * ir_shapes remains smoke; product pixels still phase1/phase2. */
 
 #include <stdint.h>
 #include <stddef.h>
@@ -18,14 +17,19 @@
  * Table slot: 10-bit idx, TA_SHAPE_MAX=1024 TA_SD_SLOTS=1024.
  */
 typedef struct L2RShape_struct {
-    uint8_t tag;           /* TA_SHAPE_TAG_L2R = 2; Class.enum_value */
+    /* TA_SHAPE_TAG_L2R = 2; Class.enum_value */
+    uint8_t tag;
     uint8_t dirty;
     uint16_t w;
     uint16_t h;
-    ta_pack66_t *pixels;   /* optional bake; may be NULL */
-    const uint32_t *pack;  /* ContentShape idxs; XY rejected */
-    const int8_t *kernings; /* signed int8 per unpacked item */
-    size_t n_items;        /* unpacked count (excl terminator) */
+    /* optional bake; may be NULL */
+    ta_pack66_t *pixels;
+    /* ContentShape idxs; XY rejected */
+    const uint32_t *pack;
+    /* signed int8 per unpacked item */
+    const int8_t *kernings;
+    /* unpacked count (excl terminator) */
+    size_t n_items;
 } L2RShape_struct;
 
 /* L2RShape_update -- 1:1 with Python L2RShape.update.
@@ -37,7 +41,8 @@ typedef struct L2RShape_struct {
  * (assert) if a packed child tag is TA_SHAPE_TAG_XY.
  * Dirty: cleared on entry. No bool return.
  */
-#define L2RShape_enum_value 2  /* TA_SHAPE_TAG_L2R; Class.enum_value */
+/* TA_SHAPE_TAG_L2R; Class.enum_value */
+#define L2RShape_enum_value 2
 
 void L2RShape_update(void *self, uint32_t time_millis)
 {
@@ -56,7 +61,8 @@ void L2RShape_update(void *self, uint32_t time_millis)
  * Dirty is cleared at end of the draw phase.
  */
 #ifndef L2RShape_enum_value
-#define L2RShape_enum_value 2  /* TA_SHAPE_TAG_L2R; Class.enum_value */
+/* TA_SHAPE_TAG_L2R; Class.enum_value */
+#define L2RShape_enum_value 2
 #endif
 
 void L2RShape_draw(void *self)
@@ -76,7 +82,8 @@ void L2RShape_draw(void *self)
  * Recurses via ir_pack_any_dirty -> ContentShape_dirty_dispatch.
  */
 #ifndef L2RShape_enum_value
-#define L2RShape_enum_value 2  /* Class.enum_value */
+/* Class.enum_value */
+#define L2RShape_enum_value 2
 #endif
 
 int L2RShape_dirty(void *self)
@@ -97,7 +104,8 @@ int L2RShape_dirty(void *self)
  * Paint 2a: L2R packed ContentShape idxs. Stay dirty.
  */
 #ifndef L2RShape_enum_value
-#define L2RShape_enum_value 2  /* Class.enum_value */
+/* Class.enum_value */
+#define L2RShape_enum_value 2
 #endif
 
 void L2RShape_paint_local(void *self)
@@ -127,7 +135,8 @@ void L2RShape_paint_screen(void *self)
  * After paint 2b: L2R packed children then own bit.
  */
 #ifndef L2RShape_enum_value
-#define L2RShape_enum_value 2  /* Class.enum_value */
+/* Class.enum_value */
+#define L2RShape_enum_value 2
 #endif
 
 void L2RShape_clear_dirty(void *self)

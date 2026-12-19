@@ -4,9 +4,8 @@
  * cleared at end of paint (2a stays dirty; 2b then clear_dirty).
  * Update does not return bool. Draw has no time_millis.
  * Target paint: paint_local (2a) / paint_screen (2b XY only).
- * Host/shape remains C authority until the twin lands;
- * host Makefile compiles this under build/ir_shapes; firmware still
- * uses host/shape until the twin replaces it. */
+ * Linked into host DRAW_CORE and firmware ta_host (static).
+ * ir_shapes remains smoke; product pixels still phase1/phase2. */
 
 #include <stdint.h>
 #include <stddef.h>
@@ -22,15 +21,20 @@
  * Table slot: 10-bit idx, TA_SHAPE_MAX=1024 TA_SD_SLOTS=1024.
  */
 typedef struct XYShape_struct {
-    uint8_t tag;           /* TA_SHAPE_TAG_XY = 7; Class.enum_value */
+    /* TA_SHAPE_TAG_XY = 7; Class.enum_value */
+    uint8_t tag;
     uint8_t dirty;
-    int16_t x;             /* panel origin */
+    /* panel origin */
+    int16_t x;
     int16_t y;
     uint16_t w;
     uint16_t h;
-    ta_pack66_t *pixels;   /* optional; share stub may alias child */
-    unsigned child_idx;    /* 10-bit ContentShape idx */
-    uint8_t share_child_pixmap; /* stub: 1 aliases child pixels */
+    /* optional; share stub may alias child */
+    ta_pack66_t *pixels;
+    /* 10-bit ContentShape idx */
+    unsigned child_idx;
+    /* stub: 1 aliases child pixels */
+    uint8_t share_child_pixmap;
 } XYShape_struct;
 
 /* XYShape_update -- 1:1 with Python XYShape.update.
@@ -42,7 +46,8 @@ typedef struct XYShape_struct {
  * IR tag 7; not TA_SD_TAG_XY=3.
  * Dirty: cleared on entry. No bool return.
  */
-#define XYShape_enum_value 7  /* TA_SHAPE_TAG_XY; Class.enum_value */
+/* TA_SHAPE_TAG_XY; Class.enum_value */
+#define XYShape_enum_value 7
 
 void XYShape_update(void *self, uint32_t time_millis)
 {
@@ -63,7 +68,8 @@ void XYShape_update(void *self, uint32_t time_millis)
  * Dirty is cleared at end of the draw phase.
  */
 #ifndef XYShape_enum_value
-#define XYShape_enum_value 7  /* TA_SHAPE_TAG_XY; Class.enum_value */
+/* TA_SHAPE_TAG_XY; Class.enum_value */
+#define XYShape_enum_value 7
 #endif
 
 void XYShape_draw(void *self)
@@ -83,7 +89,8 @@ void XYShape_draw(void *self)
  * Recurses via ContentShape_dirty_dispatch (walk_for_dirty).
  */
 #ifndef XYShape_enum_value
-#define XYShape_enum_value 7  /* Class.enum_value */
+/* Class.enum_value */
+#define XYShape_enum_value 7
 #endif
 
 int XYShape_dirty(void *self)
@@ -104,7 +111,8 @@ int XYShape_dirty(void *self)
  * Paint 2a: XY recurse one ContentShape child. Stay dirty.
  */
 #ifndef XYShape_enum_value
-#define XYShape_enum_value 7  /* Class.enum_value */
+/* Class.enum_value */
+#define XYShape_enum_value 7
 #endif
 
 void XYShape_paint_local(void *self)
@@ -126,7 +134,8 @@ void XYShape_paint_local(void *self)
  * Paint 2b: only XYShape writes the panel. Stay dirty until clear.
  */
 #ifndef XYShape_enum_value
-#define XYShape_enum_value 7  /* Class.enum_value */
+/* Class.enum_value */
+#define XYShape_enum_value 7
 #endif
 
 void XYShape_paint_screen(void *self)
@@ -147,7 +156,8 @@ void XYShape_paint_screen(void *self)
  * After paint 2b: XY child then own bit.
  */
 #ifndef XYShape_enum_value
-#define XYShape_enum_value 7  /* Class.enum_value */
+/* Class.enum_value */
+#define XYShape_enum_value 7
 #endif
 
 void XYShape_clear_dirty(void *self)

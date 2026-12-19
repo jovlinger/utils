@@ -109,7 +109,7 @@ class ShapeDispatchTests(unittest.TestCase):
         self.assertNotIn("return true", c)
         self.assertNotIn("return false", c)
         self.assertIn("switch (s->tag)", c)
-        self.assertIn("case ViewportShape_enum_value: /* 3 */", c)
+        self.assertIn("/* 3 */\n    case ViewportShape_enum_value:", c)
         self.assertIn("ViewportShape_update(self, time_millis);", c)
         self.assertIn("Python Shape.dispatch_update", c)
         self.assertIn("No bool return", c)
@@ -121,7 +121,7 @@ class ShapeDispatchTests(unittest.TestCase):
             "void Shape_draw_dispatch(void *self, uint32_t time_millis)", c
         )
         self.assertNotIn("bool Shape_draw_dispatch", c)
-        self.assertIn("case ViewportShape_enum_value: /* 3 */", c)
+        self.assertIn("/* 3 */\n    case ViewportShape_enum_value:", c)
         self.assertIn("ViewportShape_draw(self);", c)
         self.assertNotIn("ViewportShape_draw(self, time_millis)", c)
         self.assertIn("Python Shape.dispatch_draw", c)
@@ -242,6 +242,35 @@ class ShapeDispatchTests(unittest.TestCase):
             encoding="ascii"
         )
         self.assertIn("ta_ir_glass_paint()", glass)
+        fw_readme: str = (
+            _SPINME_DIR
+            / "firmware"
+            / "waveshare-knob-touch-lcd-1.8"
+            / "src"
+            / "ta_host"
+            / "README.md"
+        ).read_text(encoding="ascii")
+        self.assertIn("ta_ir_glass.c", fw_readme)
+        self.assertIn("dispatch.gen.c", fw_readme)
+        self.assertIn("static link", fw_readme)
+        fw_ini: str = (
+            _SPINME_DIR
+            / "firmware"
+            / "waveshare-knob-touch-lcd-1.8"
+            / "platformio.ini"
+        ).read_text(encoding="ascii")
+        self.assertIn("SPINME_IR_HOST", fw_ini)
+        fw_host: Path = (
+            _SPINME_DIR
+            / "firmware"
+            / "waveshare-knob-touch-lcd-1.8"
+            / "src"
+            / "ta_host"
+        )
+        ir_c: Path = fw_host / "ta_ir_glass.c"
+        disp_c: Path = fw_host / "dispatch.gen.c"
+        self.assertTrue(ir_c.is_symlink(), ir_c)
+        self.assertTrue(disp_c.is_symlink(), disp_c)
 
     def test_does_not_touch_host_tests(self) -> None:
         host_tests: Path = _SPINME_DIR / "host" / "tests"

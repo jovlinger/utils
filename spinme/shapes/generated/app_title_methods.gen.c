@@ -4,9 +4,8 @@
  * cleared at end of paint (2a stays dirty; 2b then clear_dirty).
  * Update does not return bool. Draw has no time_millis.
  * Target paint: paint_local (2a) / paint_screen (2b XY only).
- * Host/shape remains C authority until the twin lands;
- * host Makefile compiles this under build/ir_shapes; firmware still
- * uses host/shape until the twin replaces it. */
+ * Linked into host DRAW_CORE and firmware ta_host (static).
+ * ir_shapes remains smoke; product pixels still phase1/phase2. */
 
 #include <stdint.h>
 #include <stddef.h>
@@ -21,11 +20,16 @@ void Shape_draw_dispatch(void *self);
  * Slot idxs are 10-bit (TA_SHAPE_MAX=1024).
  */
 typedef struct TitleCompose_struct {
-    uint8_t nest;       /* TA_GLASS_TITLE_RC_OFF/OUTSIDE/INSIDE */
-    unsigned l2r_idx;   /* TA_GLASS_IDX_TITLE_L2R = 905 */
-    unsigned vp_idx;    /* TA_GLASS_IDX_TITLE_VP = 904 */
-    unsigned rc_idx;    /* TA_GLASS_IDX_TITLE_RC = 914 */
-    void **table;       /* Shape_struct *[TA_SHAPE_MAX] */
+    /* TA_GLASS_TITLE_RC_OFF/OUTSIDE/INSIDE */
+    uint8_t nest;
+    /* TA_GLASS_IDX_TITLE_L2R = 905 */
+    unsigned l2r_idx;
+    /* TA_GLASS_IDX_TITLE_VP = 904 */
+    unsigned vp_idx;
+    /* TA_GLASS_IDX_TITLE_RC = 914 */
+    unsigned rc_idx;
+    /* Shape_struct *[TA_SHAPE_MAX] */
+    void **table;
 } TitleCompose_struct;
 
 /* TitleCompose_update -- 1:1 with Python TitleCompose.update.

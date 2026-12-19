@@ -107,7 +107,7 @@ class DispatchPackingTests(unittest.TestCase):
         update_c: str = Shape.emit_update_dispatch_c()
         draw_c: str = Shape.emit_draw_dispatch_c()
         for cls, tag, update_name, draw_name in _DISPATCH_PACK:
-            case: str = f"case {cls.__name__}_enum_value: /* {tag} */"
+            case: str = f"/* {tag} */\n    case {cls.__name__}_enum_value:"
             self.assertIn(case, update_c, cls.__name__)
             self.assertIn(case, draw_c, cls.__name__)
             self.assertIn(f"{update_name}(self, time_millis);", update_c)
