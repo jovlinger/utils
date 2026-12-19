@@ -836,7 +836,7 @@ From [`../PLAN.md`](../PLAN.md). These are **not** as-built unless noted.
 | Granular RLC bands | Optional XY/RLC test APIs; product uses bounding-rect `push_rect` | **As-built** (`todo:15ee6723` done); further RLC API delete optional |
 | HW 2D accel seam | ESP32-P4 PPA fill/blend/SRM under Draw without pack66 rewrite | Research ticket `todo:1fbcad87` (groom); not in host yet |
 | Delete retired paint | Drop `retired/uimk2_paint/` / optionally `uimk2/` | Needs explicit delete OK |
-| Target paint assembly (above) | update / dirty / paint 2a-2b; XY-only screen | IR 2a/2b linked into host DRAW_CORE and firmware `ta_host` (`todo:7a76d309` objid:005d/005e `ta_ir_glass_paint`). Product pixels still phase1/phase2 |
+| Target paint assembly (above) | update / dirty / paint 2a-2b; XY-only screen | IR 2a/2b linked into host DRAW_CORE and firmware `ta_host` (`todo:7a76d309` objid:005d/005e `ta_ir_glass_paint`). Product pixels still phase1/phase2. objid:0061: nucleus compile SUCCESS (incl. FollowChrome units); USB upload to resolved `cu.usbmodem*` failed (no serial data); `spinme.local` unresolved; Python-authored UI not confirmed on glass |
 
 Permanent non-goals (PLAN + host-map): LVGL; Gaussian calm (Q8 only);
 function pointers on shapes or events.
