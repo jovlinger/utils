@@ -10,7 +10,7 @@ that enters an album into the playable library. Stages of that path:
 2. If embedded tags on **audio** tracks mostly agree: `shadup mv` to
    `Artist - Album` (+ `CD1` / `DUP` extras). Year is a tag/sidecar, not
    `(year)` in the folder. Never `VA` / `Various Artists` as the folder artist.
-3. Then musicology / `postingest` (sidecars -> combined -> importtags -> `_tags`).
+3. Then musicology / `postingest` (sidecars -> combined -> importtags -> `_tags`, then drop leftover in-album tag links).
 
 Do not run provider scan before step 2 when the dirname is junk. Musicology
 does not rename folders and does not rewrite FLAC tags. `postingest`,
@@ -33,7 +33,7 @@ wrappers below do that via `with-ro-remounted-rw`.
 ### `postingest` (import tags into the DB, then rebuild mirrors)
 
 ```bash
-postingest                  # default: scan files/, combine, importtags, refresh
+postingest                  # default: scan files/, combine, importtags, refresh, drop leftover in-album tag links
 postingest --skip-refresh   # importtags only; run refresh later
 postingest --dry-run
 ```
