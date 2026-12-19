@@ -76,7 +76,8 @@ IR_GEN := \
 	$(SHAPES)/generated/recolor_methods.gen.c \
 	$(SHAPES)/generated/dispatch.gen.c \
 	$(SHAPES)/generated/xy_methods.gen.c \
-	$(SHAPES)/generated/app_title_methods.gen.c
+	$(SHAPES)/generated/app_title_methods.gen.c \
+	$(SHAPES)/generated/app_follow_methods.gen.c
 IR_WRAP := $(SHAPES)/lib/ta_shape_dispatch.c
 IR_MAIN := $(SHAPES)/lib/ir_host_main.c
 IR_CFLAGS := -DSPINME_IR_HOST -I$(SHAPES)/lib

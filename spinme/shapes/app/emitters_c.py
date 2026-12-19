@@ -1,12 +1,16 @@
 """C emitters for application UI compose (not library shape tags).
 
-Loaded onto TitleCompose as update_c / draw_c. Separate from
-shapes/emitters_c.py so lib vs app stay layered.
+Loaded onto TitleCompose as update_c / draw_c and FollowChrome as
+update_c / draw_c / paint_c. Separate from shapes/emitters_c.py so
+lib vs app stay layered.
+
+C comment style: put /* ... */ on its own line immediately ahead of the
+statement or declarator it documents (never trailing on the same line).
 """
 
 from __future__ import annotations
 
-from typing import Any, Type
+from typing import Any, List, Type
 
 from ..constants import TA_SHAPE_MAX
 
@@ -114,3 +118,183 @@ def install_title(cls: Type[Any]) -> None:
     """Bind C emitters onto TitleCompose as update_c / draw_c."""
     cls.update_c = title_update_c
     cls.draw_c = title_draw_c
+
+
+def _slot_xy_comment(self: Any) -> str:
+    """Instance xy comments (own-line) for TITLE/BASE/ZONE baked coords."""
+    x: List[int] = [int(v) for v in self.x]
+    y: List[int] = [int(v) for v in self.y]
+    return (
+        f" * This instance: nest={_nest_name(int(self.nest))}"
+        f" TITLE xy=({x[4]},{y[4]})"
+        f" ZONE xy=({x[1]},{y[1]})"
+        f" BASE xy=({x[0]},{y[0]}).\n"
+    )
+
+
+def follow_update_c(self: Any) -> str:
+    """Emit FollowChrome_update -- 1:1 with Python FollowChrome.update."""
+    from ..constants import TA_SHAPE_MAX
+
+    return (
+        "/* FollowChrome_update -- 1:1 with Python FollowChrome.update.\n"
+        " * App layer (not a library tag). self is FollowChrome_struct.\n"
+        f" * Table is Shape_struct *[TA_SHAPE_MAX={TA_SHAPE_MAX}] (10-bit idx).\n"
+        + _slot_xy_comment(self)
+        + " * Product analog: ta_follow_chrome + title_wire_graph.\n"
+        " * Dirty lives on library shapes / XY slots, not on this app.\n"
+        " */\n"
+        "/* TA_FOLLOW_N */\n"
+        "#define FollowChrome_N 10\n"
+        "/* TA_FOLLOW_TITLE */\n"
+        "#define FollowChrome_TITLE 4\n"
+        "/* TA_GLASS_TITLE_RC_OUTSIDE */\n"
+        "#define FollowChrome_NEST_OUTSIDE 1\n"
+        "\n"
+        "typedef struct FollowChrome_title_prefix {\n"
+        "    /* TA_GLASS_TITLE_RC_* */\n"
+        "    uint8_t nest;\n"
+        "    unsigned l2r_idx;\n"
+        "    unsigned vp_idx;\n"
+        "    unsigned rc_idx;\n"
+        "    void **table;\n"
+        "} FollowChrome_title_prefix;\n"
+        "\n"
+        "typedef struct FollowChrome_xy_prefix {\n"
+        "    uint8_t tag;\n"
+        "    uint8_t dirty;\n"
+        "    /* panel origin */\n"
+        "    int16_t x;\n"
+        "    int16_t y;\n"
+        "    uint16_t w;\n"
+        "    uint16_t h;\n"
+        "    ta_pack66_t *pixels;\n"
+        "    /* 10-bit ContentShape idx */\n"
+        "    unsigned child_idx;\n"
+        "} FollowChrome_xy_prefix;\n"
+        "\n"
+        "void TitleCompose_update(void *self, uint32_t time_millis);\n"
+        "void TitleCompose_draw(void *self);\n"
+        "void FollowChrome_wire_xy(FollowChrome_struct *app);\n"
+        "\n"
+        "void FollowChrome_wire_xy(FollowChrome_struct *app)\n"
+        "{\n"
+        "    unsigned i;\n"
+        "    FollowChrome_xy_prefix *xy;\n"
+        "    unsigned title_root;\n"
+        "\n"
+        "    if (app == NULL || app->table == NULL) {\n"
+        "        return;\n"
+        "    }\n"
+        "    if (app->nest == FollowChrome_NEST_OUTSIDE) {\n"
+        "        title_root = app->rc_idx;\n"
+        "    } else {\n"
+        "        title_root = app->vp_idx;\n"
+        "    }\n"
+        "    app->content_idx[FollowChrome_TITLE] = title_root;\n"
+        "    for (i = 0u; i < FollowChrome_N; i++) {\n"
+        "        xy = (FollowChrome_xy_prefix *)app->table[app->xy_idx[i]];\n"
+        "        if (xy == NULL) {\n"
+        "            continue;\n"
+        "        }\n"
+        "        xy->x = app->x[i];\n"
+        "        xy->y = app->y[i];\n"
+        "        xy->w = app->w[i];\n"
+        "        xy->h = app->h[i];\n"
+        "        xy->child_idx = app->content_idx[i];\n"
+        "    }\n"
+        "}\n"
+        "\n"
+        "void FollowChrome_update(void *self, uint32_t time_millis)\n"
+        "{\n"
+        "    FollowChrome_struct *app;\n"
+        "    FollowChrome_title_prefix title;\n"
+        "    unsigned i;\n"
+        "\n"
+        "    app = (FollowChrome_struct *)self;\n"
+        "    if (app == NULL || app->table == NULL) {\n"
+        "        return;\n"
+        "    }\n"
+        "    title.nest = app->nest;\n"
+        "    title.l2r_idx = app->l2r_idx;\n"
+        "    title.vp_idx = app->vp_idx;\n"
+        "    title.rc_idx = app->rc_idx;\n"
+        "    title.table = app->table;\n"
+        "    TitleCompose_update((void *)&title, time_millis);\n"
+        "    FollowChrome_wire_xy(app);\n"
+        "    for (i = 0u; i < FollowChrome_N; i++) {\n"
+        "        Shape_update_dispatch(app->table[app->xy_idx[i]], time_millis);\n"
+        "    }\n"
+        "}\n"
+    )
+
+
+def follow_draw_c(self: Any) -> str:
+    """Emit FollowChrome_draw -- 1:1 with Python FollowChrome.draw."""
+    _ = self
+    return (
+        "/* FollowChrome_draw -- 1:1 with Python FollowChrome.draw.\n"
+        " * No time_millis. TITLE compose then XY roots in z-order.\n"
+        " */\n"
+        "void FollowChrome_draw(void *self)\n"
+        "{\n"
+        "    FollowChrome_struct *app;\n"
+        "    FollowChrome_title_prefix title;\n"
+        "    unsigned i;\n"
+        "\n"
+        "    app = (FollowChrome_struct *)self;\n"
+        "    if (app == NULL || app->table == NULL) {\n"
+        "        return;\n"
+        "    }\n"
+        "    title.nest = app->nest;\n"
+        "    title.l2r_idx = app->l2r_idx;\n"
+        "    title.vp_idx = app->vp_idx;\n"
+        "    title.rc_idx = app->rc_idx;\n"
+        "    title.table = app->table;\n"
+        "    TitleCompose_draw((void *)&title);\n"
+        "    for (i = 0u; i < FollowChrome_N; i++) {\n"
+        "        Shape_draw_dispatch(app->table[app->xy_idx[i]]);\n"
+        "    }\n"
+        "}\n"
+    )
+
+
+def follow_paint_c(self: Any) -> str:
+    """Emit FollowChrome_paint -- 1:1 with Python FollowChrome.paint."""
+    _ = self
+    return (
+        "/* FollowChrome_paint -- 1:1 with Python FollowChrome.paint.\n"
+        " * Target: 2a all XY local, 2b all XY screen (z-order), then clear.\n"
+        " */\n"
+        "void FollowChrome_paint(void *self)\n"
+        "{\n"
+        "    FollowChrome_struct *app;\n"
+        "    unsigned i;\n"
+        "    void *xy;\n"
+        "\n"
+        "    app = (FollowChrome_struct *)self;\n"
+        "    if (app == NULL || app->table == NULL) {\n"
+        "        return;\n"
+        "    }\n"
+        "    FollowChrome_wire_xy(app);\n"
+        "    for (i = 0u; i < FollowChrome_N; i++) {\n"
+        "        xy = app->table[app->xy_idx[i]];\n"
+        "        XYShape_paint_local_dispatch(xy);\n"
+        "    }\n"
+        "    for (i = 0u; i < FollowChrome_N; i++) {\n"
+        "        xy = app->table[app->xy_idx[i]];\n"
+        "        XYShape_paint_screen_dispatch(xy);\n"
+        "    }\n"
+        "    for (i = 0u; i < FollowChrome_N; i++) {\n"
+        "        xy = app->table[app->xy_idx[i]];\n"
+        "        XYShape_clear_dirty_dispatch(xy);\n"
+        "    }\n"
+        "}\n"
+    )
+
+
+def install_follow(cls: Type[Any]) -> None:
+    """Bind C emitters onto FollowChrome as update_c / draw_c / paint_c."""
+    cls.update_c = follow_update_c
+    cls.draw_c = follow_draw_c
+    cls.paint_c = follow_paint_c

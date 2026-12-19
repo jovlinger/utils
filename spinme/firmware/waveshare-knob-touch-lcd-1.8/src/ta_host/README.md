@@ -49,7 +49,8 @@ ln -sfn "$SHAPES/lib/ta_shape_dispatch.h" ta_shape_dispatch.h
 ln -sfn "$SHAPES/lib/ir_pack66.h" ir_pack66.h
 for f in bitmap_methods.gen.c l2r_methods.gen.c viewport_methods.gen.c \
          swap_methods.gen.c t2b_methods.gen.c recolor_methods.gen.c \
-         dispatch.gen.c xy_methods.gen.c app_title_methods.gen.c; do
+         dispatch.gen.c xy_methods.gen.c app_title_methods.gen.c \
+         app_follow_methods.gen.c; do
   ln -sfn "$SHAPES/generated/$f" "$f"
 done
 

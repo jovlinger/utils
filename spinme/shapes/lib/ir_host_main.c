@@ -13,6 +13,9 @@
 
 void TitleCompose_update(void *self, uint32_t time_millis);
 void TitleCompose_draw(void *self);
+void FollowChrome_update(void *self, uint32_t time_millis);
+void FollowChrome_draw(void *self);
+void FollowChrome_paint(void *self);
 
 int main(void)
 {
@@ -51,6 +54,9 @@ int main(void)
     }
     TitleCompose_update((void *)0, 0u);
     TitleCompose_draw((void *)0);
+    FollowChrome_update((void *)0, 0u);
+    FollowChrome_draw((void *)0);
+    FollowChrome_paint((void *)0);
     if (!ir_content_reject_xy_tag((uint8_t)7)) {
         return 1;
     }

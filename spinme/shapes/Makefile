@@ -13,7 +13,8 @@ GEN := \
 	generated/t2b_methods.gen.c \
 	generated/dispatch.gen.c \
 	generated/xy_methods.gen.c \
-	generated/app_title_methods.gen.c
+	generated/app_title_methods.gen.c \
+	generated/app_follow_methods.gen.c
 
 GEN_DEPS := \
 	gen_c_methods.py \
@@ -33,6 +34,7 @@ GEN_DEPS := \
 	lib/ta_shape_dispatch.h \
 	lib/ir_pack66.h \
 	app/title.py \
+	app/follow.py \
 	app/emitters_c.py
 
 .PHONY: regen check

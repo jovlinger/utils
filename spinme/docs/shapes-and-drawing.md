@@ -794,6 +794,13 @@ Invariants:
   registries or tagged base classes), so generated C cannot quietly allow
   XY-in-L2R.
 
+Application UI (layer 3) lives under `spinme/shapes/app/`: TITLE Recolor
+nest (`TitleCompose`) and Waveshare follow chrome (`FollowChrome`). Follow
+chrome is 10 XYShape roots (z-order = slot index) over ContentShape
+children -- ZONE is META T2B, ARTIST/ALBUM are empty holes, TITLE wraps
+the nest root. Not library tags. Product glass still paints UILayout
+exteriors until the cutover WI.
+
 **As-built hint:** the host already has two tables (generation tags vs
 `ta_shape_draw` SD tags with `TA_SD_TAG_XY`), and follow paint does not put
 SD-XY into L2R -- but product glass still pushes **UILayout exteriors**, not

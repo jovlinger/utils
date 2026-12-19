@@ -34,6 +34,7 @@ _DEFAULT_T2B_OUT: Path = _GENERATED_DIR / "t2b_methods.gen.c"
 _DEFAULT_DISPATCH_OUT: Path = _GENERATED_DIR / "dispatch.gen.c"
 _DEFAULT_XY_OUT: Path = _GENERATED_DIR / "xy_methods.gen.c"
 _DEFAULT_TITLE_OUT: Path = _GENERATED_DIR / "app_title_methods.gen.c"
+_DEFAULT_FOLLOW_OUT: Path = _GENERATED_DIR / "app_follow_methods.gen.c"
 
 
 def bitmap_body_fixture() -> BitMapShape:
@@ -268,6 +269,35 @@ def render_title_compose() -> str:
     return "\n".join(parts)
 
 
+def render_follow_chrome() -> str:
+    """App follow chrome: 1:1 with Python FollowChrome.update / draw / paint."""
+    from shapes.app.follow import FollowChrome, body_fixture
+
+    app: FollowChrome = body_fixture()
+    parts: list[str] = _preamble(
+        "FollowChrome methods: 1:1 with Python FollowChrome.update / draw / paint."
+    )
+    parts.extend(
+        [
+            "void Shape_update_dispatch(void *self, uint32_t time_millis);",
+            "void Shape_draw_dispatch(void *self);",
+            "void XYShape_paint_local_dispatch(void *self);",
+            "void XYShape_paint_screen_dispatch(void *self);",
+            "void XYShape_clear_dirty_dispatch(void *self);",
+            "",
+            app.struct_c().rstrip(),
+            "",
+            app.update_c().rstrip(),
+            "",
+            app.draw_c().rstrip(),
+            "",
+            app.paint_c().rstrip(),
+            "",
+        ]
+    )
+    return "\n".join(parts)
+
+
 def render_dispatch() -> str:
     """Shape hierarchy walk: update/draw switch dispatch compilation unit."""
     parts: list[str] = [
@@ -346,6 +376,8 @@ def main(argv: list[str] | None = None) -> int:
             text = render_xy_methods()
         elif name.startswith("app_title"):
             text = render_title_compose()
+        elif name.startswith("app_follow"):
+            text = render_follow_chrome()
         else:
             text = render_viewport_methods()
         return _write_or_check(args.output, text, args.check)
@@ -379,7 +411,10 @@ def main(argv: list[str] | None = None) -> int:
     rc = _write_or_check(_DEFAULT_XY_OUT, render_xy_methods(), args.check)
     if rc != 0:
         return rc
-    return _write_or_check(_DEFAULT_TITLE_OUT, render_title_compose(), args.check)
+    rc = _write_or_check(_DEFAULT_TITLE_OUT, render_title_compose(), args.check)
+    if rc != 0:
+        return rc
+    return _write_or_check(_DEFAULT_FOLLOW_OUT, render_follow_chrome(), args.check)
 
 
 if __name__ == "__main__":
