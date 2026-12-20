@@ -27,7 +27,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import ClassVar, Mapping, Optional
 
-from .constants import (
+from .shape import (
     TA_SD_SLOTS,
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_VIEWPORT,

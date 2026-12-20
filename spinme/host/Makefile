@@ -67,17 +67,7 @@ DRAW_HDRS := ta_draw_events.h ta_draw_glass.h ta_draw_update.h ta_ws_ui.h \
 # ir_shapes remains a smoke binary. Product pixels still phase1/phase2
 # until the cutover WI. Frozen host/tests are not edited here.
 SHAPES := $(abspath ../shapes)
-IR_GEN := \
-	$(SHAPES)/generated/bitmap_methods.gen.c \
-	$(SHAPES)/generated/l2r_methods.gen.c \
-	$(SHAPES)/generated/viewport_methods.gen.c \
-	$(SHAPES)/generated/swap_methods.gen.c \
-	$(SHAPES)/generated/t2b_methods.gen.c \
-	$(SHAPES)/generated/recolor_methods.gen.c \
-	$(SHAPES)/generated/dispatch.gen.c \
-	$(SHAPES)/generated/xy_methods.gen.c \
-	$(SHAPES)/generated/app_title_methods.gen.c \
-	$(SHAPES)/generated/app_follow_methods.gen.c
+IR_GEN := $(SHAPES)/generated/dispatch.gen.c
 IR_WRAP := $(SHAPES)/lib/ta_shape_dispatch.c
 IR_MAIN := $(SHAPES)/lib/ir_host_main.c
 IR_CFLAGS := -DSPINME_IR_HOST -I$(SHAPES)/lib

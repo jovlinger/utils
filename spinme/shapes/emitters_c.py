@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from typing import Any, Type
 
-from .constants import TA_SHAPE_MAX, TA_SHAPE_TAG_XY
+from .shape import TA_SHAPE_MAX, TA_SHAPE_TAG_XY
 
 
 def _motion_name(motion: int) -> str:

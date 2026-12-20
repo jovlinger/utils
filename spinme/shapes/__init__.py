@@ -16,11 +16,11 @@ C library wrappers are
 shapes/lib/ta_shape_dispatch.c (ta_shape_update / ta_shape_draw /
 ta_shape_dirty / ta_shape_paint). ir_content_reject_xy_tag rejects
 XY-in-L2R in generated C. Target paint: 2a local bake, 2b XY screen,
-then clear dirty (shapes.paint.paint).
+then clear dirty (shapes.xy.paint).
 """
 
 from .bitmap import BitMapShape
-from .constants import (
+from .shape import (
     TA_SD_SLOTS,
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_BITMAP,
@@ -50,7 +50,7 @@ from .shape import (
 from .swap import SwapShape
 from .t2b import T2BShape
 from .viewport import ViewportMotion, ViewportShape
-from .paint import paint, paint_one
+from .xy import paint, paint_one
 from .xy import XYShape
 
 __all__ = [

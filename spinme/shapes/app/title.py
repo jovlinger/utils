@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from typing import ClassVar, List, Optional
 
 from ..bitmap import BitMapShape
-from ..constants import TA_SHAPE_MAX
+from ..shape import TA_SHAPE_MAX
 from ..l2r import TA_PACK_TAG_3x10, L2RShape, shapepack_encode
 from ..pack66 import pack66_rgba
 from ..recolor import RecolorShape

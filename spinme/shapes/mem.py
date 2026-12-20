@@ -45,7 +45,7 @@ from __future__ import annotations
 
 from typing import List, Optional
 
-from .constants import (
+from .shape import (
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_L2R,
     TA_SHAPE_TAG_RECOLOR,

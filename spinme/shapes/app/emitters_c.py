@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any, List, Type
 
-from ..constants import TA_SHAPE_MAX
+from ..shape import TA_SHAPE_MAX
 
 
 def _nest_name(nest: int) -> str:
@@ -132,7 +132,7 @@ def _slot_xy_comment(self: Any) -> str:
 
 def follow_update_c(self: Any) -> str:
     """Emit FollowChrome_update -- 1:1 with Python FollowChrome.update."""
-    from ..constants import TA_SHAPE_MAX
+    from ..shape import TA_SHAPE_MAX
 
     return (
         "/* FollowChrome_update -- 1:1 with Python FollowChrome.update.\n"

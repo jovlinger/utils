@@ -11,8 +11,6 @@
  */
 
 #include "ta_shape_dispatch.h"
-#include "ir_pack66.h"
-
 #include <stddef.h>
 #include <string.h>
 
@@ -81,7 +79,7 @@ void ta_shape_paint(void *xy_root)
     XYShape_clear_dirty_dispatch(xy_root);
 }
 
-/* Shape structs as laid out by the generated *_methods.gen.c typedefs.
+/* Shape structs as laid out by the generated dispatch.gen.c typedefs.
  * The trace reads tag and child indexes from these same fields.
  * Python twin: shapes/mem.py _children. */
 

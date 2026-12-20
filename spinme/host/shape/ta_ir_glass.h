@@ -1,6 +1,6 @@
 /* IR paint entry for product glass (host DRAW_CORE).
  *
- * Python SoT: shapes.paint.paint / paint_one. C: ta_shape_paint on XY
+ * Python SoT: shapes.xy.paint / paint_one. C: ta_shape_paint on XY
  * roots (2a ContentShape_paint_local_dispatch, 2b
  * XYShape_paint_screen_dispatch, then clear_dirty).
  *

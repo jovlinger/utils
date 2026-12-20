@@ -24,11 +24,11 @@ from dataclasses import dataclass, field
 from typing import ClassVar, List, Optional, Tuple
 
 from ..bitmap import BitMapShape
-from ..constants import TA_SHAPE_MAX
+from ..shape import TA_SHAPE_MAX
 from ..l2r import TA_PACK_TAG_3x10, L2RShape, shapepack_encode
 from ..mem import TA_XY_ROOT_LIST_IDX, bind_static_root_list, collect_xy_roots
 from ..pack66 import pack66_rgba
-from ..paint import PaintPush, paint
+from ..xy import PaintPush, paint
 from ..shape import ContentShape, Shape, require_content_child, shape_table_set
 from ..t2b import TA_T2B_JUSTIFY_LEFT, T2BShape
 from ..xy import XYShape

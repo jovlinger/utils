@@ -12,7 +12,7 @@ cd spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host
 HOST=../../../../host
 link() { ln -sfn "$HOST/$1/$2" "$2"; }
 
-rm -f ta_*.c ta_*.h ir_pack66.h *_methods.gen.c dispatch.gen.c
+rm -f ta_*.c ta_*.h dispatch.gen.c
 
 # event/
 for f in ta_event.c ta_event.h ta_event_bodies.gen.h \
@@ -46,13 +46,7 @@ done
 SHAPES=../../../../shapes
 ln -sfn "$SHAPES/lib/ta_shape_dispatch.c" ta_shape_dispatch.c
 ln -sfn "$SHAPES/lib/ta_shape_dispatch.h" ta_shape_dispatch.h
-ln -sfn "$SHAPES/lib/ir_pack66.h" ir_pack66.h
-for f in bitmap_methods.gen.c l2r_methods.gen.c viewport_methods.gen.c \
-         swap_methods.gen.c t2b_methods.gen.c recolor_methods.gen.c \
-         dispatch.gen.c xy_methods.gen.c app_title_methods.gen.c \
-         app_follow_methods.gen.c; do
-  ln -sfn "$SHAPES/generated/$f" "$f"
-done
+ln -sfn "$SHAPES/generated/dispatch.gen.c" dispatch.gen.c
 
 # actor/
 for f in ta_registry.c ta_registry.h ta_controller.c ta_controller.h \

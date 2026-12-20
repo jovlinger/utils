@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate shapes/generated/*_methods.gen.c from Python IR emitters.
+"""Generate shapes/generated/dispatch.gen.c from Python IR emitters.
 
 Stdlib-only (no project venv). Make depends on emitters_c.py to regen.
 """
@@ -25,16 +25,9 @@ from shapes.viewport import ViewportMotion, ViewportShape
 from shapes.xy import XYShape
 
 _GENERATED_DIR: Path = Path(__file__).resolve().parent / "generated"
-_DEFAULT_VIEWPORT_OUT: Path = _GENERATED_DIR / "viewport_methods.gen.c"
-_DEFAULT_BITMAP_OUT: Path = _GENERATED_DIR / "bitmap_methods.gen.c"
-_DEFAULT_L2R_OUT: Path = _GENERATED_DIR / "l2r_methods.gen.c"
-_DEFAULT_RECOLOR_OUT: Path = _GENERATED_DIR / "recolor_methods.gen.c"
-_DEFAULT_SWAP_OUT: Path = _GENERATED_DIR / "swap_methods.gen.c"
-_DEFAULT_T2B_OUT: Path = _GENERATED_DIR / "t2b_methods.gen.c"
-_DEFAULT_DISPATCH_OUT: Path = _GENERATED_DIR / "dispatch.gen.c"
-_DEFAULT_XY_OUT: Path = _GENERATED_DIR / "xy_methods.gen.c"
-_DEFAULT_TITLE_OUT: Path = _GENERATED_DIR / "app_title_methods.gen.c"
-_DEFAULT_FOLLOW_OUT: Path = _GENERATED_DIR / "app_follow_methods.gen.c"
+# One generated C file holds the per-class methods, the dispatch
+# switches, and the application methods.
+_DEFAULT_COMBINED_OUT: Path = _GENERATED_DIR / "dispatch.gen.c"
 
 
 def bitmap_body_fixture() -> BitMapShape:
@@ -93,7 +86,7 @@ def recolor_body_fixture() -> RecolorShape:
 
 def swap_body_fixture() -> SwapShape:
     """C test_shape_swap analog: n=2, active=0, child idxs 1 and 2, 2x2."""
-    from shapes.constants import TA_SWAP_MAX
+    from shapes.shape import TA_SWAP_MAX
 
     idxs: List[int] = [0] * TA_SWAP_MAX
     idxs[0] = 1
@@ -150,7 +143,6 @@ def _preamble(shape_comment: str) -> list[str]:
         "",
         "#include <stdint.h>",
         "#include <stddef.h>",
-        "#include \"ir_pack66.h\"",
         "#include \"ta_shape_dispatch.h\"",
         "",
     ]
@@ -319,13 +311,29 @@ def render_dispatch() -> str:
         "#include <stdint.h>",
         "#include <stddef.h>",
         "#include <assert.h>",
-        "#include \"ir_pack66.h\"",
         "#include \"ta_shape_dispatch.h\"",
         "",
         Shape.emit_dispatch_c().rstrip(),
         "",
     ]
     return "\n".join(parts)
+
+
+def render_combined() -> str:
+    """All generated shape, dispatch, and application C in one file."""
+    sections: list[str] = [
+        render_bitmap_methods(),
+        render_l2r_methods(),
+        render_viewport_methods(),
+        render_swap_methods(),
+        render_t2b_methods(),
+        render_recolor_methods(),
+        render_xy_methods(),
+        render_dispatch(),
+        render_title_compose(),
+        render_follow_chrome(),
+    ]
+    return "\n".join(section.rstrip() + "\n" for section in sections)
 
 
 def _write_or_check(path: Path, text: str, check: bool) -> int:
@@ -352,7 +360,7 @@ def main(argv: list[str] | None = None) -> int:
         "--output",
         type=Path,
         default=None,
-        help="single output path (default: regen all shape method files)",
+        help="output path for the combined generated C file",
     )
     ap.add_argument(
         "--check",
@@ -360,63 +368,8 @@ def main(argv: list[str] | None = None) -> int:
         help="exit 1 if output path would change (bit-identical check)",
     )
     args = ap.parse_args(argv)
-    if args.output is not None:
-        name = args.output.name
-        if name.startswith("bitmap"):
-            text = render_bitmap_methods()
-        elif name.startswith("l2r"):
-            text = render_l2r_methods()
-        elif name.startswith("recolor"):
-            text = render_recolor_methods()
-        elif name.startswith("swap"):
-            text = render_swap_methods()
-        elif name.startswith("t2b"):
-            text = render_t2b_methods()
-        elif name.startswith("dispatch"):
-            text = render_dispatch()
-        elif name.startswith("xy"):
-            text = render_xy_methods()
-        elif name.startswith("app_title"):
-            text = render_title_compose()
-        elif name.startswith("app_follow"):
-            text = render_follow_chrome()
-        else:
-            text = render_viewport_methods()
-        return _write_or_check(args.output, text, args.check)
-    rc = _write_or_check(
-        _DEFAULT_VIEWPORT_OUT, render_viewport_methods(), args.check
-    )
-    if rc != 0:
-        return rc
-    rc = _write_or_check(
-        _DEFAULT_BITMAP_OUT, render_bitmap_methods(), args.check
-    )
-    if rc != 0:
-        return rc
-    rc = _write_or_check(_DEFAULT_L2R_OUT, render_l2r_methods(), args.check)
-    if rc != 0:
-        return rc
-    rc = _write_or_check(
-        _DEFAULT_RECOLOR_OUT, render_recolor_methods(), args.check
-    )
-    if rc != 0:
-        return rc
-    rc = _write_or_check(_DEFAULT_SWAP_OUT, render_swap_methods(), args.check)
-    if rc != 0:
-        return rc
-    rc = _write_or_check(_DEFAULT_T2B_OUT, render_t2b_methods(), args.check)
-    if rc != 0:
-        return rc
-    rc = _write_or_check(_DEFAULT_DISPATCH_OUT, render_dispatch(), args.check)
-    if rc != 0:
-        return rc
-    rc = _write_or_check(_DEFAULT_XY_OUT, render_xy_methods(), args.check)
-    if rc != 0:
-        return rc
-    rc = _write_or_check(_DEFAULT_TITLE_OUT, render_title_compose(), args.check)
-    if rc != 0:
-        return rc
-    return _write_or_check(_DEFAULT_FOLLOW_OUT, render_follow_chrome(), args.check)
+    out: Path = args.output if args.output is not None else _DEFAULT_COMBINED_OUT
+    return _write_or_check(out, render_combined(), args.check)
 
 
 if __name__ == "__main__":

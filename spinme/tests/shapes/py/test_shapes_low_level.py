@@ -1,10 +1,161 @@
+"""Python shape tests combined by subject."""
+
+from __future__ import annotations
+
+# ---- from test_pack66.py ----
+"""Pure-Python pack66 packing mirrors host/shape/ta_uilayout.c."""
+
+
+import struct
+import unittest
+
+from shapes.pack66 import (
+    TA_PACK66_TRANSPARENT,
+    pack66_a2_from_u8,
+    pack66_a2_from_weight,
+    pack66_a2_weight,
+    pack66_rgba,
+    unpack66,
+)
+
+
+class Pack66MirrorTests(unittest.TestCase):
+    def test_transparent_hole(self) -> None:
+        self.assertEqual(pack66_rgba(0, 0, 0, 0), TA_PACK66_TRANSPARENT)
+        self.assertNotEqual(pack66_rgba(0, 0, 0, 1), TA_PACK66_TRANSPARENT)
+
+    def test_opaque_rgb(self) -> None:
+        px = pack66_rgba(10, 20, 30, 3)
+        self.assertEqual(unpack66(px), (10, 20, 30, 3))
+
+    def test_a2_weight_table(self) -> None:
+        self.assertEqual(pack66_a2_weight(0), 0)
+        self.assertEqual(pack66_a2_weight(1), 1)
+        self.assertEqual(pack66_a2_weight(2), 2)
+        self.assertEqual(pack66_a2_weight(3), 4)
+        self.assertEqual(pack66_a2_from_weight(4), 3)
+
+    def test_a2_from_u8_thresholds(self) -> None:
+        self.assertEqual(pack66_a2_from_u8(0), 0)
+        self.assertEqual(pack66_a2_from_u8(31), 0)
+        self.assertEqual(pack66_a2_from_u8(32), 1)
+        self.assertEqual(pack66_a2_from_u8(95), 1)
+        self.assertEqual(pack66_a2_from_u8(96), 2)
+        self.assertEqual(pack66_a2_from_u8(191), 2)
+        self.assertEqual(pack66_a2_from_u8(192), 3)
+        self.assertEqual(pack66_a2_from_u8(255), 3)
+
+    def test_bitmap_prefix_struct_pack(self) -> None:
+        """tag+dirty+w+h prefix matches little-endian C layout before pixels ptr."""
+        blob = struct.pack("<BBHH", 1, 0, 2, 2)
+        self.assertEqual(len(blob), 6)
+        tag, dirty, w, h = struct.unpack("<BBHH", blob)
+        self.assertEqual((tag, dirty, w, h), (1, 0, 2, 2))
+
+# ---- from test_shapepack_mem.py ----
+"""Shapepack iteration and XYShape root collection from static roots."""
+
+
+import unittest
+from pathlib import Path
+from typing import List
+
+from shapes.bitmap import BitMapShape
+from shapes.l2r import L2RShape
+from shapes.mem import (
+    TA_XY_ROOT_LIST_IDX,
+    bind_static_root_list,
+    clear_static_root_lists,
+    collect_xy_roots,
+)
+from shapes.shape import Shape
+from shapes.shapepack import (
+    TA_PACK_TAG_3x10,
+    TA_PACK_TAG_6x5,
+    shapepack_encode,
+    shapepack_unpack,
+    shapepack_word_ends,
+)
+from shapes.xy import XYShape
+
+
+class ShapepackEndTests(unittest.TestCase):
+    def test_partial_word_ends_when_last_index_is_zero(self) -> None:
+        words: List[int] = shapepack_encode([5, 6], TA_PACK_TAG_3x10, 8) or []
+        # First word holds 5, 6, and padding 0 in its last index.
+        self.assertEqual(shapepack_word_ends(words[0]), 1)
+        self.assertEqual(shapepack_unpack(words), [5, 6])
+
+    def test_full_word_continues_to_terminator(self) -> None:
+        words: List[int] = shapepack_encode([1, 2, 3, 4], TA_PACK_TAG_3x10, 8) or []
+        self.assertEqual(shapepack_word_ends(words[0]), 0)
+        self.assertEqual(shapepack_word_ends(words[-1]), 1)
+        self.assertEqual(shapepack_unpack(words), [1, 2, 3, 4])
+
+    def test_later_words_after_last_index_zero_are_not_read(self) -> None:
+        first: List[int] = shapepack_encode([7, 8], TA_PACK_TAG_3x10, 8) or []
+        later: List[int] = shapepack_encode([9, 10, 11], TA_PACK_TAG_3x10, 8) or []
+        self.assertEqual(shapepack_unpack([first[0]] + later), [7, 8])
+
+    def test_zero_before_last_index_does_not_end(self) -> None:
+        # Six 5-bit indexes: 1, 0, 2, 3, 4, 5. Last index is 5.
+        word: int = 1 | (0 << 5) | (2 << 10) | (3 << 15) | (4 << 20) | (5 << 25)
+        word |= TA_PACK_TAG_6x5 << 30
+        self.assertEqual(shapepack_word_ends(word), 0)
+        term: int = TA_PACK_TAG_6x5 << 30
+        self.assertEqual(shapepack_unpack([word, term]), [1, 2, 3, 4, 5])
+
+    def test_generated_c_walks_end_on_last_index(self) -> None:
+        root = Path(__file__).resolve().parents[3]
+        text = (root / "shapes" / "generated" / "dispatch.gen.c").read_text(
+            encoding="ascii"
+        )
+        self.assertIn("The list ends when the last index in this word is 0.", text)
+        self.assertNotIn("if (!any_nz)", text)
+
+
+class XYRootTraceTests(unittest.TestCase):
+    def setUp(self) -> None:
+        Shape.clear_slots()
+        clear_static_root_lists()
+
+    def tearDown(self) -> None:
+        Shape.clear_slots()
+        clear_static_root_lists()
+
+    def test_packed_list_on_static_root_reaches_high_xy(self) -> None:
+        child = BitMapShape(w=2, h=2)
+        Shape.bind_slot(5, child)
+        Shape.bind_slot(920, XYShape(child_idx=5))
+        Shape.bind_slot(921, XYShape(child_idx=5))
+        self.assertEqual(bind_static_root_list(TA_XY_ROOT_LIST_IDX, [921, 920]), 0)
+        self.assertEqual(collect_xy_roots(), [921, 920])
+
+    def test_unreachable_xy_is_not_collected(self) -> None:
+        Shape.bind_slot(930, XYShape(child_idx=5))
+        Shape.bind_slot(5, BitMapShape(w=1, h=1))
+        self.assertEqual(collect_xy_roots(), [])
+
+    def test_xy_stored_at_static_root_is_collected(self) -> None:
+        Shape.bind_slot(10, XYShape(child_idx=5))
+        self.assertEqual(collect_xy_roots(), [10])
+
+    def test_trace_follows_l2r_children_without_adding_content(self) -> None:
+        words = shapepack_encode([4], TA_PACK_TAG_3x10, 8)
+        Shape.bind_slot(4, BitMapShape(w=1, h=1))
+        Shape.bind_slot(12, L2RShape(pack=words, n_items=1))
+        self.assertEqual(collect_xy_roots(), [])
+
+    def test_root_index_must_be_below_64(self) -> None:
+        self.assertEqual(bind_static_root_list(64, [920]), -1)
+
+# ---- from test_glyph_bin.py ----
 """Pure-Python tests for GlyphBin GLY1 loader -> BitMapShape objects.
 
 Does not touch spinme/host/tests (frozen C/golden regression gate).
 Does not rewrite glyphs.bin: fixtures are valid GLY1 (glyph_file.h).
 """
 
-from __future__ import annotations
 
 import struct
 import unittest
@@ -22,7 +173,7 @@ from shapes.glyph_bin import (
 from shapes.pack66 import TA_PACK66_TRANSPARENT, pack66_a2_from_u8, pack66_rgba, unpack66
 from shapes.shape import Shape
 
-_FW_GLYPHS: Path = (
+_glyph_bin_FW_GLYPHS: Path = (
     Path(__file__).resolve().parents[3]
     / "firmware"
     / "waveshare-knob-touch-lcd-1.8"
@@ -30,7 +181,7 @@ _FW_GLYPHS: Path = (
 )
 
 
-def _gly1_bytes(
+def _glyph_bin_gly1_bytes(
     glyphs: Dict[int, Tuple[int, int, bytes]],
     *,
     height: int = 2,
@@ -111,7 +262,7 @@ class GlyphBinLoaderTests(unittest.TestCase):
                 0xC0,  # a=192 -> a2=3
             ]
         )
-        blob = _gly1_bytes({ord("A"): (2, 2, rgba)}, word_shim=3)
+        blob = _glyph_bin_gly1_bytes({ord("A"): (2, 2, rgba)}, word_shim=3)
         gb = GlyphBin()
         self.assertEqual(gb.load_bytes(blob), 0)
         self.assertEqual(gb.ready, 1)
@@ -139,7 +290,7 @@ class GlyphBinLoaderTests(unittest.TestCase):
 
     def test_table_idxs_are_one_plus_ascii_minus_32(self) -> None:
         rgba = bytes([0xFF, 0xFF, 0xFF, 0xFF] * 1)
-        blob = _gly1_bytes({ord("A"): (1, 1, rgba)})
+        blob = _glyph_bin_gly1_bytes({ord("A"): (1, 1, rgba)})
         gb = GlyphBin()
         self.assertEqual(gb.load_bytes(blob), 0)
         table = gb.table()
@@ -150,7 +301,7 @@ class GlyphBinLoaderTests(unittest.TestCase):
     def test_loaded_glyph_uses_bitmap_update_draw(self) -> None:
         rgba = bytes([0xFF, 0xFF, 0xFF, 0xFF] * 1)
         gb = GlyphBin()
-        self.assertEqual(gb.load_bytes(_gly1_bytes({ord("B"): (1, 1, rgba)})), 0)
+        self.assertEqual(gb.load_bytes(_glyph_bin_gly1_bytes({ord("B"): (1, 1, rgba)})), 0)
         g = gb.glyphs[ord("B") - 32]
         g.dirty = 1
         self.assertIsNone(g.update(0))
@@ -168,7 +319,7 @@ class GlyphBinLoaderTests(unittest.TestCase):
         self.assertEqual(pack66_rgba(0x3F, 0x3F, 0x3F, 3) >> 24, 3)
 
     def test_bad_magic_fails(self) -> None:
-        blob = bytearray(_gly1_bytes({ord("A"): (1, 1, bytes(4))}))
+        blob = bytearray(_glyph_bin_gly1_bytes({ord("A"): (1, 1, bytes(4))}))
         blob[0:4] = b"NOPE"
         gb = GlyphBin()
         self.assertEqual(gb.load_bytes(bytes(blob)), -1)
@@ -183,9 +334,9 @@ class GlyphBinLoaderTests(unittest.TestCase):
         self.assertEqual(gb.load("/no/such/glyphs.bin"), -1)
 
     def test_firmware_glyphs_bin_loads_as_bitmaps(self) -> None:
-        self.assertTrue(_FW_GLYPHS.is_file(), f"missing {_FW_GLYPHS}")
+        self.assertTrue(_glyph_bin_FW_GLYPHS.is_file(), f"missing {_glyph_bin_FW_GLYPHS}")
         gb = GlyphBin()
-        self.assertEqual(gb.load(_FW_GLYPHS), 0)
+        self.assertEqual(gb.load(_glyph_bin_FW_GLYPHS), 0)
         self.assertEqual(gb.ready, 1)
         self.assertEqual(gb.map.get(ord(" ")), 1)
         self.assertIsInstance(gb.glyphs[0], BitMapShape)
