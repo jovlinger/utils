@@ -12,8 +12,9 @@
 #include "ir_pack66.h"
 #include "ta_shape_dispatch.h"
 
-void Shape_update_dispatch(void *self, uint32_t time_millis);
-void Shape_draw_dispatch(void *self);
+void update_all(uint32_t time_millis);
+void draw_all(void);
+void ir_shape_table_set(void **slots);
 void XYShape_paint_local_dispatch(void *self);
 void XYShape_paint_screen_dispatch(void *self);
 void XYShape_clear_dirty_dispatch(void *self);
@@ -103,7 +104,7 @@ unsigned FollowChrome_collect_xy(FollowChrome_struct *app, unsigned *out, unsign
     if (app == NULL || app->table == NULL) {
         return 0u;
     }
-    ir_shape_table_bind(app->table);
+    ir_shape_table_set(app->table);
     if (ir_bind_static_root_list(IR_XY_ROOT_LIST_IDX, app->xy_idx, FollowChrome_N) != 0) {
         return 0u;
     }
@@ -142,7 +143,6 @@ void FollowChrome_update(void *self, uint32_t time_millis)
 {
     FollowChrome_struct *app;
     FollowChrome_title_prefix title;
-    unsigned i;
 
     app = (FollowChrome_struct *)self;
     if (app == NULL || app->table == NULL) {
@@ -153,15 +153,9 @@ void FollowChrome_update(void *self, uint32_t time_millis)
     title.vp_idx = app->vp_idx;
     title.rc_idx = app->rc_idx;
     title.table = app->table;
-    TitleCompose_update((void *)&title, time_millis);
     FollowChrome_wire_xy(app);
-    {
-        unsigned roots[16];
-        unsigned nr = FollowChrome_collect_xy(app, roots, 16u);
-        for (i = 0u; i < nr; i++) {
-            Shape_update_dispatch(app->table[roots[i]], time_millis);
-        }
-    }
+    /* TitleCompose_update updates each shape in the table, including XY roots. */
+    TitleCompose_update((void *)&title, time_millis);
 }
 
 /* FollowChrome_draw -- 1:1 with Python FollowChrome.draw.
@@ -171,7 +165,6 @@ void FollowChrome_draw(void *self)
 {
     FollowChrome_struct *app;
     FollowChrome_title_prefix title;
-    unsigned i;
 
     app = (FollowChrome_struct *)self;
     if (app == NULL || app->table == NULL) {
@@ -182,14 +175,8 @@ void FollowChrome_draw(void *self)
     title.vp_idx = app->vp_idx;
     title.rc_idx = app->rc_idx;
     title.table = app->table;
+    /* TitleCompose_draw draws each shape in the table, including XY roots. */
     TitleCompose_draw((void *)&title);
-    {
-        unsigned roots[16];
-        unsigned nr = FollowChrome_collect_xy(app, roots, 16u);
-        for (i = 0u; i < nr; i++) {
-            Shape_draw_dispatch(app->table[roots[i]]);
-        }
-    }
 }
 
 /* FollowChrome_paint -- 1:1 with Python FollowChrome.paint.

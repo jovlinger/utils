@@ -97,7 +97,7 @@ int SwapShape_dirty(void *self)
     if (sw->n == 0u || sw->active >= sw->n) {
         return 0;
     }
-    return ContentShape_dirty_dispatch(ir_shape_at(sw->child_idx[sw->active]));
+    return ContentShape_dirty_dispatch(ir_shape_get(sw->child_idx[sw->active]));
 }
 
 /* SwapShape_paint_local -- 1:1 with Python SwapShape.paint_local.
@@ -120,7 +120,7 @@ void SwapShape_paint_local(void *self)
         return;
     }
     if (sw->n != 0u && sw->active < sw->n) {
-        ContentShape_paint_local_dispatch(ir_shape_at(sw->child_idx[sw->active]));
+        ContentShape_paint_local_dispatch(ir_shape_get(sw->child_idx[sw->active]));
     }
     /* local pixmap bake; stay dirty */
 }
@@ -150,7 +150,7 @@ void SwapShape_clear_dirty(void *self)
         return;
     }
     if (sw->n != 0u && sw->active < sw->n) {
-        ContentShape_clear_dirty_dispatch(ir_shape_at(sw->child_idx[sw->active]));
+        ContentShape_clear_dirty_dispatch(ir_shape_get(sw->child_idx[sw->active]));
     }
     sw->dirty = 0;
 }

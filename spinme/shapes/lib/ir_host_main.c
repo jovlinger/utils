@@ -19,18 +19,18 @@ void FollowChrome_paint(void *self);
 
 int main(void)
 {
-    ta_shape_update((void *)0, 0u);
-    ta_shape_draw((void *)0);
+    ta_shape_update(0u);
+    ta_shape_draw();
     if (ta_shape_dirty((void *)0) != 0) {
         return 1;
     }
-    ContentShape_update_dispatch((void *)0, 0u);
-    ContentShape_draw_dispatch((void *)0);
+    ContentShape_update_dispatch(0u);
+    ContentShape_draw_dispatch();
     if (ContentShape_dirty_dispatch((void *)0) != 0) {
         return 1;
     }
-    XYShape_update_dispatch((void *)0, 0u);
-    XYShape_draw_dispatch((void *)0);
+    XYShape_update_dispatch(0u);
+    XYShape_draw_dispatch();
     if (XYShape_dirty_dispatch((void *)0) != 0) {
         return 1;
     }
@@ -46,7 +46,7 @@ int main(void)
     ta_shape_paint((void *)0);
     ir_pack_paint_local((const uint32_t *)0);
     ir_pack_clear_dirty((const uint32_t *)0);
-    if (ir_shape_at(0u) != (void *)0) {
+    if (ir_shape_get(0u) != (void *)0) {
         return 1;
     }
     if (ir_pack_any_dirty((const uint32_t *)0) != 0) {

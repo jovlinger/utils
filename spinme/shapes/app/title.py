@@ -26,7 +26,7 @@ from ..constants import TA_SHAPE_MAX
 from ..l2r import TA_PACK_TAG_3x10, L2RShape, shapepack_encode
 from ..pack66 import pack66_rgba
 from ..recolor import RecolorShape
-from ..shape import Shape
+from ..shape import Shape, draw_all, shape_table_set, update_all
 from ..viewport import ViewportMotion, ViewportShape
 
 
@@ -141,18 +141,23 @@ class TitleCompose:
             vp.child_idx = self.l2r_idx
             rc.child_idx = self.l2r_idx
 
+    def _publish_table(self) -> None:
+        """Store this application's table in the module-level shape table."""
+        i: int
+        sh: Optional[Shape]
+        for i, sh in enumerate(self.table):
+            shape_table_set(i, sh)
+
     def update(self, time_millis: int) -> None:
-        """Wire nest, then dispatch_update L2R, Viewport, Recolor."""
+        """Wire nest, then update each shape in the shape table."""
         self.wire()
-        Shape.dispatch_update(self.table[self.l2r_idx], time_millis)
-        Shape.dispatch_update(self.table[self.vp_idx], time_millis)
-        Shape.dispatch_update(self.table[self.rc_idx], time_millis)
+        self._publish_table()
+        update_all(time_millis)
 
     def draw(self) -> None:
-        """Dispatch_draw L2R, Viewport, Recolor. No time_millis."""
-        Shape.dispatch_draw(self.table[self.l2r_idx])
-        Shape.dispatch_draw(self.table[self.vp_idx])
-        Shape.dispatch_draw(self.table[self.rc_idx])
+        """Draw each shape in the shape table. No time_millis."""
+        self._publish_table()
+        draw_all()
 
     def update_c(self) -> str:
         raise NotImplementedError("emitters_c.install_title binds update_c")

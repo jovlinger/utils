@@ -29,7 +29,7 @@ from ..l2r import TA_PACK_TAG_3x10, L2RShape, shapepack_encode
 from ..mem import TA_XY_ROOT_LIST_IDX, bind_static_root_list, collect_xy_roots
 from ..pack66 import pack66_rgba
 from ..paint import PaintPush, paint
-from ..shape import ContentShape, Shape, require_content_child
+from ..shape import ContentShape, Shape, require_content_child, shape_table_set
 from ..t2b import TA_T2B_JUSTIFY_LEFT, T2BShape
 from ..xy import XYShape
 from .title import (
@@ -467,7 +467,7 @@ class FollowChrome:
         sh: Optional[Shape]
         for i, sh in enumerate(self.table):
             if sh is not None:
-                Shape.bind_slot(i, sh)
+                shape_table_set(i, sh)
         bind_static_root_list(
             TA_XY_ROOT_LIST_IDX,
             [int(self.xy_idx[i]) for i in range(int(self.n))],
@@ -502,19 +502,22 @@ class FollowChrome:
         return out
 
     def update(self, time_millis: int) -> None:
-        """Wire nest/place, update TITLE compose, then each XY root."""
+        """Wire nest/place, then update each shape in the shape table.
+
+        TitleCompose.update calls update_all, which updates
+        every shape in the table, including the XYShape roots.
+        """
         self.wire()
+        self.bind_table()
         self.title.update(time_millis)
-        xy: XYShape
-        for xy in self.xy_roots():
-            Shape.dispatch_update(xy, time_millis)
 
     def draw(self) -> None:
-        """Dispatch_draw TITLE then XY roots. No time_millis."""
+        """Draw each shape in the shape table. No time_millis.
+
+        TitleCompose.draw calls draw_all, which draws every
+        shape in the table, including the XYShape roots.
+        """
         self.title.draw()
-        xy: XYShape
-        for xy in self.xy_roots():
-            Shape.dispatch_draw(xy)
 
     def paint(self, pushes: Optional[List[PaintPush]] = None) -> List[PaintPush]:
         """Target paint: 2a local bake, 2b XY screen in z-order, clear dirty."""

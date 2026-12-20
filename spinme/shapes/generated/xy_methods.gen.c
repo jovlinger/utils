@@ -104,7 +104,7 @@ int XYShape_dirty(void *self)
     if (xy->dirty != 0) {
         return 1;
     }
-    return ContentShape_dirty_dispatch(ir_shape_at(xy->child_idx));
+    return ContentShape_dirty_dispatch(ir_shape_get(xy->child_idx));
 }
 
 /* XYShape_paint_local -- 1:1 with Python XYShape.paint_local.
@@ -126,7 +126,7 @@ void XYShape_paint_local(void *self)
     if (!XYShape_dirty(self)) {
         return;
     }
-    ContentShape_paint_local_dispatch(ir_shape_at(xy->child_idx));
+    ContentShape_paint_local_dispatch(ir_shape_get(xy->child_idx));
     /* XY has no local glass; child bake only. Stay dirty. */
 }
 
@@ -168,6 +168,6 @@ void XYShape_clear_dirty(void *self)
     if (xy == NULL || xy->tag != XYShape_enum_value) {
         return;
     }
-    ContentShape_clear_dirty_dispatch(ir_shape_at(xy->child_idx));
+    ContentShape_clear_dirty_dispatch(ir_shape_get(xy->child_idx));
     xy->dirty = 0;
 }

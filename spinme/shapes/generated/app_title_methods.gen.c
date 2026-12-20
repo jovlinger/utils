@@ -12,8 +12,9 @@
 #include "ir_pack66.h"
 #include "ta_shape_dispatch.h"
 
-void Shape_update_dispatch(void *self, uint32_t time_millis);
-void Shape_draw_dispatch(void *self);
+void update_all(uint32_t time_millis);
+void draw_all(void);
+void ir_shape_table_set(void **slots);
 
 /* TitleCompose_struct -- 1:1 Python TitleCompose.
  * App UI (layer 3). Product analog: TITLE nest in ta_draw_glass.
@@ -88,9 +89,8 @@ void TitleCompose_update(void *self, uint32_t time_millis)
         return;
     }
     TitleCompose_wire(app);
-    Shape_update_dispatch(app->table[app->l2r_idx], time_millis);
-    Shape_update_dispatch(app->table[app->vp_idx], time_millis);
-    Shape_update_dispatch(app->table[app->rc_idx], time_millis);
+    ir_shape_table_set(app->table);
+    update_all(time_millis);
 }
 
 /* TitleCompose_draw -- 1:1 with Python TitleCompose.draw.
@@ -104,7 +104,6 @@ void TitleCompose_draw(void *self)
     if (app == NULL || app->table == NULL) {
         return;
     }
-    Shape_draw_dispatch(app->table[app->l2r_idx]);
-    Shape_draw_dispatch(app->table[app->vp_idx]);
-    Shape_draw_dispatch(app->table[app->rc_idx]);
+    ir_shape_table_set(app->table);
+    draw_all();
 }

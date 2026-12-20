@@ -99,7 +99,7 @@ int RecolorShape_dirty(void *self)
     if (s->dirty != 0) {
         return 1;
     }
-    return ContentShape_dirty_dispatch(ir_shape_at(s->child_idx));
+    return ContentShape_dirty_dispatch(ir_shape_get(s->child_idx));
 }
 
 /* RecolorShape_paint_local -- 1:1 with Python RecolorShape.paint_local.
@@ -121,7 +121,7 @@ void RecolorShape_paint_local(void *self)
     if (!RecolorShape_dirty(self)) {
         return;
     }
-    ContentShape_paint_local_dispatch(ir_shape_at(s->child_idx));
+    ContentShape_paint_local_dispatch(ir_shape_get(s->child_idx));
     /* local pixmap bake; stay dirty */
 }
 
@@ -149,6 +149,6 @@ void RecolorShape_clear_dirty(void *self)
     if (s == NULL || s->tag != RecolorShape_enum_value) {
         return;
     }
-    ContentShape_clear_dirty_dispatch(ir_shape_at(s->child_idx));
+    ContentShape_clear_dirty_dispatch(ir_shape_get(s->child_idx));
     s->dirty = 0;
 }

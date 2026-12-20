@@ -38,6 +38,7 @@ from .shape import (
     content_child_clear_dirty,
     content_child_paint_local,
     require_content_child,
+    shape_table_get,
 )
 
 
@@ -177,7 +178,7 @@ class RecolorShape(ContentShape):
         if not int(self.any_dirty()):
             return
         content_child_paint_local(self.child_idx)
-        child = Shape.slot_at(self.child_idx)
+        child = shape_table_get(self.child_idx)
         if (
             self.pixels is not None
             and child is not None

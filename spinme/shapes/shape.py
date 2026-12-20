@@ -17,9 +17,9 @@ Name mangling (1:1):
   Python Shape.clear_dirty  <->  C *_clear_dirty (after 2b)
   Python Shape.paint_local_c / paint_screen_c / clear_dirty_c
                             <->  C emitters (loaded from emitters_c.py)
-  Python Shape.dispatch_update <->  C Shape_update_dispatch (generated switch)
-  Python Shape.dispatch_draw   <->  C Shape_draw_dispatch (generated switch)
-  Python Shape.dispatch_dirty  <->  C Shape_dirty_dispatch (assembled dirty())
+  Python update_all            <->  C update_all (generated switch over the table)
+  Python draw_all              <->  C draw_all (generated switch over the table)
+  Python is_dirty              <->  C is_dirty (dirty query for one shape)
   Python Shape.dispatch_paint_local <->  C Shape_paint_local_dispatch
   Python Shape.dispatch_paint_screen <->  C Shape_paint_screen_dispatch
   Python Shape.dispatch_clear_dirty <->  C Shape_clear_dirty_dispatch
@@ -50,12 +50,14 @@ Dirty is a shape field (uint8_t dirty on every ta_shape_*_t): cleared on
 update entry, set if the shape changed, cleared at end of draw. update does
 not return dirty/bool. draw has no time_millis.
 
-Target 1.5 query: Shape.dispatch_dirty(shape) / any_dirty() -- leaf reads
+Dirty query: is_dirty(shape) / any_dirty() -- leaf reads
 the dirty bit; content composites recurse any via the 10-bit slot table;
 Swap follows the selected child; XY is dirty if its place bit is set or
 its one ContentShape child is. dirty_c emits C *_dirty, assembled into
-Shape_dirty_dispatch (C dirty()). ContentShape vs XYShape walk_for_dirty
-keeps XY out of content recursion.
+is_dirty. update_all, draw_all, and is_dirty are module-level functions.
+update_all and draw_all take no shape argument and visit every shape
+stored in the shape table. is_dirty takes one shape.
+ContentShape vs XYShape walk_for_dirty keeps XY out of content recursion.
 """
 
 from __future__ import annotations
@@ -63,6 +65,38 @@ from __future__ import annotations
 from typing import ClassVar, List, Optional, Sequence, Tuple, Type
 
 from .constants import TA_SD_SLOTS, TA_SHAPE_MAX, TA_SHAPE_TAG_NONE
+
+# The 10-bit shape table: 1024 slots, one shape object per used index.
+# Module-level storage and functions, because the table is shared by all
+# shape classes. C twins: ir_shape_table_set stores the table pointer,
+# ir_shape_get reads the shape at an index.
+_shape_table: List[Optional["Shape"]] = [None] * TA_SHAPE_MAX
+
+
+def shape_table_set(idx: int, shape: Optional["Shape"]) -> None:
+    """Store a shape at index idx of the 10-bit shape table."""
+    i: int = int(idx)
+    if i < 0 or i >= int(TA_SHAPE_MAX):
+        raise IndexError(f"shape slot {i} out of 10-bit table")
+    _shape_table[i] = shape
+
+
+def shape_table_get(idx: int) -> Optional["Shape"]:
+    """Return the shape at index idx. C twin: ir_shape_get.
+
+    Returns None if idx is outside 0..1023 or the slot is empty.
+    """
+    i: int = int(idx)
+    if i < 0 or i >= int(TA_SHAPE_MAX):
+        return None
+    return _shape_table[i]
+
+
+def shape_table_clear() -> None:
+    """Empty every slot of the shape table. The table keeps 1024 slots."""
+    i: int
+    for i in range(int(TA_SHAPE_MAX)):
+        _shape_table[i] = None
 
 
 class Shape:
@@ -84,8 +118,6 @@ class Shape:
     c_clear_dirty_name: ClassVar[str] = "Shape_clear_dirty"
 
     _registry: ClassVar[List[Type["Shape"]]] = []
-    # 10-bit idx table for recursive any_dirty (C: ir_shape_at / bind).
-    _slots: ClassVar[List[Optional["Shape"]]] = [None] * TA_SHAPE_MAX
 
     @classmethod
     def register(cls, shape_cls: Type["Shape"]) -> Type["Shape"]:
@@ -136,6 +168,18 @@ class Shape:
         ContentShape returns only the content shape classes, used by the
         local-pixmap switches. XYShapeBase returns only XYShape, used by
         the paint 2b screen switch.
+
+        Why Shape behaves differently from its subclasses: Shape is the
+        base of both ContentShape and XYShapeBase, and Shape itself holds
+        no list of shape classes. Each of those two subclasses holds its
+        own list. ContentShape holds BitMapShape, L2RShape, ViewportShape,
+        SwapShape, T2BShape, and RecolorShape. XYShapeBase holds XYShape.
+        ContentShape.walk_registered and XYShapeBase.walk_registered
+        therefore return the list stored on that subclass.
+        Shape.walk_registered joins the two lists, because the combined
+        switch Shape_update_dispatch has one case for every shape class,
+        including XYShape. The content switches are generated from the
+        ContentShape list alone, so they have no case for XYShape.
         Classes whose enum_value is TA_SHAPE_TAG_NONE are left out.
 
         Runtime lists of shape objects use shapepack words instead:
@@ -170,69 +214,85 @@ class Shape:
 
     @classmethod
     def bind_slot(cls, idx: int, shape: Optional["Shape"]) -> None:
-        """Place a shape in the 10-bit IR table (C: ir_shape_table_bind)."""
-        i: int = int(idx)
-        if i < 0 or i >= int(TA_SHAPE_MAX):
-            raise IndexError(f"shape slot {i} out of 10-bit table")
-        Shape._slots[i] = shape
+        """Older name for shape_table_set, kept for existing callers."""
+        shape_table_set(idx, shape)
 
     @classmethod
     def slot_at(cls, idx: int) -> Optional["Shape"]:
-        """C: ir_shape_at. None if idx is out of range or empty."""
-        i: int = int(idx)
-        if i < 0 or i >= int(TA_SHAPE_MAX):
-            return None
-        return Shape._slots[i]
+        """Older name for shape_table_get, kept for existing callers."""
+        return shape_table_get(idx)
 
     @classmethod
     def clear_slots(cls) -> None:
-        """Drop every table entry (tests). Does not shrink TA_SHAPE_MAX."""
-        i: int
-        for i in range(int(TA_SHAPE_MAX)):
-            Shape._slots[i] = None
+        """Older name for shape_table_clear, kept for existing callers."""
+        shape_table_clear()
 
     @classmethod
-    def dispatch_update(cls, shape: Optional["Shape"], time_millis: int) -> None:
-        """Python SoT for Shape_update_dispatch. C follows this.
+    def _table_shapes(cls) -> List["Shape"]:
+        """Shapes stored in the 10-bit shape table, in index order.
 
-        Switch on shape.tag == Class.enum_value; call that class's update.
-        Unknown tag is a no-op. Does not return dirty.
-        ContentShape.dispatch_update checks only ContentShape classes.
-        XYShapeBase checks only XYShape. Shape checks both.
+        Empty slots are skipped. Shape includes every stored shape.
+        ContentShape includes only ContentShape objects. XYShapeBase
+        includes only XYShape objects.
         """
-        if shape is None:
-            return
-        tag: int = int(shape.tag)
-        for leaf in cls.walk_registered():
-            if tag == int(leaf.enum_value):
-                shape.update(time_millis)
-                return
+        found: List[Shape] = []
+        idx: int
+        for idx in range(int(TA_SHAPE_MAX)):
+            shape: Optional[Shape] = shape_table_get(idx)
+            if shape is None:
+                continue
+            if cls is ContentShape and not isinstance(shape, ContentShape):
+                continue
+            if cls is XYShapeBase and not isinstance(shape, XYShapeBase):
+                continue
+            found.append(shape)
+        return found
 
     @classmethod
-    def dispatch_draw(cls, shape: Optional["Shape"]) -> None:
-        """Python SoT for Shape_draw_dispatch. C follows this. No time_millis.
+    def dispatch_update(cls, time_millis: int) -> None:
+        """Older name for update_all, kept for existing callers.
 
-        Legacy per-class draw stub (clears dirty). Target paint uses
-        dispatch_paint_local (2a) and XYShapeBase.dispatch_paint_screen (2b).
+        On Shape, calls update_all. ContentShape visits only ContentShape
+        objects stored in the shape table. XYShapeBase visits only
+        XYShape objects stored in the shape table.
         """
-        if shape is None:
+        if cls is Shape:
+            update_all(time_millis)
             return
-        tag: int = int(shape.tag)
-        for leaf in cls.walk_registered():
-            if tag == int(leaf.enum_value):
-                shape.draw()
-                return
+        shape: Shape
+        for shape in cls._table_shapes():
+            shape.update(time_millis)
+
+    @classmethod
+    def dispatch_draw(cls) -> None:
+        """Older name for draw_all, kept for existing callers.
+
+        On Shape, calls draw_all. ContentShape visits only ContentShape
+        objects stored in the shape table. XYShapeBase visits only
+        XYShape objects stored in the shape table.
+        """
+        if cls is Shape:
+            draw_all()
+            return
+        shape: Shape
+        for shape in cls._table_shapes():
+            shape.draw()
 
     @classmethod
     def dispatch_dirty(cls, shape: Optional["Shape"]) -> int:
-        """Python SoT for Shape_dirty_dispatch. C assembled dirty().
+        """Older name for the dirty query, kept for existing callers.
 
-        Switch on shape.tag == Class.enum_value; call that class's any_dirty.
-        Unknown tag / None -> 0. ContentShape checks only ContentShape
-        classes. XYShapeBase checks only XYShape. Shape checks both.
-        Composite shapes recurse through child indexes in the 10-bit slot table.
+        On Shape, calls is_dirty(shape). ContentShape returns 0 unless
+        the shape is a ContentShape. XYShapeBase returns 0 unless the
+        shape is an XYShape.
         """
         if shape is None:
+            return 0
+        if cls is Shape:
+            return is_dirty(shape)
+        if cls is ContentShape and not isinstance(shape, ContentShape):
+            return 0
+        if cls is XYShapeBase and not isinstance(shape, XYShapeBase):
             return 0
         tag: int = int(shape.tag)
         for leaf in cls.walk_for_dirty():
@@ -242,9 +302,11 @@ class Shape:
 
     @classmethod
     def dispatch_paint_local(cls, shape: Optional["Shape"]) -> None:
-        """Python SoT for ContentShape_paint_local_dispatch (paint 2a).
+        """Choose paint_local for the one shape passed in.
 
-        Local pixmap bake only. No glass. Leaves dirty set.
+        C twin: ContentShape_paint_local_dispatch, paint phase 2a.
+        Local pixmap bake only. Nothing is written to the screen.
+        The shape stays dirty.
         ContentShape checks content shape classes. XYShapeBase bakes the one child.
         """
         if shape is None:
@@ -261,7 +323,8 @@ class Shape:
         shape: Optional["Shape"],
         pushes: Optional[List[Tuple[int, int, int, int, int]]] = None,
     ) -> None:
-        """Python SoT for XYShape_paint_screen_dispatch (paint 2b).
+        """Choose paint_screen for the one shape passed in.
+        C twin: XYShape_paint_screen_dispatch, paint phase 2b.
 
         Only the XYShape class is in the screen switch. Content tags do nothing.
         """
@@ -285,7 +348,9 @@ class Shape:
                 return
 
     def any_dirty(self) -> int:
-        """Target 1.5 query. Leaf default: read the dirty bit.
+        """Return 1 if this shape is dirty, otherwise 0.
+
+        A shape with no children reads its own dirty bit.
 
         Named any_dirty because the uint8 field is already `dirty` (Python
         cannot host a method of the same name). C function is *_dirty.
@@ -478,19 +543,78 @@ class XYShapeBase(Shape):
     c_struct_name: ClassVar[str] = "XYShape_struct"
 
 
+def _stored_shapes() -> List["Shape"]:
+    """Every shape stored in the 10-bit shape table, in index order."""
+    found: List[Shape] = []
+    idx: int
+    for idx in range(int(TA_SHAPE_MAX)):
+        shape: Optional[Shape] = shape_table_get(idx)
+        if shape is not None:
+            found.append(shape)
+    return found
+
+
+def update_all(time_millis: int) -> None:
+    """Call update once on each shape stored in the shape table.
+
+    Module-level function. It takes time_millis and no shape argument.
+    C twin: update_all. The loop visits table slots from index 0 through
+    1023 and calls update(time_millis) on the shape in each occupied
+    slot. Each shape object's own update method runs.
+    """
+    shape: Shape
+    for shape in _stored_shapes():
+        shape.update(time_millis)
+
+
+def draw_all() -> None:
+    """Call draw once on each shape stored in the shape table.
+
+    Module-level function. It takes no shape argument and no time_millis.
+    C twin: draw_all. The loop visits table slots from index 0 through
+    1023 and calls draw() on the shape in each occupied slot.
+    """
+    shape: Shape
+    for shape in _stored_shapes():
+        shape.draw()
+
+
+def is_dirty(shape: Optional["Shape"]) -> int:
+    """Return 1 if this one shape, or a child it contains, is dirty.
+
+    Module-level function. It takes the one shape to query.
+    C twin: is_dirty. None or an unknown tag returns 0.
+    This query does not change the dirty field. clear_dirty marks a
+    shape clean by setting dirty to 0.
+    A composite shape's any_dirty also asks whether child shapes,
+    found by index in the 10-bit shape table, are dirty.
+    """
+    if shape is None:
+        return 0
+    tag: int = int(shape.tag)
+    leaf: Type[Shape]
+    for leaf in Shape.walk_for_dirty():
+        if tag == int(leaf.enum_value):
+            return int(shape.any_dirty())
+    return 0
+
+
 def content_child_any_dirty(idx: int) -> int:
-    """Recurse into a ContentShape slot. XY in a content idx is 0."""
-    return int(ContentShape.dispatch_dirty(Shape.slot_at(idx)))
+    """Recurse into a ContentShape slot with is_dirty. XY in a content idx is 0."""
+    child: Optional[Shape] = shape_table_get(idx)
+    if not isinstance(child, ContentShape):
+        return 0
+    return is_dirty(child)
 
 
 def content_child_paint_local(idx: int) -> None:
     """Paint 2a into a ContentShape slot."""
-    ContentShape.dispatch_paint_local(Shape.slot_at(idx))
+    ContentShape.dispatch_paint_local(shape_table_get(idx))
 
 
 def content_child_clear_dirty(idx: int) -> None:
     """Clear dirty on a ContentShape slot after paint 2b."""
-    ContentShape.dispatch_clear_dirty(Shape.slot_at(idx))
+    ContentShape.dispatch_clear_dirty(shape_table_get(idx))
 
 
 def require_content_child(child: object, parent: str) -> ContentShape:

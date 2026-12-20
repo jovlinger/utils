@@ -35,7 +35,18 @@ from .constants import (
 from .glyph_bin import GlyphBin, GlyphMap
 from .l2r import L2RShape
 from .recolor import RecolorShape
-from .shape import ContentShape, Shape, XYShapeBase, require_content_child
+from .shape import (
+    ContentShape,
+    Shape,
+    XYShapeBase,
+    draw_all,
+    is_dirty,
+    require_content_child,
+    shape_table_clear,
+    shape_table_get,
+    shape_table_set,
+    update_all,
+)
 from .swap import SwapShape
 from .t2b import T2BShape
 from .viewport import ViewportMotion, ViewportShape
@@ -68,5 +79,11 @@ __all__ = [
     "XYShapeBase",
     "paint",
     "paint_one",
+    "draw_all",
+    "is_dirty",
     "require_content_child",
+    "shape_table_clear",
+    "shape_table_get",
+    "shape_table_set",
+    "update_all",
 ]

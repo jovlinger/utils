@@ -98,6 +98,7 @@ test-shapes: $(SHAPES_GEN)
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_app_title.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_app_follow.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_shapepack_mem.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_dispatch_call_count.py
 	cd "$(ROOT)" && PYTHONPATH=. python3 ./shapes/gen_c_methods.py --check
 
 all-tests: test

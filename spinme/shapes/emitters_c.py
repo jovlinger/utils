@@ -498,7 +498,7 @@ def swap_dirty_c(self: Any) -> str:
         "        return 0;\n"
         "    }\n"
         "    return ContentShape_dirty_dispatch("
-        "ir_shape_at(sw->child_idx[sw->active]));\n"
+        "ir_shape_get(sw->child_idx[sw->active]));\n"
         "}\n"
     )
 
@@ -733,7 +733,7 @@ def _leaf_dirty_c(self: Any) -> str:
 
 
 def _one_child_dirty_c(self: Any, *, kind: str) -> str:
-    """Own dirty bit or ContentShape child via ir_shape_at."""
+    """Own dirty bit or ContentShape child via ir_shape_get."""
     name: str = type(self).__name__
     fn: str = str(self.c_dirty_name)
     st: str = str(self.c_struct_name)
@@ -761,7 +761,7 @@ def _one_child_dirty_c(self: Any, *, kind: str) -> str:
         "        return 1;\n"
         "    }\n"
         f"    return ContentShape_dirty_dispatch("
-        f"ir_shape_at({var}->child_idx));\n"
+        f"ir_shape_get({var}->child_idx));\n"
         "}\n"
     )
 
@@ -865,7 +865,7 @@ def _one_child_paint_local_c(self: Any, *, kind: str) -> str:
         "        return;\n"
         "    }\n"
         f"    ContentShape_paint_local_dispatch("
-        f"ir_shape_at({var}->child_idx));\n"
+        f"ir_shape_get({var}->child_idx));\n"
         f"{extra}"
         "}\n"
     )
@@ -934,7 +934,7 @@ def _swap_paint_local_c(self: Any) -> str:
         "    }\n"
         "    if (sw->n != 0u && sw->active < sw->n) {\n"
         "        ContentShape_paint_local_dispatch("
-        "ir_shape_at(sw->child_idx[sw->active]));\n"
+        "ir_shape_get(sw->child_idx[sw->active]));\n"
         "    }\n"
         "    /* local pixmap bake; stay dirty */\n"
         "}\n"
@@ -1037,7 +1037,7 @@ def _one_child_clear_dirty_c(self: Any, *, kind: str) -> str:
         "        return;\n"
         "    }\n"
         f"    ContentShape_clear_dirty_dispatch("
-        f"ir_shape_at({var}->child_idx));\n"
+        f"ir_shape_get({var}->child_idx));\n"
         f"    {var}->dirty = 0;\n"
         "}\n"
     )
@@ -1096,7 +1096,7 @@ def _swap_clear_dirty_c(self: Any) -> str:
         "    }\n"
         "    if (sw->n != 0u && sw->active < sw->n) {\n"
         "        ContentShape_clear_dirty_dispatch("
-        "ir_shape_at(sw->child_idx[sw->active]));\n"
+        "ir_shape_get(sw->child_idx[sw->active]));\n"
         "    }\n"
         "    sw->dirty = 0;\n"
         "}\n"
@@ -1195,13 +1195,16 @@ def emit_content_reject_c(cls: Type[Any]) -> str:
 
 
 def emit_update_dispatch_c(cls: Type[Any]) -> str:
-    """Emit *_update_dispatch -- 1:1 with Python cls.dispatch_update.
+    """Emit update_all -- 1:1 with Python module-level update_all.
 
     Walks cls.walk_registered() and switches on Class.enum_value.
     ContentShape: bake tags only. XYShapeBase: paint 2b. Shape: union.
+    The Shape version is the top-level function update_all.
     """
     py_name = _py_dispatch_name(cls)
     fn = _c_dispatch_fn(cls, "update")
+    if cls.__name__ == "Shape":
+        fn = "update_all"
     leaves: list[Type[Any]] = list(cls.walk_registered())
     cases: list[str] = []
     for leaf in leaves:
@@ -1215,39 +1218,64 @@ def emit_update_dispatch_c(cls: Type[Any]) -> str:
             f"        break;"
         )
     body: str = "\n".join(cases) if cases else "    /* no registered shape classes */"
+    twin: str = (
+        "Python update_all"
+        if cls.__name__ == "Shape"
+        else f"Python {py_name}.dispatch_update"
+    )
+    old_alias: str = ""
+    if cls.__name__ == "Shape":
+        old_alias = (
+            "\n/* Older name of update_all, kept for existing callers. */\n"
+            "void Shape_update_dispatch(uint32_t time_millis)\n"
+            "{\n"
+            "    update_all(time_millis);\n"
+            "}\n"
+        )
     return (
-        f"/* {fn} -- 1:1 with Python {py_name}.dispatch_update.\n"
-        " * Switch on tag == Class.enum_value; call that class's update.\n"
-        " * self is a pointer into the static 10-bit idx table "
-        f"(TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
+        f"/* {fn} -- 1:1 with {twin}.\n"
+        " * Call update once on each shape stored in the 10-bit shape table,\n"
+        f" * indexes 0..{TA_SHAPE_MAX - 1}. Empty slots are skipped.\n"
+        " * Takes time_millis and no shape argument.\n"
+        " * For each stored shape, switch on its tag and call that shape\n"
+        " * class's update. The registered shape classes supply those cases.\n"
         " * Dirty is a per-class field (cleared in the callee). No bool return.\n"
         " */\n"
-        f"void {fn}(void *self, uint32_t time_millis)\n"
+        f"void {fn}(uint32_t time_millis)\n"
         "{\n"
+        "    unsigned idx;\n"
+        "    void *self;\n"
         "    Shape_struct *s;\n"
         "\n"
-        "    s = (Shape_struct *)self;\n"
-        "    if (s == NULL) {\n"
-        "        return;\n"
-        "    }\n"
-        "    switch (s->tag) {\n"
+        "    for (idx = 0u; idx < IR_SHAPE_TABLE_SLOTS; idx++) {\n"
+        "        self = ir_shape_get(idx);\n"
+        "        if (self == NULL) {\n"
+        "            continue;\n"
+        "        }\n"
+        "        s = (Shape_struct *)self;\n"
+        "        switch (s->tag) {\n"
         f"{body}\n"
-        "    default:\n"
-        "        break;\n"
+        "        default:\n"
+        "            break;\n"
+        "        }\n"
         "    }\n"
         "}\n"
+        f"{old_alias}"
     )
 
 
 def emit_draw_dispatch_c(cls: Type[Any]) -> str:
-    """Emit *_draw_dispatch -- 1:1 with Python cls.dispatch_draw.
+    """Emit draw_all -- 1:1 with Python module-level draw_all.
 
     No time_millis. Walks cls.walk_registered().
     XYShape_draw_dispatch is paint 2b (only XY reaches the screen).
     ContentShape_draw_dispatch is local bake (2a), not glass.
+    The Shape version is the top-level function draw_all.
     """
     py_name = _py_dispatch_name(cls)
     fn = _c_dispatch_fn(cls, "draw")
+    if cls.__name__ == "Shape":
+        fn = "draw_all"
     leaves: list[Type[Any]] = list(cls.walk_registered())
     cases: list[str] = []
     for leaf in leaves:
@@ -1261,37 +1289,64 @@ def emit_draw_dispatch_c(cls: Type[Any]) -> str:
             f"        break;"
         )
     body: str = "\n".join(cases) if cases else "    /* no registered shape classes */"
+    twin: str = (
+        "Python draw_all"
+        if cls.__name__ == "Shape"
+        else f"Python {py_name}.dispatch_draw"
+    )
+    old_alias: str = ""
+    if cls.__name__ == "Shape":
+        old_alias = (
+            "\n/* Older name of draw_all, kept for existing callers. */\n"
+            "void Shape_draw_dispatch(void)\n"
+            "{\n"
+            "    draw_all();\n"
+            "}\n"
+        )
     return (
-        f"/* {fn} -- 1:1 with Python {py_name}.dispatch_draw.\n"
-        " * No time_millis. Switch on tag == Class.enum_value.\n"
+        f"/* {fn} -- 1:1 with {twin}.\n"
+        " * No time_millis and no shape argument.\n"
+        " * Call draw once on each shape stored in the 10-bit shape table,\n"
+        f" * indexes 0..{TA_SHAPE_MAX - 1}. Empty slots are skipped.\n"
+        " * For each stored shape, switch on its tag and call that shape\n"
+        " * class's draw. The registered shape classes supply those cases.\n"
         " * Dirty is cleared at end of the per-class draw phase.\n"
         " */\n"
-        f"void {fn}(void *self)\n"
+        f"void {fn}(void)\n"
         "{\n"
+        "    unsigned idx;\n"
+        "    void *self;\n"
         "    Shape_struct *s;\n"
         "\n"
-        "    s = (Shape_struct *)self;\n"
-        "    if (s == NULL) {\n"
-        "        return;\n"
-        "    }\n"
-        "    switch (s->tag) {\n"
+        "    for (idx = 0u; idx < IR_SHAPE_TABLE_SLOTS; idx++) {\n"
+        "        self = ir_shape_get(idx);\n"
+        "        if (self == NULL) {\n"
+        "            continue;\n"
+        "        }\n"
+        "        s = (Shape_struct *)self;\n"
+        "        switch (s->tag) {\n"
         f"{body}\n"
-        "    default:\n"
-        "        break;\n"
+        "        default:\n"
+        "            break;\n"
+        "        }\n"
         "    }\n"
         "}\n"
+        f"{old_alias}"
     )
 
 
 def emit_dirty_dispatch_c(cls: Type[Any]) -> str:
-    """Emit *_dirty_dispatch -- 1:1 with Python cls.dispatch_dirty.
+    """Emit is_dirty -- 1:1 with Python module-level is_dirty(shape).
 
-    Assembled C dirty(). Walks cls.walk_for_dirty().
+    Walks cls.walk_for_dirty().
     ContentShape_dirty_dispatch is content recursion only (no XY).
     XYShape_dirty_dispatch is paint-2b roots.
+    The Shape version is the top-level function is_dirty.
     """
     py_name = _py_dispatch_name(cls)
     fn = _c_dispatch_fn(cls, "dirty")
+    if cls.__name__ == "Shape":
+        fn = "is_dirty"
     leaves: list[Type[Any]] = list(cls.walk_for_dirty())
     cases: list[str] = []
     for leaf in leaves:
@@ -1304,17 +1359,36 @@ def emit_dirty_dispatch_c(cls: Type[Any]) -> str:
             f"        return {dirty_name}(self);"
         )
     body: str = "\n".join(cases) if cases else "    /* no registered shape classes */"
+    twin: str = (
+        "Python is_dirty(shape)"
+        if cls.__name__ == "Shape"
+        else f"Python {py_name}.dispatch_dirty"
+    )
+    arg: str = "shape" if cls.__name__ == "Shape" else "self"
+    cases = [case.replace(f"(self)", f"({arg})") for case in cases]
+    body = "\n".join(cases) if cases else "    /* no registered shape classes */"
+    old_alias = ""
+    if cls.__name__ == "Shape":
+        old_alias = (
+            "\n/* Older name of is_dirty, kept for existing callers. */\n"
+            "int Shape_dirty_dispatch(void *self)\n"
+            "{\n"
+            "    return is_dirty(self);\n"
+            "}\n"
+        )
     return (
-        f"/* {fn} -- 1:1 with Python {py_name}.dispatch_dirty.\n"
-        " * Assembled C dirty(). Switch on tag == Class.enum_value.\n"
-        " * Target 1.5: leaf bit; composites recurse any; Swap selected.\n"
+        f"/* {fn} -- 1:1 with {twin}.\n"
+        " * Dirty query for the one shape passed in.\n"
+        " * Switch on tag == Class.enum_value.\n"
+        " * Leaf bit; composites recurse any; Swap selected.\n"
+        " * The query does not change the dirty field.\n"
         " * Walks walk_for_dirty (ContentShape vs XYShape split).\n"
         " */\n"
-        f"int {fn}(void *self)\n"
+        f"int {fn}(void *{arg})\n"
         "{\n"
         "    Shape_struct *s;\n"
         "\n"
-        "    s = (Shape_struct *)self;\n"
+        f"    s = (Shape_struct *){arg};\n"
         "    if (s == NULL) {\n"
         "        return 0;\n"
         "    }\n"
@@ -1324,6 +1398,7 @@ def emit_dirty_dispatch_c(cls: Type[Any]) -> str:
         "        return 0;\n"
         "    }\n"
         "}\n"
+        f"{old_alias}"
     )
 
 
@@ -1373,7 +1448,7 @@ def emit_pack_any_dirty_c(cls: Type[Any]) -> str:
         "            mask = (1u << bpi) - 1u;\n"
         "            idx = (word >> (slot * bpi)) & mask;\n"
         "            if (idx != 0u) {\n"
-        "                if (ContentShape_dirty_dispatch(ir_shape_at(idx))) {\n"
+        "                if (ContentShape_dirty_dispatch(ir_shape_get(idx))) {\n"
         "                    return 1;\n"
         "                }\n"
         "            }\n"
@@ -1478,7 +1553,7 @@ def emit_pack_paint_local_c(cls: Type[Any]) -> str:
     _ = cls
     return _pack_walk_void_c(
         fn="ir_pack_paint_local",
-        inner="ContentShape_paint_local_dispatch(ir_shape_at(idx))",
+        inner="ContentShape_paint_local_dispatch(ir_shape_get(idx))",
         comment=(
             "L2R/T2B shapepack: paint 2a each ContentShape.\n"
             " * 1:1 with Python L2RShape/T2BShape.paint_local packed_idxs walk."
@@ -1491,7 +1566,7 @@ def emit_pack_clear_dirty_c(cls: Type[Any]) -> str:
     _ = cls
     return _pack_walk_void_c(
         fn="ir_pack_clear_dirty",
-        inner="ContentShape_clear_dirty_dispatch(ir_shape_at(idx))",
+        inner="ContentShape_clear_dirty_dispatch(ir_shape_get(idx))",
         comment=(
             "L2R/T2B shapepack: clear_dirty each ContentShape.\n"
             " * 1:1 with Python L2RShape/T2BShape.clear_dirty packed_idxs walk."

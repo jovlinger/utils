@@ -4,7 +4,7 @@ C twin: ir_bind_static_root_list / ir_collect_xy_roots in
 shapes/lib/ta_shape_dispatch.c.
 
 The shape table has 1024 slots. A shape is named by its 10-bit index in
-that table. Python Shape._slots and C ir_shape_at read the same slots.
+that table. Python _shape_table and C ir_shape_get read the same slots.
 
 Static roots are the table indexes below 64 (indexes 1..63; index 0 is
 the empty index used as the shapepack end marker). Garbage collection
@@ -123,7 +123,7 @@ def collect_xy_roots() -> List[int]:
     roots and the child indexes inside each reached shape. Returns the
     indexes of reached shapes whose tag is XYShape, in visit order.
     """
-    from .shape import Shape
+    from .shape import shape_table_get
 
     found: List[int] = []
     seen: List[int] = [0] * TA_SHAPE_MAX
@@ -133,7 +133,7 @@ def collect_xy_roots() -> List[int]:
         if i <= 0 or i >= TA_SHAPE_MAX or seen[i]:
             return
         seen[i] = 1
-        shape: Optional[object] = Shape.slot_at(i)
+        shape: Optional[object] = shape_table_get(i)
         if shape is None:
             return
         if int(getattr(shape, "tag", 0)) == TA_SHAPE_TAG_XY:

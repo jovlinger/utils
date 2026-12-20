@@ -5,8 +5,9 @@
  * the XYShape class are listed separately when the switches are generated,
  * so the content switches have no case for XYShape.
  *
- * ir_shape_at looks up the 10-bit table bound by ir_shape_table_bind
+ * ir_shape_get looks up the 10-bit table set by ir_shape_table_set
  * (NULL table => every lookup is NULL; dirty recurse treats that as 0).
+ * Python twins: shape_table_get and shape_table_set.
  */
 
 #include "ta_shape_dispatch.h"
@@ -19,12 +20,12 @@
 
 static void **g_ir_slots;
 
-void ir_shape_table_bind(void **slots)
+void ir_shape_table_set(void **slots)
 {
     g_ir_slots = slots;
 }
 
-void *ir_shape_at(unsigned idx)
+void *ir_shape_get(unsigned idx)
 {
     if (g_ir_slots == 0 || idx >= IR_SLOT_MAX) {
         return 0;
@@ -32,19 +33,30 @@ void *ir_shape_at(unsigned idx)
     return g_ir_slots[idx];
 }
 
-void ta_shape_update(void *self, uint32_t time_millis)
+/* Older names, kept because existing tests refer to them. */
+void ir_shape_table_bind(void **slots)
 {
-    Shape_update_dispatch(self, time_millis);
+    ir_shape_table_set(slots);
 }
 
-void ta_shape_draw(void *self)
+void *ir_shape_at(unsigned idx)
 {
-    Shape_draw_dispatch(self);
+    return ir_shape_get(idx);
+}
+
+void ta_shape_update(uint32_t time_millis)
+{
+    update_all(time_millis);
+}
+
+void ta_shape_draw(void)
+{
+    draw_all();
 }
 
 int ta_shape_dirty(void *self)
 {
-    return Shape_dirty_dispatch(self);
+    return is_dirty(self);
 }
 
 void ta_shape_paint_local(void *self)
@@ -236,7 +248,7 @@ static void ir_xy_visit(unsigned idx)
         return;
     }
     g_xy_seen[idx] = 1u;
-    shape = ir_shape_at(idx);
+    shape = ir_shape_get(idx);
     if (shape == 0) {
         return;
     }

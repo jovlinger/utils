@@ -35,15 +35,15 @@ int ta_ir_glass_paint(void)
     unsigned i;
 
     if (g_ir_xy_n == 0u) {
-        ta_shape_update((void *)0, 0u);
+        ta_shape_update(0u);
         (void)ta_shape_dirty((void *)0);
         ContentShape_paint_local_dispatch((void *)0);
         XYShape_paint_screen_dispatch((void *)0);
         Shape_clear_dirty_dispatch((void *)0);
         return 0;
     }
+    ta_shape_update(0u);
     for (i = 0; i < g_ir_xy_n; i++) {
-        ta_shape_update(g_ir_xy[i], 0u);
         ta_shape_paint(g_ir_xy[i]);
     }
     return 1;
