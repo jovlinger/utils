@@ -22,6 +22,8 @@ GEN_DEPS := \
 	viewport.py \
 	bitmap.py \
 	l2r.py \
+	shapepack.py \
+	mem.py \
 	recolor.py \
 	swap.py \
 	t2b.py \

@@ -26,9 +26,20 @@ Name mangling (1:1):
   Python Shape.emit_*_dispatch_c <->  C emitters in emitters_c.py
 
 Hierarchy: ContentShape (local pixmap bake) vs XYShape (absolute panel
-place). Separate registries so generated dispatch cannot quietly allow
-XY-in-L2R. Shape.walk_registered is the union; ContentShape.walk_registered
-and XYShape.walk_registered stay split (dirty_c hook uses the same split).
+place). Each shape class is recorded in one of two lists of shape
+classes: the ContentShape list, or the XYShape list. The generator reads
+those lists to write one switch case per shape class. Keeping the lists
+apart means the switch for content shapes has no case for XYShape, so a
+content operation cannot dispatch an XYShape as if it were an L2R child.
+Shape.walk_registered returns both lists together.
+ContentShape.walk_registered and XYShape.walk_registered each return
+one list. The dirty switch uses the same two lists.
+
+These lists hold shape classes used while generating C switches. They
+are not lists of shape objects. Lists of shape objects, such as the
+children of an L2RShape or the XYShape roots of paint, are shapepacks:
+arrays of 32-bit words that pack shape-table indexes into bits. See
+shapepack.py and mem.py.
 
 Only XYShapes reach paint 2b screen. Content composites
 (L2R/Viewport/T2B/Recolor/Swap) accept ContentShape children only.
@@ -78,10 +89,23 @@ class Shape:
 
     @classmethod
     def register(cls, shape_cls: Type["Shape"]) -> Type["Shape"]:
-        """Register a leaf for the matching split registry.
+        """Record one shape class so generated C switches include its case.
 
-        Shape.register routes ContentShape leaves to ContentShape.register.
-        XY leaves call XYShape.register (xy.py). Do not mix the lists.
+        shape_cls is a class such as L2RShape or XYShape. Its enum_value is
+        the tag stored in the first byte of that shape's struct. Registering
+        adds the class to a list that the C generator reads. For each class
+        in the list, the generator writes `case <Class>_enum_value:` and a
+        call to that shape class's update, draw, dirty, or paint function.
+
+        Registering does not create a shape object and does not put anything
+        into the 10-bit shape table. Shape objects live in that table and
+        are named by their 10-bit index.
+
+        ContentShape classes (BitMapShape, L2RShape, ViewportShape,
+        SwapShape, T2BShape, RecolorShape) go on the ContentShape list.
+        XYShape goes on the XYShape list. Shape.register sends a
+        ContentShape class to ContentShape.register and rejects XYShape,
+        which calls XYShape.register in xy.py.
         """
         if not issubclass(shape_cls, cls):
             raise TypeError(f"{shape_cls!r} is not a {cls.__name__} subclass")
@@ -100,11 +124,24 @@ class Shape:
 
     @classmethod
     def walk_registered(cls) -> List[Type["Shape"]]:
-        """Walk registered leaves, stable by enum_value then name.
+        """Return the shape classes whose tags become cases in generated C.
 
-        Shape: union of ContentShape + XYShape registries (overall dispatch).
-        ContentShape / XYShape: that split only (bake vs paint 2b).
-        Skips enum_value TA_SHAPE_TAG_NONE.
+        The result is a list of Python classes, ordered by enum_value and
+        then by class name. The generator turns each class into one
+        `case` of a C switch on the shape struct's tag byte. This list is
+        read only while C is generated. It is not a runtime list of shape
+        objects.
+
+        Shape returns the ContentShape classes and the XYShape class.
+        ContentShape returns only the content shape classes, used by the
+        local-pixmap switches. XYShapeBase returns only XYShape, used by
+        the paint 2b screen switch.
+        Classes whose enum_value is TA_SHAPE_TAG_NONE are left out.
+
+        Runtime lists of shape objects use shapepack words instead:
+        shapepack_unpack in Python and ir_shapepack_unpack in C walk the
+        bit-packed shape indexes, and stop after the word whose last
+        index is 0.
         """
         if cls is Shape:
             leaves: List[Type[Shape]] = (
@@ -121,11 +158,13 @@ class Shape:
 
     @classmethod
     def walk_for_dirty(cls) -> List[Type["Shape"]]:
-        """Registry for dirty_c / dispatch_dirty. Same split as update/draw.
+        """Shape classes that get a case in the generated dirty switch.
 
-        Content composites must walk ContentShape.walk_for_dirty, never the
-        Shape union -- otherwise generated dirty() could treat XY as an L2R
-        child. XY query follows the one content child plus its own place bit.
+        Uses the same ContentShape and XYShape class lists as update and draw.
+        The dirty switch for content shapes includes only ContentShape
+        classes, so it has no case that handles an XYShape as a child of
+        L2R. The XYShape dirty query checks its own place bit and its one
+        ContentShape child.
         """
         return cls.walk_registered()
 
@@ -158,8 +197,8 @@ class Shape:
 
         Switch on shape.tag == Class.enum_value; call that class's update.
         Unknown tag is a no-op. Does not return dirty.
-        ContentShape.dispatch_update walks content only; XYShapeBase the XY
-        registry; Shape the union.
+        ContentShape.dispatch_update checks only ContentShape classes.
+        XYShapeBase checks only XYShape. Shape checks both.
         """
         if shape is None:
             return
@@ -189,8 +228,9 @@ class Shape:
         """Python SoT for Shape_dirty_dispatch. C assembled dirty().
 
         Switch on shape.tag == Class.enum_value; call that class's any_dirty.
-        Unknown tag / None -> 0. ContentShape walks content only; XYShapeBase
-        the XY registry; Shape the union. Composites recurse via slot_at.
+        Unknown tag / None -> 0. ContentShape checks only ContentShape
+        classes. XYShapeBase checks only XYShape. Shape checks both.
+        Composite shapes recurse through child indexes in the 10-bit slot table.
         """
         if shape is None:
             return 0
@@ -205,7 +245,7 @@ class Shape:
         """Python SoT for ContentShape_paint_local_dispatch (paint 2a).
 
         Local pixmap bake only. No glass. Leaves dirty set.
-        ContentShape walks content; XYShapeBase bakes the one child.
+        ContentShape checks content shape classes. XYShapeBase bakes the one child.
         """
         if shape is None:
             return
@@ -223,7 +263,7 @@ class Shape:
     ) -> None:
         """Python SoT for XYShape_paint_screen_dispatch (paint 2b).
 
-        Only XYShapeBase registry reaches the screen. Content tags are a no-op.
+        Only the XYShape class is in the screen switch. Content tags do nothing.
         """
         if shape is None:
             return
@@ -340,7 +380,8 @@ class Shape:
             " * Twins the first two fields of every ta_shape_*_t.\n"
             f" * Table: TA_SHAPE_MAX={TA_SHAPE_MAX} TA_SD_SLOTS={TA_SD_SLOTS} "
             "(10-bit idx).\n"
-            " * ContentShape vs XYShape: separate registries; only XY reaches\n"
+            " * ContentShape and XYShape classes are listed separately for\n"
+            " * generated switches; only XY reaches\n"
             " * paint 2b. See ir_content_reject_xy_tag.\n"
             " */\n"
             "typedef struct Shape_struct {\n"
@@ -428,8 +469,9 @@ class ContentShape(Shape):
 class XYShapeBase(Shape):
     """Tagged base for absolute-place shapes that reach paint 2b.
 
-    Concrete leaf is xy.XYShape. Kept here so Shape.walk_registered can
-    union registries without importing xy.py (import cycle).
+    The shape class that uses this base is xy.XYShape. This base is here
+    so Shape.walk_registered can include the XYShape class without
+    importing xy.py, which would be an import cycle.
     """
 
     _registry: ClassVar[List[Type[Shape]]] = []

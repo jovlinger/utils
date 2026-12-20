@@ -90,6 +90,25 @@ typedef struct FollowChrome_xy_prefix {
 void TitleCompose_update(void *self, uint32_t time_millis);
 void TitleCompose_draw(void *self);
 void FollowChrome_wire_xy(FollowChrome_struct *app);
+unsigned FollowChrome_collect_xy(FollowChrome_struct *app, unsigned *out, unsigned cap);
+
+/* FollowChrome_collect_xy -- XYShape roots for paint 2b.
+ * 1:1 with Python FollowChrome.xy_roots.
+ * Binds app->table as the 10-bit shape table, stores app->xy_idx
+ * as a shapepack on static root 63, then recursively traces from
+ * the static roots with idx < 64 (ir_collect_xy_roots).
+ */
+unsigned FollowChrome_collect_xy(FollowChrome_struct *app, unsigned *out, unsigned cap)
+{
+    if (app == NULL || app->table == NULL) {
+        return 0u;
+    }
+    ir_shape_table_bind(app->table);
+    if (ir_bind_static_root_list(IR_XY_ROOT_LIST_IDX, app->xy_idx, FollowChrome_N) != 0) {
+        return 0u;
+    }
+    return ir_collect_xy_roots(out, cap);
+}
 
 void FollowChrome_wire_xy(FollowChrome_struct *app)
 {
@@ -136,8 +155,12 @@ void FollowChrome_update(void *self, uint32_t time_millis)
     title.table = app->table;
     TitleCompose_update((void *)&title, time_millis);
     FollowChrome_wire_xy(app);
-    for (i = 0u; i < FollowChrome_N; i++) {
-        Shape_update_dispatch(app->table[app->xy_idx[i]], time_millis);
+    {
+        unsigned roots[16];
+        unsigned nr = FollowChrome_collect_xy(app, roots, 16u);
+        for (i = 0u; i < nr; i++) {
+            Shape_update_dispatch(app->table[roots[i]], time_millis);
+        }
     }
 }
 
@@ -160,8 +183,12 @@ void FollowChrome_draw(void *self)
     title.rc_idx = app->rc_idx;
     title.table = app->table;
     TitleCompose_draw((void *)&title);
-    for (i = 0u; i < FollowChrome_N; i++) {
-        Shape_draw_dispatch(app->table[app->xy_idx[i]]);
+    {
+        unsigned roots[16];
+        unsigned nr = FollowChrome_collect_xy(app, roots, 16u);
+        for (i = 0u; i < nr; i++) {
+            Shape_draw_dispatch(app->table[roots[i]]);
+        }
     }
 }
 
@@ -179,16 +206,20 @@ void FollowChrome_paint(void *self)
         return;
     }
     FollowChrome_wire_xy(app);
-    for (i = 0u; i < FollowChrome_N; i++) {
-        xy = app->table[app->xy_idx[i]];
-        XYShape_paint_local_dispatch(xy);
-    }
-    for (i = 0u; i < FollowChrome_N; i++) {
-        xy = app->table[app->xy_idx[i]];
-        XYShape_paint_screen_dispatch(xy);
-    }
-    for (i = 0u; i < FollowChrome_N; i++) {
-        xy = app->table[app->xy_idx[i]];
-        XYShape_clear_dirty_dispatch(xy);
+    {
+        unsigned roots[16];
+        unsigned nr = FollowChrome_collect_xy(app, roots, 16u);
+        for (i = 0u; i < nr; i++) {
+            xy = app->table[roots[i]];
+            XYShape_paint_local_dispatch(xy);
+        }
+        for (i = 0u; i < nr; i++) {
+            xy = app->table[roots[i]];
+            XYShape_paint_screen_dispatch(xy);
+        }
+        for (i = 0u; i < nr; i++) {
+            xy = app->table[roots[i]];
+            XYShape_clear_dirty_dispatch(xy);
+        }
     }
 }

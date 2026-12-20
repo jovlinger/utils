@@ -42,6 +42,16 @@ int ta_shapepack_encode(uint32_t *out, size_t out_cap, size_t *out_n,
 /* Decode one pack word; returns count of idxs written (0 if empty/end). */
 size_t ta_shapepack_decode_word(uint32_t word, unsigned *idxs, size_t max);
 
+/* 1 if the last index stored in this word is 0, so the shape list ends here.
+ * Only the last index counts. Python twin: shapepack_word_ends. */
+int ta_shapepack_word_ends(uint32_t word);
+
+/* Write nonzero shape indexes from packed words into out.
+ * Stops after the word whose last index is 0.
+ * Returns the number of indexes written.
+ * Python twin: shapepack_unpack. */
+size_t ta_shapepack_unpack(const uint32_t *pack, unsigned *out, size_t cap);
+
 /* Compute w/h from child bitmaps + kernings; sets l2r->w/h. */
 int ta_shape_l2r_compute_size(ta_shape_l2r_t *l2r);
 

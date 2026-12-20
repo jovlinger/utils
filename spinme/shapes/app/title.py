@@ -12,7 +12,8 @@ Name mangling (1:1 with product glass, not a library tag):
   Python TitleCompose.draw       <->  C TitleCompose_draw
 
 Application layer: refers to library Viewport/Recolor/L2R/BitMap slots
-in the 10-bit table. Not registered on Shape (no seventh tag).
+in the 10-bit table. TitleCompose is application UI, so it has no shape
+tag and no case in the generated shape switches.
 """
 
 from __future__ import annotations

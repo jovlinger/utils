@@ -40,6 +40,8 @@ SHAPES_GEN_DEPS := \
 	$(ROOT)/shapes/viewport.py \
 	$(ROOT)/shapes/bitmap.py \
 	$(ROOT)/shapes/l2r.py \
+	$(ROOT)/shapes/shapepack.py \
+	$(ROOT)/shapes/mem.py \
 	$(ROOT)/shapes/recolor.py \
 	$(ROOT)/shapes/swap.py \
 	$(ROOT)/shapes/t2b.py \
@@ -95,6 +97,7 @@ test-shapes: $(SHAPES_GEN)
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_pack66.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_app_title.py
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_app_follow.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_shapepack_mem.py
 	cd "$(ROOT)" && PYTHONPATH=. python3 ./shapes/gen_c_methods.py --check
 
 all-tests: test

@@ -109,9 +109,6 @@ static int rebuild_l2r(ta_shape_l2r_t *l2r, const ta_shape_bitmap_t *under,
         size_t i;
 
         got = ta_shapepack_decode_word(l2r->pack[wi], tmp, 8);
-        if (got == 0) {
-            break;
-        }
         for (i = 0; i < got; i++) {
             ta_shape_bitmap_t *ch;
             int kern = 0;
@@ -131,6 +128,10 @@ static int rebuild_l2r(ta_shape_l2r_t *l2r, const ta_shape_bitmap_t *under,
             ox += kern;
             item++;
         }
+        /* End when the last index in this word is 0. */
+        if (ta_shapepack_word_ends(l2r->pack[wi])) {
+            break;
+        }
         wi++;
     }
     return 0;
@@ -149,9 +150,6 @@ static int bake_t2b_children(ta_shape_t2b_t *t2b) {
         size_t got = ta_shapepack_decode_word(t2b->pack[wi], tmp, 8);
         size_t i;
 
-        if (got == 0) {
-            break;
-        }
         for (i = 0; i < got; i++) {
             ta_shape_bitmap_t *ch;
 
@@ -169,6 +167,10 @@ static int bake_t2b_children(ta_shape_t2b_t *t2b) {
                 }
                 ch->dirty = 0;
             }
+        }
+        /* End when the last index in this word is 0. */
+        if (ta_shapepack_word_ends(t2b->pack[wi])) {
+            break;
         }
         wi++;
     }
@@ -203,9 +205,6 @@ static int rebuild_t2b(ta_shape_t2b_t *t2b, int ex, int ey,
         size_t i;
 
         got = ta_shapepack_decode_word(t2b->pack[wi], tmp, 8);
-        if (got == 0) {
-            break;
-        }
         for (i = 0; i < got; i++) {
             ta_shape_bitmap_t *ch;
             int kern = 0;
@@ -245,6 +244,10 @@ static int rebuild_t2b(ta_shape_t2b_t *t2b, int ex, int ey,
             }
             oy += kern;
             item++;
+        }
+        /* End when the last index in this word is 0. */
+        if (ta_shapepack_word_ends(t2b->pack[wi])) {
+            break;
         }
         wi++;
     }

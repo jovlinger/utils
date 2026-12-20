@@ -1148,7 +1148,8 @@ def emit_content_reject_c(cls: Type[Any]) -> str:
 
     Content composites (L2R/Viewport/T2B/Recolor/Swap) must call this when
     they see a child tag. Generated dispatch cannot quietly allow XY-in-L2R.
-    dirty_c uses the same ContentShape vs XYShape registries.
+    dirty_c uses the same two lists of shape classes: the ContentShape
+    classes, and the XYShape class. Each class becomes one switch case.
     """
     from .shape import ContentShape
 
@@ -1348,7 +1349,7 @@ def emit_pack_any_dirty_c(cls: Type[Any]) -> str:
         "        unsigned bpi;\n"
         "        unsigned ipw;\n"
         "        unsigned slot;\n"
-        "        int any_nz;\n"
+        "        unsigned last;\n"
         "\n"
         "        word = pack[wi];\n"
         "        tag = (word >> 30) & 3u;\n"
@@ -1365,7 +1366,6 @@ def emit_pack_any_dirty_c(cls: Type[Any]) -> str:
         "            bpi = 5u;\n"
         "            ipw = 6u;\n"
         "        }\n"
-        "        any_nz = 0;\n"
         "        for (slot = 0; slot < ipw; slot++) {\n"
         "            unsigned mask;\n"
         "            unsigned idx;\n"
@@ -1373,13 +1373,14 @@ def emit_pack_any_dirty_c(cls: Type[Any]) -> str:
         "            mask = (1u << bpi) - 1u;\n"
         "            idx = (word >> (slot * bpi)) & mask;\n"
         "            if (idx != 0u) {\n"
-        "                any_nz = 1;\n"
         "                if (ContentShape_dirty_dispatch(ir_shape_at(idx))) {\n"
         "                    return 1;\n"
         "                }\n"
         "            }\n"
         "        }\n"
-        "        if (!any_nz) {\n"
+        "        /* The list ends when the last index in this word is 0. */\n"
+        "        last = (word >> ((ipw - 1u) * bpi)) & ((1u << bpi) - 1u);\n"
+        "        if (last == 0u) {\n"
         "            break;\n"
         "        }\n"
         "    }\n"
@@ -1515,7 +1516,7 @@ def _pack_walk_void_c(*, fn: str, inner: str, comment: str) -> str:
         "        unsigned bpi;\n"
         "        unsigned ipw;\n"
         "        unsigned slot;\n"
-        "        int any_nz;\n"
+        "        unsigned last;\n"
         "\n"
         "        word = pack[wi];\n"
         "        tag = (word >> 30) & 3u;\n"
@@ -1532,7 +1533,6 @@ def _pack_walk_void_c(*, fn: str, inner: str, comment: str) -> str:
         "            bpi = 5u;\n"
         "            ipw = 6u;\n"
         "        }\n"
-        "        any_nz = 0;\n"
         "        for (slot = 0; slot < ipw; slot++) {\n"
         "            unsigned mask;\n"
         "            unsigned idx;\n"
@@ -1540,11 +1540,12 @@ def _pack_walk_void_c(*, fn: str, inner: str, comment: str) -> str:
         "            mask = (1u << bpi) - 1u;\n"
         "            idx = (word >> (slot * bpi)) & mask;\n"
         "            if (idx != 0u) {\n"
-        "                any_nz = 1;\n"
         f"                {inner};\n"
         "            }\n"
         "        }\n"
-        "        if (!any_nz) {\n"
+        "        /* The list ends when the last index in this word is 0. */\n"
+        "        last = (word >> ((ipw - 1u) * bpi)) & ((1u << bpi) - 1u);\n"
+        "        if (last == 0u) {\n"
         "            break;\n"
         "        }\n"
         "    }\n"

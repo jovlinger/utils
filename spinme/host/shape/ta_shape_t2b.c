@@ -72,9 +72,6 @@ int ta_shape_t2b_compute_size(ta_shape_t2b_t *t2b) {
         size_t got = ta_shapepack_decode_word(t2b->pack[wi], tmp, 8);
         size_t i;
 
-        if (got == 0) {
-            break;
-        }
         for (i = 0; i < got; i++) {
             ta_shape_bitmap_t *ch;
             int kern = 0;
@@ -108,6 +105,10 @@ int ta_shape_t2b_compute_size(ta_shape_t2b_t *t2b) {
             }
             hsum += kern;
             item++;
+        }
+        /* End when the last index in this word is 0. */
+        if (ta_shapepack_word_ends(t2b->pack[wi])) {
+            break;
         }
         wi++;
     }

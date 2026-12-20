@@ -24,6 +24,8 @@
     nav.toc ul { padding-left:1.25rem; }
     pre.flow { background:#fff; border:1px solid var(--border); padding:0.75rem 1rem;
       overflow-x:auto; font-family: Menlo, Consolas, monospace; font-size:0.82rem; }
+    table { border-collapse:collapse; width:100%; background:#fff; font-size:0.92rem; }
+    th, td { border:1px solid var(--border); padding:0.35rem 0.5rem; text-align:left; vertical-align:top; }
   </style>
 </head>
 <body>
@@ -42,6 +44,9 @@
     Code links open the Changes view of
     <a href="https://github.com/jovlinger/utils/pull/16/changes" target="code">pr:16</a>.
     A blob link means the file is context outside the PR files list.
+    Read the functional changes from top to bottom: pixel words and memory
+    management come first, then shape structs, then dispatch, paint, and
+    application UI.
   </div>
 
   <nav class="toc" aria-label="Contents">
@@ -50,15 +55,23 @@
       <li><a href="#overview">1. Overview</a></li>
       <li><a href="#functional-changes">2. Functional changes</a></li>
       <li><a href="#operational">3. Operational requirements</a></li>
-      <li><a href="#fc-1">4. FC 1 -- Python IR library and ContentShape vs XYShape</a></li>
-      <li><a href="#fc-2">5. FC 2 -- Recursive dirty query</a></li>
-      <li><a href="#fc-3">6. FC 3 -- Paint 2a/2b assembly</a></li>
-      <li><a href="#fc-4">7. FC 4 -- Dispatch, regen, generated C</a></li>
-      <li><a href="#fc-5">8. FC 5 -- Host DRAW_CORE and firmware static link</a></li>
-      <li><a href="#fc-6">9. FC 6 -- App TITLE and FollowChrome</a></li>
-      <li><a href="#fc-7">10. FC 7 -- Tests</a></li>
-      <li><a href="#fc-8">11. FC 8 -- Docs and as-built delta</a></li>
-      <li><a href="#fc-9">12. FC 9 -- Test tree under spinme/tests</a></li>
+      <li><a href="#pairs">4. Python/C pairs, low level to high level</a></li>
+      <li><a href="#fc-1">5. FC 1 -- Pixel word: pack66</a></li>
+      <li><a href="#fc-2">6. FC 2 -- Shape table, indexes, and tags</a></li>
+      <li><a href="#fc-3">7. FC 3 -- Shape-list packing: shapepack</a></li>
+      <li><a href="#fc-4">8. FC 4 -- Static roots and the list of XYShape roots</a></li>
+      <li><a href="#fc-5">9. FC 5 -- Shape header and lists of shape classes</a></li>
+      <li><a href="#fc-6">10. FC 6 -- BitMapShape and glyph library</a></li>
+      <li><a href="#fc-7">11. FC 7 -- L2RShape and T2BShape</a></li>
+      <li><a href="#fc-8">12. FC 8 -- ViewportShape, SwapShape, and RecolorShape</a></li>
+      <li><a href="#fc-9">13. FC 9 -- XYShape and the ContentShape split</a></li>
+      <li><a href="#fc-10">14. FC 10 -- Dispatch switches and generated C</a></li>
+      <li><a href="#fc-11">15. FC 11 -- Recursive dirty query</a></li>
+      <li><a href="#fc-12">16. FC 12 -- Paint 2a/2b assembly</a></li>
+      <li><a href="#fc-13">17. FC 13 -- Host DRAW_CORE and firmware static link</a></li>
+      <li><a href="#fc-14">18. FC 14 -- Application UI: TitleCompose and FollowChrome</a></li>
+      <li><a href="#fc-15">19. FC 15 -- Docs and as-built delta</a></li>
+      <li><a href="#fc-16">20. FC 16 -- Test tree under spinme/tests</a></li>
     </ul>
   </nav>
 
@@ -68,6 +81,25 @@
     classes are the source of definition; emitters write C; make regenerates
     <span class="path">spinme/shapes/generated/*.gen.c</span>.
     <strong>Zero Python on device. No Cython.</strong>
+    Each Python class has the same fields, in the same order, as its C struct.
+    Python methods and the C functions they emit read those fields and the
+    same 10-bit shape table.
+  </p>
+  <p>
+    Two review comments on <span class="path">spinme/shapes/shape.py</span>
+    asked for comments that speak in terms of shapes, and for a Python/C twin
+    that iterates bit-packed lists of shape indexes. Registering a shape class
+    records that class so the generated C switch has a case for its tag.
+    It does not create a shape object. Runtime lists of shape objects are
+    shapepacks. A shapepack ends in the word whose last index is 0; only that
+    last index decides the end.
+  </p>
+  <p>
+    The list of XYShape roots for paint 2b is found by <strong>recursive trace
+    collection from static roots</strong>. Static roots are the table indexes
+    below 64. The collection is not a scan of all 1024 slots for the XYShape
+    tag. Static root 63 holds a shapepack of FollowChrome's XYShape indexes
+    920..929, so the trace reaches those shapes above index 63.
   </p>
   <p>
     The type tree is split so nesting is illegal by construction:
@@ -77,39 +109,43 @@
     then 2b XY-only screen, then clear dirty.
   </p>
   <p>
-    Host <code>DRAW_CORE</code> and firmware <code>ta_host</code> now
-    <strong>static-link</strong> those generated units.
+    Host <code>DRAW_CORE</code> and firmware <code>ta_host</code>
+    <strong>static-link</strong> the generated units.
     <code>ta_glass_paint</code> calls <code>ta_ir_glass_paint</code>.
     Product panel pixels still come from phase1/phase2 until a later cutover.
-    Device USB smoke compiled the nucleus (including FollowChrome units) but
-    upload did not connect.
   </p>
   <p>
     <strong>Out of scope:</strong> swapping product pixels onto IR 2b;
     weakening the existing regression tests, now under <span class="path">spinme/tests/</span>;
     Sonos/Net/OTA; confirming Python-authored UI on glass.
   </p>
-  <pre class="flow">Python ContentShape / XYShape / app FollowChrome  (SoT)
-  -&gt; emitters_c.py update_c/draw_c/dirty_c/paint_*_c
-  -&gt; gen_c_methods.py -&gt; shapes/generated/*.gen.c
-  -&gt; ContentShape_paint_local_dispatch (2a) | XYShape_paint_screen_dispatch (2b)
-  -&gt; host DRAW_CORE + firmware ta_host  (static link via ta_ir_glass)
-  -&gt; ir_shapes remains a smoke binary
-
-Live product pixels today:
-  phase1/phase2 + UILayout exteriors  (cutover still later)</pre>
+  <pre class="flow">pack66 pixel word
+  -&gt; shape table, 1024 slots, 10-bit index
+  -&gt; shapepack: bit-packed list of shape indexes
+  -&gt; static roots, idx &lt; 64; recursive trace collects XYShape roots
+  -&gt; shape structs: BitMap, L2R, Viewport, Swap, T2B, Recolor, XYShape
+  -&gt; generated switch dispatch on the tag byte
+  -&gt; dirty, paint 2a local, paint 2b XY screen, clear dirty
+  -&gt; application UI: TitleCompose, FollowChrome</pre>
 
   <h2 id="functional-changes">2. Functional changes</h2>
   <ol class="fc-index">
-    <li><a href="#fc-1">Python IR library and ContentShape vs XYShape</a> -- SoT classes, nest ban.</li>
-    <li><a href="#fc-2">Recursive dirty query</a> -- any_dirty / dirty_c.</li>
-    <li><a href="#fc-3">Paint 2a/2b assembly</a> -- local bake, XY screen, clear.</li>
-    <li><a href="#fc-4">Dispatch, regen, generated C</a> -- switches + make.</li>
-    <li><a href="#fc-5">Host DRAW_CORE and firmware static link</a> -- ta_ir_glass.</li>
-    <li><a href="#fc-6">App TITLE and FollowChrome</a> -- layer-3 compose, not library tags.</li>
-    <li><a href="#fc-7">Tests</a> -- Python suites under <span class="path">spinme/tests/shapes/py/</span>.</li>
-    <li><a href="#fc-8">Docs and as-built delta</a> -- target org vs product glass.</li>
-    <li><a href="#fc-9">Test tree under spinme/tests</a> -- follow-on move, by subject, with py and c.</li>
+    <li><a href="#fc-1">Pixel word: pack66</a> -- Python pack66.py and C ta_pack66_t.</li>
+    <li><a href="#fc-2">Shape table, indexes, and tags</a> -- 1024 slots, 10-bit indexes.</li>
+    <li><a href="#fc-3">Shape-list packing: shapepack</a> -- bit-packed indexes; end when the last index in the word is 0.</li>
+    <li><a href="#fc-4">Static roots and the list of XYShape roots</a> -- recursive trace from indexes below 64.</li>
+    <li><a href="#fc-5">Shape header and lists of shape classes</a> -- what registering a shape class does.</li>
+    <li><a href="#fc-6">BitMapShape and glyph library</a> -- bitmap struct and glyph slots 1..95.</li>
+    <li><a href="#fc-7">L2RShape and T2BShape</a> -- composites whose children are a shapepack.</li>
+    <li><a href="#fc-8">ViewportShape, SwapShape, and RecolorShape</a> -- child indexes stored in the struct.</li>
+    <li><a href="#fc-9">XYShape and the ContentShape split</a> -- only XYShape reaches the screen.</li>
+    <li><a href="#fc-10">Dispatch switches and generated C</a> -- one case per shape class.</li>
+    <li><a href="#fc-11">Recursive dirty query</a> -- dirty is a field on the shape.</li>
+    <li><a href="#fc-12">Paint 2a/2b assembly</a> -- local bake, XY screen, clear.</li>
+    <li><a href="#fc-13">Host DRAW_CORE and firmware static link</a> -- ta_ir_glass.</li>
+    <li><a href="#fc-14">Application UI: TitleCompose and FollowChrome</a> -- layer-3 compose.</li>
+    <li><a href="#fc-15">Docs and as-built delta</a> -- target org vs product glass.</li>
+    <li><a href="#fc-16">Test tree under spinme/tests</a> -- by subject, with py and c.</li>
   </ol>
 
   <h2 id="operational">3. Operational requirements observed</h2>
@@ -120,226 +156,795 @@ Live product pixels today:
       builds C tests under <span class="path">spinme/tests/</span>, <code>./build/ir_shapes</code>, and DRAW_CORE
       with IR_LINK.</li>
     <li>Do not hand-edit <span class="path">spinme/shapes/generated/</span>
-      or the firmware copies of those units.</li>
+      or the firmware copies of those units. Regenerate with
+      <code>make -C spinme/shapes regen</code>.</li>
     <li>IR tag <code>TA_SHAPE_TAG_XY=7</code> is <strong>not</strong>
       <code>TA_SD_TAG_XY=3</code>.</li>
     <li>USB nucleus flash is the device path for this link; base bin stays
-      USB-wired only. This PR records a failed USB upload, not a glass demo.</li>
+      USB-wired only.</li>
     <li>Spinme tests live under <span class="path">spinme/tests/</span>, grouped by subject, with Python and C apart.</li>
+    <li>Seven existing Python tests still assert that
+      <span class="path">spinme/host/tests</span> is a directory. That directory
+      was removed by the move to <span class="path">spinme/tests/</span>, so
+      those assertions fail. The assertions were left unchanged.</li>
+    <li>Documentation paths changed by the test move:
+      <a href="code:spinme/AGENTS.md:1-75" target="code">spinme/AGENTS.md (L1-L75)</a>,
+      <a href="code:spinme/docs/concepts.md:1-157" target="code">spinme/docs/concepts.md (L1-L157)</a>,
+      <a href="code:spinme/docs/host-map-and-gaps.md:1-93" target="code">spinme/docs/host-map-and-gaps.md (L1-L93)</a>,
+      <a href="code:spinme/host/README.md:1-18" target="code">spinme/host/README.md (L1-L18)</a>,
+      <a href="code:spinme/screenshots/README.md:1-41" target="code">spinme/screenshots/README.md (L1-L41)</a>,
+      The old <span class="path">spinme/host/tests/README.md</span> was removed;
+      its replacement is <a href="code:spinme/tests/README.md:1-79" target="code">spinme/tests/README.md (L1-L79)</a>.</li>
   </ul>
 
-  <h2 id="fc-1">4. FC 1 -- Python IR library and ContentShape vs XYShape</h2>
+  <h2 id="pairs">4. Python/C pairs, low level to high level</h2>
+  <p>
+    Read each row as one pair. The Python side defines the layout and the
+    behavior. The C side uses the same fields and the same bit layout.
+  </p>
+  <table>
+    <thead>
+      <tr><th>Level</th><th>Python</th><th>C</th><th>What the pair stores</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1</td><td><a href="code:spinme/shapes/pack66.py:1-64" target="code">spinme/shapes/pack66.py</a></td><td><a href="code:spinme/host/shape/ta_uilayout.h:22-45" target="code">ta_pack66_t</a>, <a href="code:spinme/shapes/lib/ir_pack66.h:1-17" target="code">ir_pack66.h</a></td><td>One pixel: R6 | G6&lt;&lt;8 | B6&lt;&lt;16 | A2&lt;&lt;24.</td></tr>
+      <tr><td>2</td><td><a href="code:spinme/shapes/constants.py:1-37" target="code">spinme/shapes/constants.py</a>, <a href="code:spinme/shapes/shape.py:171-192" target="code">Shape._slots</a></td><td><a href="code:spinme/host/shape/ta_uilayout.h:19-19" target="code">TA_SHAPE_MAX</a>, <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:20-33" target="code">ir_shape_table_bind / ir_shape_at</a></td><td>1024 shape slots named by a 10-bit index. Index 0 means empty.</td></tr>
+      <tr><td>3</td><td><a href="code:spinme/shapes/shapepack.py:1-188" target="code">spinme/shapes/shapepack.py</a></td><td><a href="code:spinme/host/shape/ta_shape_l2r.c:35-156" target="code">ta_shapepack_encode / ta_shapepack_unpack</a>, <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:148-179" target="code">ir_shapepack_unpack</a></td><td>List of shape indexes packed into 32-bit words.</td></tr>
+      <tr><td>4</td><td><a href="code:spinme/shapes/mem.py:1-151" target="code">spinme/shapes/mem.py</a></td><td><a href="code:spinme/shapes/lib/ta_shape_dispatch.c:181-323" target="code">ir_bind_static_root_list / ir_collect_xy_roots</a></td><td>Static roots below index 64, and recursive collection of XYShape roots.</td></tr>
+      <tr><td>5</td><td><a href="code:spinme/shapes/shape.py:68-76" target="code">Shape</a></td><td><a href="code:spinme/shapes/generated/dispatch.gen.c:20-31" target="code">Shape_struct</a></td><td>Common header: tag, dirty.</td></tr>
+      <tr><td>6</td><td><a href="code:spinme/shapes/bitmap.py:30-69" target="code">BitMapShape</a></td><td><a href="code:spinme/shapes/generated/bitmap_methods.gen.c:15-27" target="code">BitMapShape_struct</a>, <a href="code:spinme/host/shape/ta_uilayout.h:74-80" target="code">ta_shape_bitmap_t</a></td><td>tag, dirty, w, h, pixels.</td></tr>
+      <tr><td>6</td><td><a href="code:spinme/shapes/glyph_bin.py:56-91" target="code">GlyphMap, GlyphBin</a></td><td><a href="code:spinme/host/shape/ta_text.h:13-15" target="code">ta_glyph_map_t</a>, <a href="code:spinme/host/shape/ta_glyph_bin.h:15-25" target="code">ta_glyph_bin_t</a></td><td>Glyph bitmaps in table indexes 1..95.</td></tr>
+      <tr><td>7</td><td><a href="code:spinme/shapes/l2r.py:62-112" target="code">L2RShape</a></td><td><a href="code:spinme/shapes/generated/l2r_methods.gen.c:15-33" target="code">L2RShape_struct</a>, <a href="code:spinme/host/shape/ta_shape_l2r.h:27-36" target="code">ta_shape_l2r_t</a></td><td>Horizontal row. Children are a shapepack in <code>pack</code>.</td></tr>
+      <tr><td>7</td><td><a href="code:spinme/shapes/t2b.py:76-130" target="code">T2BShape</a></td><td><a href="code:spinme/shapes/generated/t2b_methods.gen.c:15-38" target="code">T2BShape_struct</a>, <a href="code:spinme/host/shape/ta_shape_t2b.h:25-45" target="code">ta_shape_t2b_t</a></td><td>Vertical stack. Children are a shapepack in <code>pack</code>.</td></tr>
+      <tr><td>8</td><td><a href="code:spinme/shapes/viewport.py:58-117" target="code">ViewportShape</a></td><td><a href="code:spinme/shapes/generated/viewport_methods.gen.c:21-38" target="code">ViewportShape_struct</a>, <a href="code:spinme/host/shape/ta_viewport.h:16-25" target="code">ta_shape_viewport_t</a></td><td>Window over one child index, with offsets.</td></tr>
+      <tr><td>8</td><td><a href="code:spinme/shapes/swap.py:53-100" target="code">SwapShape</a></td><td><a href="code:spinme/shapes/generated/swap_methods.gen.c:15-31" target="code">SwapShape_struct</a>, <a href="code:spinme/host/shape/ta_shape_swap.h:20-29" target="code">ta_shape_swap_t</a></td><td>Up to 8 child indexes; <code>active</code> selects one.</td></tr>
+      <tr><td>8</td><td><a href="code:spinme/shapes/recolor.py:51-105" target="code">RecolorShape</a></td><td><a href="code:spinme/shapes/generated/recolor_methods.gen.c:15-35" target="code">RecolorShape_struct</a>, <a href="code:spinme/host/shape/ta_shape_recolor.h:24-37" target="code">ta_shape_recolor_t</a></td><td>One child index and from/to colors.</td></tr>
+      <tr><td>9</td><td><a href="code:spinme/shapes/xy.py:45-101" target="code">XYShape</a></td><td><a href="code:spinme/shapes/generated/xy_methods.gen.c:15-38" target="code">XYShape_struct</a></td><td>Panel position x, y and one ContentShape child.</td></tr>
+      <tr><td>10</td><td><a href="code:spinme/shapes/shape.py:195-209" target="code">Shape.dispatch_update</a> and the other dispatch methods; <a href="code:spinme/shapes/emitters_c.py:1-40" target="code">emitters_c.py</a></td><td><a href="code:spinme/shapes/generated/dispatch.gen.c:157-201" target="code">Shape_update_dispatch</a>, <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:35-70" target="code">ta_shape_update and wrappers</a></td><td>Switch on the tag byte of the shape struct.</td></tr>
+      <tr><td>11</td><td><a href="code:spinme/shapes/paint.py:1-53" target="code">spinme/shapes/paint.py</a></td><td><a href="code:spinme/shapes/lib/ta_shape_dispatch.c:65-70" target="code">ta_shape_paint</a></td><td>2a local bake, 2b XY screen, clear dirty.</td></tr>
+      <tr><td>12</td><td><a href="code:spinme/shapes/app/title.py:93-126" target="code">TitleCompose</a></td><td><a href="code:spinme/shapes/generated/app_title_methods.gen.c:18-33" target="code">TitleCompose_struct</a></td><td>Application TITLE nest: indexes 905, 904, 914.</td></tr>
+      <tr><td>12</td><td><a href="code:spinme/shapes/app/follow.py:226-315" target="code">FollowChrome</a></td><td><a href="code:spinme/shapes/generated/app_follow_methods.gen.c:21-52" target="code">FollowChrome_struct</a>, <a href="code:spinme/host/shape/ta_follow_chrome.h:28-34" target="code">ta_follow_chrome_t</a></td><td>Application chrome: 10 XYShape indexes and their placement.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="fc-1">5. FC 1 -- Pixel word: pack66</h2>
   <h3>Intent</h3>
   <p>
-    Reviewers should treat Python classes as the definition of each shape.
-    Content composites may nest ContentShape children only. XYShape places
-    one content child on the panel and cannot sit inside L2R / Viewport /
-    T2B / Recolor / Swap.
+    Start at the pixel. A pixmap is an array of 32-bit pack66 words.
+    One word holds red, green, and blue as 6 bits each, and alpha as 2 bits:
+    <code>R6 | G6&lt;&lt;8 | B6&lt;&lt;16 | A2&lt;&lt;24</code>.
+    Python <code>pack66_rgba</code> and C <code>ta_pack66_rgba</code> build
+    that word the same way. The word 0 is the transparent hole.
+    Alpha values 1, 2, and 3 mean 25%, 50%, and 100% source-over.
   </p>
   <h3>Affected files</h3>
   <ol>
     <li>
-      <p><span class="path">spinme/shapes/shape.py</span> (new) -- Shape base,
-        ContentShape vs XYShapeBase, slot table, require_content_child, and
-        the dispatch_* methods emitters turn into C switches.</p>
+      <p><span class="path">spinme/shapes/pack66.py</span> (new) -- Python side
+        of the pixel word. It defines the alpha shift, transparent value,
+        packing, and unpacking. Read <code>pack66_rgba</code> first.</p>
       <p>Regions:
-        <a href="code:spinme/shapes/shape.py:57-85" target="code">Shape registry (L57-L85)</a>,
-        <a href="code:spinme/shapes/shape.py:247-274" target="code">any_dirty / paint defaults (L247-L274)</a>,
-        <a href="code:spinme/shapes/shape.py:417-473" target="code">ContentShape / XYShapeBase / require_content_child (L417-L473)</a>.
+        <a href="code:spinme/shapes/pack66.py:1-12" target="code">pack66 layout comment (L1-L12)</a>,
+        <a href="code:spinme/shapes/pack66.py:42-64" target="code">pack66_rgba / unpack66 (L42-L64)</a>.
       </p>
     </li>
     <li>
-      <p><span class="path">spinme/shapes/viewport.py</span> (new) -- exemplar
-        ContentShape: dirty-field update, child type check, recursive dirty
-        and 2a bake.</p>
+      <p><span class="path">spinme/host/shape/ta_uilayout.h</span> -- C pixel
+        word <code>ta_pack66_t</code>. Context for the Python twin.</p>
       <p>Regions:
-        <a href="code:spinme/shapes/viewport.py:58-88" target="code">ViewportShape fields (L58-L88)</a>,
-        <a href="code:spinme/shapes/viewport.py:125-170" target="code">child check, update, dirty, paint_local (L125-L170)</a>.
+        <a href="code:spinme/host/shape/ta_uilayout.h:22-45" target="code">pack66 word and functions (L22-L45)</a>.
       </p>
     </li>
     <li>
-      <p><span class="path">spinme/shapes/xy.py</span> (new) -- XYShape tag 7,
-        one ContentShape child, 2b screen write.</p>
+      <p><span class="path">spinme/shapes/lib/ir_pack66.h</span> (new) --
+        <code>ta_pack66_t</code> declaration used when generated C is compiled.</p>
       <p>Regions:
-        <a href="code:spinme/shapes/xy.py:45-152" target="code">XYShape (L45-L152)</a>.
+        <a href="code:spinme/shapes/lib/ir_pack66.h:1-17" target="code">ir_pack66.h (L1-L17)</a>.
+      </p>
+    </li>
+  </ol>
+  <div class="tier-must">
+    <h3>Must review</h3>
+    <p><a href="code:spinme/shapes/pack66.py:42-55" target="code">pack66_rgba (L42-L55)</a>
+      places each channel at the same bit position as the C word.</p>
+  </div>
+  <div class="tier-skim"><h3>Should skim</h3><p>Alpha conversion helpers in pack66.py.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>None.</p></div>
+  <h3>Tests</h3>
+  <p>Happy path:
+    <a href="code:spinme/tests/shapes/py/test_pack66.py:1-52" target="code">test_pack66.py (L1-L52)</a>.
+  </p>
+
+  <h2 id="fc-2">6. FC 2 -- Shape table, indexes, and tags</h2>
+  <h3>Intent</h3>
+  <p>
+    Every live shape sits in one slot of a table with 1024 entries.
+    A shape is named by its index in that table. The index is 10 bits,
+    which covers 0..1023. Index 0 is the empty index. A reference from one
+    shape to another is that 10-bit index, not a Python object reference.
+  </p>
+  <p>
+    Python keeps the table in <code>Shape._slots</code>.
+    <code>Shape.bind_slot</code> places a shape at an index, and
+    <code>Shape.slot_at</code> reads it. C binds an array of pointers with
+    <code>ir_shape_table_bind</code>, and <code>ir_shape_at</code> returns the
+    pointer stored at an index. Both sides use the same index to find the
+    same shape.
+  </p>
+  <p>
+    The first byte of every shape struct is its tag. The tag says which
+    shape class the struct belongs to, and it selects the switch case:
+    BitMapShape 1, L2RShape 2, ViewportShape 3, SwapShape 4, T2BShape 5,
+    RecolorShape 6, XYShape 7. The second byte is <code>dirty</code>.
+  </p>
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p><span class="path">spinme/shapes/constants.py</span> (new) -- table
+        size, index width, locked-asset limit, and shape tags.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/constants.py:1-17" target="code">table size and index bits (L1-L17)</a>,
+        <a href="code:spinme/shapes/constants.py:19-28" target="code">shape tags (L19-L28)</a>.
       </p>
     </li>
     <li>
-      <p><span class="path">spinme/shapes/l2r.py</span> (new) -- packed
-        ContentShape children; XY idx is a TypeError.</p>
+      <p><span class="path">spinme/shapes/shape.py</span> -- Python table.</p>
       <p>Regions:
-        <a href="code:spinme/shapes/l2r.py:133-220" target="code">L2RShape + content child checks (L133-L220)</a>.
+        <a href="code:spinme/shapes/shape.py:86-88" target="code">Shape._slots (L86-L88)</a>,
+        <a href="code:spinme/shapes/shape.py:171-192" target="code">bind_slot / slot_at / clear_slots (L171-L192)</a>.
       </p>
     </li>
     <li>
-      <p><span class="path">spinme/shapes/constants.py</span> (new) -- IR tags
-        1..7 vs SD XY tag 3.</p>
+      <p><span class="path">spinme/shapes/lib/ta_shape_dispatch.c</span> -- C table lookup.</p>
       <p>Regions:
-        <a href="code:spinme/shapes/constants.py:19-28" target="code">tag constants (L19-L28)</a>.
+        <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:18-33" target="code">ir_shape_table_bind / ir_shape_at (L18-L33)</a>.
       </p>
     </li>
     <li>
-      <p>Also new library leaves, same ContentShape contract:
-        <span class="path">spinme/shapes/bitmap.py</span>,
-        <span class="path">spinme/shapes/recolor.py</span>,
-        <span class="path">spinme/shapes/swap.py</span>,
-        <span class="path">spinme/shapes/t2b.py</span>,
-        <span class="path">spinme/shapes/pack66.py</span>,
-        <span class="path">spinme/shapes/glyph_bin.py</span>,
-        <span class="path">spinme/shapes/__init__.py</span>.</p>
+      <p><span class="path">spinme/host/shape/ta_uilayout.h</span> -- UILayout
+        word stores a 10-bit shape index in bits 22-31. Context.</p>
       <p>Regions:
-        <a href="code:spinme/shapes/bitmap.py:1-40" target="code">bitmap.py header (L1-L40)</a>,
-        <a href="code:spinme/shapes/recolor.py:1-40" target="code">recolor.py header (L1-L40)</a>,
-        <a href="code:spinme/shapes/swap.py:1-40" target="code">swap.py header (L1-L40)</a>,
-        <a href="code:spinme/shapes/t2b.py:1-40" target="code">t2b.py header (L1-L40)</a>,
-        <a href="code:spinme/shapes/glyph_bin.py:1-30" target="code">glyph_bin.py header (L1-L30)</a>,
-        <a href="code:spinme/shapes/pack66.py:1-30" target="code">pack66.py header (L1-L30)</a>.
+        <a href="code:spinme/host/shape/ta_uilayout.h:47-68" target="code">UILayout word (L47-L68)</a>,
+        <a href="code:spinme/host/shape/ta_uilayout.h:82-84" target="code">ta_shape_table_set / ta_shape_table_get (L82-L84)</a>.
+      </p>
+    </li>
+  </ol>
+  <div class="tier-must">
+    <h3>Must review</h3>
+    <p>Index 0 is empty. Lookups outside 0..1023 return no shape.
+      <a href="code:spinme/shapes/constants.py:19-28" target="code">TA_SHAPE_TAG_XY=7 (L19-L28)</a>
+      is separate from the older shape-draw tag <code>TA_SD_TAG_XY=3</code>.</p>
+  </div>
+  <div class="tier-skim"><h3>Should skim</h3><p>UILayout packing of dirty, x, y, and shape index.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Scroll defaults at the end of constants.py.</p></div>
+  <h3>Tests</h3>
+  <p><a href="code:spinme/tests/shapes/c/test_uilayout.c:1-81" target="code">test_uilayout.c (L1-L81)</a>
+    checks the UILayout word and bitmap table.</p>
+
+  <h2 id="fc-3">7. FC 3 -- Shape-list packing: shapepack</h2>
+  <h3>Intent</h3>
+  <p>
+    A list of shape objects is stored as a list of their 10-bit indexes,
+    packed into 32-bit words. That packed array is a shapepack.
+    L2RShape and T2BShape store their child shape indexes in the
+    <code>pack</code> field. The list of XYShape roots is also a shapepack,
+    described in FC 4.
+  </p>
+  <p>
+    The top 2 bits of each word choose how the low 30 bits are divided:
+  </p>
+  <pre class="flow">top bits 11 (tag 3): three indexes, 10 bits each
+top bits 10 (tag 2): four indexes, 7 bits each
+top bits 01 (tag 1): five indexes, 6 bits each
+top bits 00 (tag 0): six indexes, 5 bits each
+first index is in the lowest bits</pre>
+  <p>
+    Tag 3 holds any 10-bit index, including indexes above 127. The narrower
+    tags fit more indexes per word when every index is small.
+  </p>
+  <p>
+    <strong>End of the list.</strong> Look only at the last index stored in
+    the word. If that last index is 0, the list ends in this word. A zero in
+    an earlier position does not end the list; it is skipped because index 0
+    names no shape. A partly filled last data word has zero padding in its
+    unused last positions, so its last index is 0 and that word ends the list.
+    A word that fills every position with a nonzero index continues to the
+    next word. The encoder appends a terminator word whose indexes are all
+    zero, so a list whose last data word is full still ends.
+  </p>
+  <p>
+    The Python/C twin for walking the list is <code>shapepack_unpack</code>
+    in <span class="path">spinme/shapes/shapepack.py</span> and
+    <code>ta_shapepack_unpack</code> in
+    <span class="path">spinme/host/shape/ta_shape_l2r.c</span>.
+    Both yield each nonzero index and stop after the word whose last index
+    is 0. <code>ir_shapepack_unpack</code> in the IR dispatch library applies
+    the same end rule. Generated walks <code>ir_pack_any_dirty</code>,
+    <code>ir_pack_paint_local</code>, and <code>ir_pack_clear_dirty</code>
+    stop on the same condition.
+    This answers the review comment that asked for a C/Python twin that
+    iterates bit-packed shape-index words and ends when the last item in the
+    word is zero.
+  </p>
+  <p>
+    <code>shapepack_decode_word</code> and <code>ta_shapepack_decode_word</code>
+    decode one word and return every stored index, including zero padding.
+    They return an empty result only when every index in that word is zero.
+    List walking uses the last-index rule instead of that all-zero test.
+  </p>
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p><span class="path">spinme/shapes/shapepack.py</span> (new) -- Python
+        shapepack library. It owns the density tags, encoding, one-word
+        decoding, the end test, and unpacking of a whole list.
+        Read the module comment, then <code>shapepack_word_ends</code> and
+        <code>shapepack_unpack</code>.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/shapepack.py:1-34" target="code">word layout and end rule (L1-L34)</a>,
+        <a href="code:spinme/shapes/shapepack.py:75-104" target="code">shapepack_encode (L75-L104)</a>,
+        <a href="code:spinme/shapes/shapepack.py:136-188" target="code">shapepack_word_slots / shapepack_word_ends / shapepack_unpack (L136-L188)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/host/shape/ta_shape_l2r.c</span> -- C
+        shapepack. Adds <code>ta_shapepack_word_ends</code> and
+        <code>ta_shapepack_unpack</code>. L2R size calculation now stops when
+        the last index in the word is 0.</p>
+      <p>Regions:
+        <a href="code:spinme/host/shape/ta_shape_l2r.c:35-71" target="code">ta_shapepack_encode (L35-L71)</a>,
+        <a href="code:spinme/host/shape/ta_shape_l2r.c:73-96" target="code">ta_shapepack_decode_word (L73-L96)</a>,
+        <a href="code:spinme/host/shape/ta_shape_l2r.c:116-156" target="code">ta_shapepack_word_ends / ta_shapepack_unpack (L116-L156)</a>,
+        <a href="code:spinme/host/shape/ta_shape_l2r.c:158-202" target="code">ta_shape_l2r_compute_size (L158-L202)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/host/shape/ta_shape_l2r.h</span> --
+        declares the two new C functions and names their Python twins.</p>
+      <p>Regions:
+        <a href="code:spinme/host/shape/ta_shape_l2r.h:17-53" target="code">packing tags and shapepack declarations (L17-L53)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/lib/ta_shape_dispatch.c</span> --
+        <code>ir_shapepack_unpack</code> for the IR library.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:129-179" target="code">ir_pack_layout / ir_shapepack_unpack (L129-L179)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/host/shape/ta_shape_t2b.c</span> and
+        <span class="path">spinme/host/shape/ta_draw_phase1.c</span> --
+        product walks of T2B and L2R shapepacks now end when the last index
+        in the word is 0.</p>
+      <p>Regions:
+        <a href="code:spinme/host/shape/ta_shape_t2b.c:65-116" target="code">ta_shape_t2b_compute_size (L65-L116)</a>,
+        <a href="code:spinme/host/shape/ta_draw_phase1.c:100-136" target="code">rebuild_l2r pack walk (L100-L136)</a>,
+        <a href="code:spinme/host/shape/ta_draw_phase1.c:140-176" target="code">bake_t2b_children pack walk (L140-L176)</a>,
+        <a href="code:spinme/host/shape/ta_draw_phase1.c:195-253" target="code">rebuild_t2b pack walk (L195-L253)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/emitters_c.py</span> emits the
+        generated pack walks with the last-index end rule.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/generated/dispatch.gen.c:795-849" target="code">ir_pack_any_dirty (L795-L849)</a>,
+        <a href="code:spinme/shapes/generated/dispatch.gen.c:851-900" target="code">ir_pack_paint_local (L851-L900)</a>,
+        <a href="code:spinme/shapes/generated/dispatch.gen.c:902-951" target="code">ir_pack_clear_dirty (L902-L951)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/l2r.py</span> and
+        <span class="path">spinme/shapes/t2b.py</span> import the packing
+        functions from shapepack.py. <code>packed_idxs</code> calls
+        <code>shapepack_unpack</code>.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/l2r.py:114-119" target="code">L2RShape.packed_idxs (L114-L119)</a>,
+        <a href="code:spinme/shapes/l2r.py:131-169" target="code">L2RShape.compute_size (L131-L169)</a>,
+        <a href="code:spinme/shapes/t2b.py:135-141" target="code">T2BShape.packed_idxs (L135-L141)</a>.
       </p>
     </li>
   </ol>
   <div class="tier-must">
     <h3>Must review</h3>
     <ul>
-      <li><a href="code:spinme/shapes/shape.py:454-473" target="code">require_content_child (L454-L473)</a> -- XY child must raise.</li>
-      <li><a href="code:spinme/shapes/l2r.py:200-208" target="code">L2R reject XY (L200-L208)</a> -- packed idx type wall.</li>
-      <li><a href="code:spinme/shapes/xy.py:103-110" target="code">XY set_content_child (L103-L110)</a> -- one ContentShape child.</li>
-      <li><a href="code:spinme/shapes/constants.py:19-28" target="code">TA_SHAPE_TAG_XY=7 (L19-L28)</a> -- not SD tag 3.</li>
+      <li><a href="code:spinme/shapes/shapepack.py:154-165" target="code">shapepack_word_ends (L154-L165)</a> checks only the last index.</li>
+      <li><a href="code:spinme/host/shape/ta_shape_l2r.c:116-127" target="code">ta_shapepack_word_ends (L116-L127)</a> is the C twin of that check.</li>
+      <li><a href="code:spinme/shapes/shapepack.py:168-188" target="code">shapepack_unpack (L168-L188)</a> and
+        <a href="code:spinme/host/shape/ta_shape_l2r.c:129-156" target="code">ta_shapepack_unpack (L129-L156)</a> skip zero indexes and stop after the ending word.</li>
+      <li>C walks that have no array length stop only at a word whose last index is 0. Encoded lists include the terminator word, so they stop.</li>
     </ul>
   </div>
-  <div class="tier-skim">
-    <h3>Should skim</h3>
-    <p>Viewport/T2B/Recolor/Swap require_content_child call sites; pack66 and GlyphBin over BitMap.</p>
-  </div>
-  <div class="tier-skip">
-    <h3>Can skip</h3>
-    <p><span class="path">spinme/shapes/__init__.py</span> package marker.</p>
-  </div>
+  <div class="tier-skim"><h3>Should skim</h3><p>Call sites in L2R, T2B, phase1, and generated pack walks.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Re-export of packing names from l2r.py for older imports.</p></div>
   <h3>Tests</h3>
   <p>Happy path:
-    <a href="code:spinme/tests/shapes/py/test_xy_shape.py:54-140" target="code">ContentVsXYHierarchyTests (L54-L140)</a>
-    -- L2R rejects XY; XY accepts ContentShape.
+    <a href="code:spinme/tests/shapes/py/test_shapepack_mem.py:28-60" target="code">ShapepackEndTests (L28-L60)</a>.
+    It checks a partly filled word, a full word followed by a terminator,
+    words after the end, and a zero before the last index.
+    Existing C checks:
+    <a href="code:spinme/tests/shapes/c/test_shape_l2r.c:1-78" target="code">test_shape_l2r.c (L1-L78)</a>,
+    <a href="code:spinme/tests/shapes/c/test_shape_t2b.c:1-97" target="code">test_shape_t2b.c (L1-L97)</a>.
   </p>
 
-  <h2 id="fc-2">5. FC 2 -- Recursive dirty query</h2>
+  <h2 id="fc-4">8. FC 4 -- Static roots and the list of XYShape roots</h2>
   <h3>Intent</h3>
   <p>
-    Dirty is a field, not a bool return from update. The Target 1.5 query is
-    <code>any_dirty</code> in Python and <code>*_dirty</code> / 
-    <code>Shape_dirty_dispatch</code> in C. Composites recurse; Swap follows
-    only the selected child; XY ors its place bit with the content child.
+    <strong>The list of XYShape roots is found by recursive trace collection
+    from static roots.</strong> Static roots are the table indexes with
+    <code>idx &lt; 64</code>, that is indexes 1..63. Index 0 is empty and is
+    the shapepack end marker. The collection does not scan all 1024 slots
+    looking for shapes whose tag is XYShape.
+  </p>
+  <p>
+    The trace starts at each static root from index 1 up to 63. For each
+    root it first follows the shapepack attached to that root, in list
+    order, and then visits the shape stored in the root slot itself.
+    From each visited shape it follows the child indexes stored in that
+    shape's struct:
+  </p>
+  <pre class="flow">L2RShape, T2BShape: child indexes in pack, read by shapepack_unpack
+ViewportShape, RecolorShape: child_idx
+SwapShape: child_idx[0..n-1]
+XYShape: child_idx, its one ContentShape child
+BitMapShape: no child</pre>
+  <p>
+    Each shape is visited once. Every visited shape whose tag is 7,
+    XYShape, is added to the result in the order the trace reaches it.
+    An XYShape that no static root reaches is left out.
+  </p>
+  <p>
+    FollowChrome's 10 XYShapes are at indexes 920..929, above 63.
+    <code>FollowChrome.bind_table</code> and C
+    <code>FollowChrome_collect_xy</code> store those 10 indexes as a
+    shapepack on static root 63 (<code>TA_XY_ROOT_LIST_IDX</code> /
+    <code>IR_XY_ROOT_LIST_IDX</code>), using tag 3 so each index has 10 bits.
+    The trace reads that shapepack and reaches the XYShapes in the stored
+    order, which is the paint order.
+  </p>
+  <p>
+    The shapepack attached to a static root is kept in an array indexed by
+    the root index: Python <code>_static_root_packs</code> and C
+    <code>g_root_pack</code>. It uses the same word layout as the
+    <code>pack</code> field of L2RShape. The words are beside the root
+    index; they are not fields inside the shape stored in slot 63.
+    Table indexes 1..95 are the glyph bitmaps, so slot 63 itself can hold
+    a glyph bitmap. A bitmap has no children, so visiting it adds no XYShape.
+  </p>
+  <p>
+    The older collector <code>ta_sd_gc(unsigned root)</code> in
+    <span class="path">spinme/host/shape/ta_shape_draw.c</span> marks locked
+    asset indexes 1..127 and recursively marks shapes reached from the one
+    <code>root</code> argument. It then frees and compacts unmarked shapes
+    above index 127. That locked band ends at 127. The static-root range
+    used for XYShape collection is indexes below 64.
+    The check <code>n &lt; 64</code> elsewhere in that file limits the number
+    of run-length ranges and is unrelated to roots.
+  </p>
+  <p>
+    The host glass hook <code>ta_ir_glass_paint</code> still walks the
+    pointer array <code>g_ir_xy</code>, filled by
+    <code>ta_ir_glass_add_xy</code>. FollowChrome update, draw, and paint
+    use the recursive collection.
   </p>
   <h3>Affected files</h3>
   <ol>
     <li>
-      <p><span class="path">spinme/shapes/shape.py</span> -- default leaf
-        query and content-child helpers.</p>
+      <p><span class="path">spinme/shapes/mem.py</span> (new) -- Python
+        memory library for static roots and XYShape root collection.
+        It defines the limit 64 and root 63, stores shapepacks on static
+        roots, follows child indexes by shape tag, and returns reached
+        XYShape indexes. Read the module comment, then
+        <code>collect_xy_roots</code>.</p>
       <p>Regions:
-        <a href="code:spinme/shapes/shape.py:188-202" target="code">dispatch_dirty (L188-L202)</a>,
-        <a href="code:spinme/shapes/shape.py:247-253" target="code">any_dirty (L247-L253)</a>,
-        <a href="code:spinme/shapes/shape.py:394-416" target="code">dirty_c default (L394-L416)</a>,
-        <a href="code:spinme/shapes/shape.py:439-447" target="code">content_child_any_dirty (L439-L447)</a>.
+        <a href="code:spinme/shapes/mem.py:1-42" target="code">static roots and trace description (L1-L42)</a>,
+        <a href="code:spinme/shapes/mem.py:59-97" target="code">static root shapepacks (L59-L97)</a>,
+        <a href="code:spinme/shapes/mem.py:100-115" target="code">_children (L100-L115)</a>,
+        <a href="code:spinme/shapes/mem.py:118-151" target="code">collect_xy_roots (L118-L151)</a>.
       </p>
     </li>
     <li>
-      <p><span class="path">spinme/shapes/emitters_c.py</span> -- dirty_c
-        helpers and dirty dispatch emit.</p>
+      <p><span class="path">spinme/shapes/lib/ta_shape_dispatch.c</span> --
+        C twin of mem.py. It reads child indexes from the same struct
+        layouts as the generated shape structs.</p>
       <p>Regions:
-        <a href="code:spinme/shapes/emitters_c.py:127-132" target="code">viewport_dirty_c (L127-L132)</a>,
-        <a href="code:spinme/shapes/emitters_c.py:707-800" target="code">leaf / child / pack dirty_c (L707-L800)</a>,
-        <a href="code:spinme/shapes/emitters_c.py:1285-1390" target="code">emit_dirty_dispatch_c (L1285-L1390)</a>.
+        <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:72-127" target="code">struct layouts and static-root storage (L72-L127)</a>,
+        <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:181-222" target="code">ir_bind_static_root_list / ir_clear_static_root_lists (L181-L222)</a>,
+        <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:229-296" target="code">ir_xy_visit (L229-L296)</a>,
+        <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:298-323" target="code">ir_collect_xy_roots (L298-L323)</a>.
       </p>
     </li>
     <li>
-      <p>Per-class overrides:
-        <a href="code:spinme/shapes/viewport.py:155-159" target="code">Viewport any_dirty (L155-L159)</a>,
-        <a href="code:spinme/shapes/l2r.py:259-268" target="code">L2R any_dirty (L259-L268)</a>,
-        <a href="code:spinme/shapes/xy.py:121-125" target="code">XY any_dirty (L121-L125)</a>.</p>
-    </li>
-  </ol>
-  <div class="tier-must">
-    <h3>Must review</h3>
-    <p>Swap dirty follows the selected child only. Content dispatch must not
-      treat XY as a content child. Generated
-      <a href="code:spinme/shapes/generated/dispatch.gen.c:244-282" target="code">Shape_dirty_dispatch (L244-L282)</a>.</p>
-  </div>
-  <div class="tier-skim"><h3>Should skim</h3><p>walk_for_dirty split registries on Shape.</p></div>
-  <div class="tier-skip"><h3>Can skip</h3><p>Forward decls at the top of dispatch.gen.c.</p></div>
-  <h3>Tests</h3>
-  <p>Happy path:
-    <a href="code:spinme/tests/shapes/py/test_dirty.py:82-99" target="code">test_l2r_recursive_any (L82-L99)</a>.
-    Also
-    <a href="code:spinme/tests/shapes/py/test_dirty.py:132-153" target="code">Swap selected child (L132-L153)</a>.
-  </p>
-
-  <h2 id="fc-3">6. FC 3 -- Paint 2a/2b assembly</h2>
-  <h3>Intent</h3>
-  <p>
-    <code>paint()</code> is the glass-path name. 2a bakes dirty local pixmaps
-    and leaves dirty set. 2b writes the screen only for XYShape. Then
-    clear_dirty. ContentShape.paint_screen is a no-op. Legacy per-class
-    <code>draw</code> still clears dirty in one step for older tests.
-  </p>
-  <h3>Affected files</h3>
-  <ol>
-    <li>
-      <p><span class="path">spinme/shapes/paint.py</span> (new) -- Python SoT
-        for 2a, 2b, then clear. Roots must be XYShape.</p>
+      <p><span class="path">spinme/shapes/lib/ta_shape_dispatch.h</span> --
+        declares the root limit, root 63, and the collection functions.</p>
       <p>Regions:
-        <a href="code:spinme/shapes/paint.py:24-53" target="code">paint / paint_one (L24-L53)</a>.
+        <a href="code:spinme/shapes/lib/ta_shape_dispatch.h:74-91" target="code">static root declarations (L74-L91)</a>.
       </p>
     </li>
     <li>
-      <p><span class="path">spinme/shapes/shape.py</span> -- default 2a/2b/clear
-        and dispatch helpers.</p>
+      <p><span class="path">spinme/host/shape/ta_shape_draw.c</span> -- older
+        tracing collector. Context for comparison with the static-root range.</p>
       <p>Regions:
-        <a href="code:spinme/shapes/shape.py:204-245" target="code">dispatch_paint_* / clear (L204-L245)</a>,
-        <a href="code:spinme/shapes/shape.py:255-274" target="code">paint_local / paint_screen / clear_dirty (L255-L274)</a>.
+        <a href="code:spinme/host/shape/ta_shape_draw.c:706-723" target="code">mark_reachable (L706-L723)</a>,
+        <a href="code:spinme/host/shape/ta_shape_draw.c:725-779" target="code">ta_sd_gc (L725-L779)</a>.
       </p>
     </li>
     <li>
-      <p><span class="path">spinme/shapes/xy.py</span> -- only XY writes the
-        Python screen sink.</p>
+      <p><span class="path">spinme/shapes/app/follow.py</span> publishes the
+        XYShape indexes on static root 63, and <code>xy_roots</code> returns
+        the shapes found by <code>collect_xy_roots</code>.</p>
       <p>Regions:
-        <a href="code:spinme/shapes/xy.py:127-146" target="code">XY paint_local / paint_screen / clear (L127-L146)</a>.
+        <a href="code:spinme/shapes/app/follow.py:458-473" target="code">FollowChrome.bind_table (L458-L473)</a>,
+        <a href="code:spinme/shapes/app/follow.py:485-501" target="code">FollowChrome.xy_roots (L485-L501)</a>.
       </p>
     </li>
     <li>
-      <p><span class="path">spinme/shapes/emitters_c.py</span> -- paint_local /
-        paint_screen / clear_dirty emitters.</p>
+      <p><span class="path">spinme/shapes/generated/app_follow_methods.gen.c</span>
+        -- C <code>FollowChrome_collect_xy</code>, emitted from
+        <span class="path">spinme/shapes/app/emitters_c.py</span>.</p>
       <p>Regions:
-        <a href="code:spinme/shapes/emitters_c.py:802-990" target="code">paint_local / paint_screen emitters (L802-L990)</a>,
-        <a href="code:spinme/shapes/emitters_c.py:1442-1500" target="code">paint dispatch emit (L1442-L1500)</a>.
+        <a href="code:spinme/shapes/generated/app_follow_methods.gen.c:95-111" target="code">FollowChrome_collect_xy (L95-L111)</a>,
+        <a href="code:spinme/shapes/generated/app_follow_methods.gen.c:157-164" target="code">update uses collected roots (L157-L164)</a>,
+        <a href="code:spinme/shapes/generated/app_follow_methods.gen.c:209-223" target="code">paint uses collected roots (L209-L223)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/host/shape/ta_ir_glass.c</span> -- host hook
+        with the explicit pointer list <code>g_ir_xy</code>.</p>
+      <p>Regions:
+        <a href="code:spinme/host/shape/ta_ir_glass.c:14-50" target="code">g_ir_xy and ta_ir_glass_paint (L14-L50)</a>.
       </p>
     </li>
   </ol>
   <div class="tier-must">
     <h3>Must review</h3>
     <ul>
-      <li><a href="code:spinme/shapes/paint.py:39-44" target="code">2a then 2b then clear (L39-L44)</a> -- order is the contract.</li>
-      <li><a href="code:spinme/shapes/shape.py:265-270" target="code">Content paint_screen no-op (L265-L270)</a>.</li>
-      <li><a href="code:spinme/shapes/generated/dispatch.gen.c:752-771" target="code">XYShape_paint_screen_dispatch (L752-L771)</a>.</li>
+      <li><a href="code:spinme/shapes/mem.py:145-151" target="code">roots 1..63 (L145-L151)</a> and
+        <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:309-317" target="code">C roots 1..63 (L309-L317)</a>: collection starts from static roots.</li>
+      <li><a href="code:spinme/shapes/lib/ta_shape_dispatch.c:181-216" target="code">ir_bind_static_root_list (L181-L216)</a> rejects indexes outside 1..63 and appends a terminator word.</li>
+      <li><a href="code:spinme/shapes/lib/ta_shape_dispatch.c:252-279" target="code">C packed child walk (L252-L279)</a> follows L2R and T2B children and stops when the last index in the word is 0.</li>
+      <li>The C layouts at <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:76-122" target="code">L76-L122</a> must match the field order of the generated structs, because the trace casts shape pointers to them.</li>
     </ul>
   </div>
-  <div class="tier-skim"><h3>Should skim</h3><p>Swap 2a follows selected child; quiet XY skips bake and screen.</p></div>
-  <div class="tier-skip"><h3>Can skip</h3><p>generated per-leaf paint bodies once emitters are trusted.</p></div>
+  <div class="tier-skim"><h3>Should skim</h3><p>FollowChrome callers of the collection; host glass hook list.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Clearing helpers used by tests.</p></div>
   <h3>Tests</h3>
   <p>Happy path:
-    <a href="code:spinme/tests/shapes/py/test_paint.py:172-190" target="code">test_xy_2b_only_writes_screen_then_clear (L172-L190)</a>.
+    <a href="code:spinme/tests/shapes/py/test_shapepack_mem.py:63-96" target="code">XYRootTraceTests (L63-L96)</a>.
+    A shapepack on static root 63 reaches XYShapes at 921 and 920 in that
+    order. An XYShape at 930 that no root reaches is not collected.
+    Binding a list on index 64 is rejected.
+    <a href="code:spinme/tests/shapes/py/test_app_follow.py:154-166" target="code">test_xy_roots_are_xyshape_over_content (L154-L166)</a>.
   </p>
 
-  <h2 id="fc-4">7. FC 4 -- Dispatch, regen, generated C</h2>
+  <h2 id="fc-5">9. FC 5 -- Shape header and lists of shape classes</h2>
   <h3>Intent</h3>
   <p>
-    Emitters live apart from the classes. Make regenerates every
-    <code>*.gen.c</code>. Dispatch is split: content bake vs XY paint 2b,
-    plus union Shape switches. C reject helper blocks XY tags in content
-    composites.
+    <code>Shape</code> is the common header of every shape in the table.
+    Its C twin <code>Shape_struct</code> has <code>uint8_t tag</code> and
+    <code>uint8_t dirty</code>. Every shape struct begins with those two fields.
+  </p>
+  <p>
+    Review comment on registering: <code>Shape.register</code> records one
+    shape class so the generated C switches include a case for that class.
+    The class's <code>enum_value</code> is the tag stored in the first byte
+    of its struct. For each recorded class, the generator writes
+    <code>case &lt;Class&gt;_enum_value:</code> and calls that class's update,
+    draw, dirty, or paint function. Registering does not create a shape
+    object and does not put anything into the 10-bit shape table.
+  </p>
+  <p>
+    ContentShape classes go on the ContentShape list: BitMapShape, L2RShape,
+    ViewportShape, SwapShape, T2BShape, and RecolorShape. XYShape goes on
+    the XYShape list. <code>walk_registered</code> returns those shape
+    classes for code generation. Those lists hold shape classes. Runtime
+    lists of shape objects are shapepacks, walked by
+    <code>shapepack_unpack</code> and <code>ta_shapepack_unpack</code>.
+  </p>
+  <p>
+    <code>ContentShape</code> is the base of shapes that bake a local pixmap.
+    <code>XYShapeBase</code> is the base of XYShape.
+    <code>require_content_child</code> rejects an XYShape used as a child of
+    a content composite.
   </p>
   <h3>Affected files</h3>
   <ol>
     <li>
-      <p><span class="path">spinme/shapes/emitters_c.py</span> -- all library
-        update/draw/dirty/paint emitters and dispatch emit.</p>
+      <p><span class="path">spinme/shapes/shape.py</span> (new) -- base shape,
+        table, shape-class lists, dispatch methods, and the two bases.
+        Comments now describe registering in terms of shape classes and
+        switch cases.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/shape.py:28-42" target="code">lists of shape classes (L28-L42)</a>,
+        <a href="code:spinme/shapes/shape.py:68-76" target="code">Shape header (L68-L76)</a>,
+        <a href="code:spinme/shapes/shape.py:90-123" target="code">Shape.register (L90-L123)</a>,
+        <a href="code:spinme/shapes/shape.py:125-157" target="code">Shape.walk_registered (L125-L157)</a>,
+        <a href="code:spinme/shapes/shape.py:376-392" target="code">Shape.struct_c (L376-L392)</a>,
+        <a href="code:spinme/shapes/shape.py:458-508" target="code">ContentShape / XYShapeBase / require_content_child (L458-L508)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/generated/dispatch.gen.c</span> --
+        generated <code>Shape_struct</code>.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/generated/dispatch.gen.c:1-8" target="code">dispatch banner (L1-L8)</a>,
+        <a href="code:spinme/shapes/generated/dispatch.gen.c:20-31" target="code">Shape_struct (L20-L31)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/__init__.py</span>,
+        <span class="path">spinme/shapes/emitters_c.py</span>, and
+        <span class="path">spinme/shapes/gen_c_methods.py</span> -- comments
+        describe the ContentShape class list and the XYShape class list.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/__init__.py:1-18" target="code">package comment (L1-L18)</a>,
+        <a href="code:spinme/shapes/emitters_c.py:1146-1153" target="code">emit_content_reject_c comment (L1146-L1153)</a>,
+        <a href="code:spinme/shapes/gen_c_methods.py:301-310" target="code">render_dispatch banner (L301-L310)</a>.
+      </p>
+    </li>
+  </ol>
+  <div class="tier-must">
+    <h3>Must review</h3>
+    <p><a href="code:spinme/shapes/shape.py:90-109" target="code">register docstring (L90-L109)</a>
+      says what recording a shape class does.
+      <a href="code:spinme/shapes/shape.py:496-508" target="code">require_content_child (L496-L508)</a>
+      rejects XYShape children.</p>
+  </div>
+  <div class="tier-skim"><h3>Should skim</h3><p>walk_for_dirty uses the same two lists of shape classes.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Name-mangling table at the top of shape.py.</p></div>
+  <h3>Tests</h3>
+  <p><a href="code:spinme/tests/shapes/py/test_xy_shape.py:54-140" target="code">ContentVsXYHierarchyTests (L54-L140)</a>,
+    <a href="code:spinme/tests/shapes/py/test_shape_dispatch.py:37-50" target="code">shape class list checks (L37-L50)</a>.</p>
+
+  <h2 id="fc-6">10. FC 6 -- BitMapShape and glyph library</h2>
+  <h3>Intent</h3>
+  <p>
+    <code>BitMapShape</code> is a static pixmap. Python fields
+    <code>tag, dirty, w, h, pixels</code> match C
+    <code>BitMapShape_struct</code> and host <code>ta_shape_bitmap_t</code>.
+    <code>pixels</code> points at <code>w * h</code> pack66 words.
+    Tag is 1.
+  </p>
+  <p>
+    <code>GlyphBin</code> holds 95 glyph bitmaps for ASCII 32..126.
+    They occupy table indexes 1..95. <code>GlyphMap</code> maps a character
+    to a shape index, matching C <code>ta_glyph_map_t</code> with
+    <code>unsigned idx[95]</code>.
+  </p>
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p><span class="path">spinme/shapes/bitmap.py</span> (new) -- BitMapShape fields and emitted struct.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/bitmap.py:30-69" target="code">BitMapShape and struct_c (L30-L69)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/generated/bitmap_methods.gen.c</span> -- generated struct and methods.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/generated/bitmap_methods.gen.c:15-27" target="code">BitMapShape_struct (L15-L27)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/glyph_bin.py</span> (new) -- glyph loader over the GLY1 format.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/glyph_bin.py:1-15" target="code">glyph correspondence (L1-L15)</a>,
+        <a href="code:spinme/shapes/glyph_bin.py:56-91" target="code">GlyphMap and GlyphBin (L56-L91)</a>.
+      </p>
+    </li>
+    <li>
+      <p>C context:
+        <a href="code:spinme/host/shape/ta_uilayout.h:74-80" target="code">ta_shape_bitmap_t (L74-L80)</a>,
+        <a href="code:spinme/host/shape/ta_glyph_bin.h:15-29" target="code">ta_glyph_bin_t (L15-L29)</a>,
+        <a href="code:spinme/host/shape/ta_text.h:13-15" target="code">ta_glyph_map_t (L13-L15)</a>.
+      </p>
+    </li>
+  </ol>
+  <div class="tier-must">
+    <h3>Must review</h3>
+    <p>Field order of <a href="code:spinme/shapes/bitmap.py:46-50" target="code">BitMapShape fields (L46-L50)</a>
+      matches <a href="code:spinme/shapes/generated/bitmap_methods.gen.c:19-27" target="code">BitMapShape_struct (L19-L27)</a>.</p>
+  </div>
+  <div class="tier-skim"><h3>Should skim</h3><p>Glyph loading and table indexes 1..95.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Stub update and draw bodies.</p></div>
+  <h3>Tests</h3>
+  <p><a href="code:spinme/tests/shapes/py/test_bitmap_shape.py:1-113" target="code">test_bitmap_shape.py (L1-L113)</a>,
+    <a href="code:spinme/tests/shapes/py/test_glyph_bin.py:1-205" target="code">test_glyph_bin.py (L1-L205)</a>.</p>
+
+  <h2 id="fc-7">11. FC 7 -- L2RShape and T2BShape</h2>
+  <h3>Intent</h3>
+  <p>
+    <code>L2RShape</code> lays child shapes left to right. Tag is 2.
+    Fields: <code>tag, dirty, w, h, pixels, pack, kernings, n_items</code>.
+    <code>pack</code> points at the shapepack of child shape indexes.
+    <code>kernings</code> has one signed adjustment per child.
+    <code>n_items</code> is the number of children.
+    C twins: <code>L2RShape_struct</code> and <code>ta_shape_l2r_t</code>.
+  </p>
+  <p>
+    <code>T2BShape</code> stacks child shapes top to bottom. Tag is 5.
+    It has the same prefix through <code>n_items</code>, then
+    <code>justify, radius, circle_cx, circle_cy</code> for alignment against
+    a circle edge. C twins: <code>T2BShape_struct</code> and
+    <code>ta_shape_t2b_t</code>.
+  </p>
+  <p>
+    Both read children through <code>shapepack_unpack</code>. Both reject an
+    XYShape child. Dirty, local paint, and dirty clearing recurse through
+    the packed child indexes.
+  </p>
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p><span class="path">spinme/shapes/l2r.py</span> (new) -- L2RShape.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/l2r.py:62-112" target="code">L2RShape fields and struct_c (L62-L112)</a>,
+        <a href="code:spinme/shapes/l2r.py:114-129" target="code">packed_idxs and child check (L114-L129)</a>,
+        <a href="code:spinme/shapes/l2r.py:180-204" target="code">dirty, paint_local, clear_dirty (L180-L204)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/t2b.py</span> (new) -- T2BShape.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/t2b.py:76-130" target="code">T2BShape fields and struct_c (L76-L130)</a>,
+        <a href="code:spinme/shapes/t2b.py:135-141" target="code">T2BShape.packed_idxs (L135-L141)</a>.
+      </p>
+    </li>
+    <li>
+      <p>Generated C:
+        <a href="code:spinme/shapes/generated/l2r_methods.gen.c:15-33" target="code">L2RShape_struct (L15-L33)</a>,
+        <a href="code:spinme/shapes/generated/t2b_methods.gen.c:15-38" target="code">T2BShape_struct (L15-L38)</a>.
+      </p>
+    </li>
+  </ol>
+  <div class="tier-must">
+    <h3>Must review</h3>
+    <p><code>pack</code> is the shapepack described in FC 3.
+      <a href="code:spinme/shapes/l2r.py:121-129" target="code">L2R child check (L121-L129)</a>
+      rejects XYShape.</p>
+  </div>
+  <div class="tier-skim"><h3>Should skim</h3><p>Size calculation and kerning per child.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Static update stubs.</p></div>
+  <h3>Tests</h3>
+  <p><a href="code:spinme/tests/shapes/py/test_l2r_shape.py:1-208" target="code">test_l2r_shape.py (L1-L208)</a>,
+    <a href="code:spinme/tests/shapes/py/test_t2b_shape.py:1-235" target="code">test_t2b_shape.py (L1-L235)</a>.</p>
+
+  <h2 id="fc-8">12. FC 8 -- ViewportShape, SwapShape, and RecolorShape</h2>
+  <h3>Intent</h3>
+  <p>
+    These content shapes store child indexes directly in the struct, without
+    a shapepack.
+  </p>
+  <p>
+    <code>ViewportShape</code>, tag 3, shows a window onto one child.
+    Fields: <code>tag, dirty, w, h, pixels, child_idx, ox, oy</code>, then
+    <code>motion</code> and <code>millisperpix</code> for scrolling.
+    Host <code>ta_shape_viewport_t</code> has the prefix through
+    <code>oy</code>. The generated <code>ViewportShape_struct</code> adds
+    the two scroll fields.
+  </p>
+  <p>
+    <code>SwapShape</code>, tag 4, holds up to 8 child indexes in
+    <code>child_idx[8]</code>. <code>n</code> is the number of children and
+    <code>active</code> selects the child that is shown. Dirty and paint
+    follow only the selected child.
+  </p>
+  <p>
+    <code>RecolorShape</code>, tag 6, has one <code>child_idx</code> and
+    replaces the color <code>from_r6, from_g6, from_b6</code> with
+    <code>to_r6, to_g6, to_b6</code>.
+  </p>
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p><span class="path">spinme/shapes/viewport.py</span> (new).</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/viewport.py:58-117" target="code">ViewportShape fields and struct_c (L58-L117)</a>,
+        <a href="code:spinme/shapes/generated/viewport_methods.gen.c:21-38" target="code">ViewportShape_struct (L21-L38)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/swap.py</span> (new).</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/swap.py:53-100" target="code">SwapShape fields and struct_c (L53-L100)</a>,
+        <a href="code:spinme/shapes/generated/swap_methods.gen.c:15-31" target="code">SwapShape_struct (L15-L31)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/recolor.py</span> (new).</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/recolor.py:51-105" target="code">RecolorShape fields and struct_c (L51-L105)</a>,
+        <a href="code:spinme/shapes/generated/recolor_methods.gen.c:15-35" target="code">RecolorShape_struct (L15-L35)</a>.
+      </p>
+    </li>
+  </ol>
+  <div class="tier-must">
+    <h3>Must review</h3>
+    <p>Each child index is a 10-bit index of a ContentShape.
+      Swap follows <code>child_idx[active]</code> for dirty and paint.</p>
+  </div>
+  <div class="tier-skim"><h3>Should skim</h3><p>Viewport motion fields and recolor color fields.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Generated method bodies once the emitters are reviewed.</p></div>
+  <h3>Tests</h3>
+  <p><a href="code:spinme/tests/shapes/py/test_viewport_shape.py:1-173" target="code">test_viewport_shape.py (L1-L173)</a>,
+    <a href="code:spinme/tests/shapes/py/test_swap_shape.py:1-225" target="code">test_swap_shape.py (L1-L225)</a>,
+    <a href="code:spinme/tests/shapes/py/test_recolor_shape.py:1-233" target="code">test_recolor_shape.py (L1-L233)</a>.</p>
+
+  <h2 id="fc-9">13. FC 9 -- XYShape and the ContentShape split</h2>
+  <h3>Intent</h3>
+  <p>
+    <code>XYShape</code>, tag 7, places one ContentShape on the panel.
+    Fields: <code>tag, dirty, x, y, w, h, pixels, child_idx,
+    share_child_pixmap</code>. <code>x</code> and <code>y</code> are the
+    panel origin. <code>child_idx</code> names its one ContentShape child.
+    C twin: <code>XYShape_struct</code>.
+  </p>
+  <p>
+    Only XYShape objects are written to the screen in paint 2b.
+    Content composites cannot contain an XYShape, so an XYShape cannot be
+    a child of L2R, Viewport, T2B, Recolor, or Swap.
+  </p>
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p><span class="path">spinme/shapes/xy.py</span> (new) -- XYShape.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/xy.py:45-101" target="code">XYShape fields and struct_c (L45-L101)</a>,
+        <a href="code:spinme/shapes/xy.py:103-152" target="code">child binding, dirty, paint (L103-L152)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/generated/xy_methods.gen.c</span>.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/generated/xy_methods.gen.c:15-38" target="code">XYShape_struct (L15-L38)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/generated/dispatch.gen.c</span> --
+        C check that rejects an XYShape tag as a content child.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/generated/dispatch.gen.c:109-150" target="code">ir_content_reject_xy_tag (L109-L150)</a>.
+      </p>
+    </li>
+  </ol>
+  <div class="tier-must">
+    <h3>Must review</h3>
+    <p><a href="code:spinme/shapes/xy.py:103-110" target="code">XY set_content_child (L103-L110)</a>
+      accepts one ContentShape child.
+      <a href="code:spinme/shapes/generated/dispatch.gen.c:109-150" target="code">reject helper (L109-L150)</a>.</p>
+  </div>
+  <div class="tier-skim"><h3>Should skim</h3><p>share_child_pixmap is a stub for sharing the child's pixmap.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>XYShape.register call at the end of xy.py.</p></div>
+  <h3>Tests</h3>
+  <p><a href="code:spinme/tests/shapes/py/test_xy_shape.py:54-140" target="code">ContentVsXYHierarchyTests (L54-L140)</a>.</p>
+
+  <h2 id="fc-10">14. FC 10 -- Dispatch switches and generated C</h2>
+  <h3>Intent</h3>
+  <p>
+    Python methods <code>update(self, time_millis)</code>, <code>draw(self)</code>,
+    <code>any_dirty()</code>, <code>paint_local()</code>,
+    <code>paint_screen()</code>, and <code>clear_dirty()</code> correspond to
+    C functions for each shape class. Each class has <code>update_c</code>
+    and similar methods that emit the C function text.
+  </p>
+  <p>
+    Python <code>dispatch_update</code> finds the shape class whose
+    <code>enum_value</code> equals the shape's tag and calls that class.
+    Generated C does the same with a <code>switch</code> on the tag byte,
+    with one case per shape class. Content switches contain cases for
+    ContentShape classes. XYShape switches contain the XYShape case.
+  </p>
+  <p>
+    C library wrappers in <span class="path">spinme/shapes/lib/ta_shape_dispatch.c</span>
+    call the generated switches. <code>make</code> regenerates
+    <span class="path">spinme/shapes/generated/</span>, and
+    <code>gen_c_methods.py --check</code> confirms the generated files match
+    the emitters.
+  </p>
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p><span class="path">spinme/shapes/emitters_c.py</span> (new) -- emitters for library methods and dispatch switches.</p>
       <p>Regions:
         <a href="code:spinme/shapes/emitters_c.py:34-126" target="code">Viewport update/draw emitters (L34-L126)</a>,
         <a href="code:spinme/shapes/emitters_c.py:1146-1195" target="code">emit_content_reject_c (L1146-L1195)</a>,
@@ -347,468 +952,511 @@ Live product pixels today:
       </p>
     </li>
     <li>
-      <p><span class="path">spinme/shapes/gen_c_methods.py</span> -- write and
-        <code>--check</code> generated C.</p>
+      <p><span class="path">spinme/shapes/gen_c_methods.py</span> (new) -- writes and checks generated C.</p>
       <p>Regions:
         <a href="code:spinme/shapes/gen_c_methods.py:1-40" target="code">gen_c_methods.py header (L1-L40)</a>.
       </p>
     </li>
     <li>
-      <p><span class="path">spinme/shapes/Makefile</span> and
-        <span class="path">spinme/Makefile</span> -- regen deps and
-        <code>test-shapes</code>.</p>
+      <p><span class="path">spinme/shapes/shape.py</span> -- Python dispatch.</p>
       <p>Regions:
-        <a href="code:spinme/shapes/Makefile:1-48" target="code">shapes Makefile (L1-L48)</a>,
-        <a href="code:spinme/Makefile:26-56" target="code">top SHAPES_GEN deps (L26-L56)</a>,
-        <a href="code:spinme/Makefile:80-98" target="code">test-shapes (L80-L98)</a>.
+        <a href="code:spinme/shapes/shape.py:195-209" target="code">dispatch_update (L195-L209)</a>.
       </p>
     </li>
     <li>
-      <p><span class="path">spinme/shapes/lib/ta_shape_dispatch.h</span>,
-        <span class="path">spinme/shapes/lib/ta_shape_dispatch.c</span>,
-        <span class="path">spinme/shapes/lib/ir_pack66.h</span>,
-        <span class="path">spinme/shapes/lib/ir_host_main.c</span> -- C
-        wrappers and ir_shapes smoke main.</p>
+      <p><span class="path">spinme/shapes/generated/dispatch.gen.c</span> -- generated switches.</p>
       <p>Regions:
-        <a href="code:spinme/shapes/lib/ta_shape_dispatch.h:1-35" target="code">dispatch.h docs (L1-L35)</a>,
-        <a href="code:spinme/shapes/lib/ir_host_main.c:1-30" target="code">ir_host_main.c (L1-L30)</a>.
+        <a href="code:spinme/shapes/generated/dispatch.gen.c:157-201" target="code">Shape_update_dispatch (L157-L201)</a>,
+        <a href="code:spinme/shapes/generated/dispatch.gen.c:425-465" target="code">ContentShape_update_dispatch (L425-L465)</a>,
+        <a href="code:spinme/shapes/generated/dispatch.gen.c:670-690" target="code">XYShape_update_dispatch (L670-L690)</a>.
       </p>
     </li>
     <li>
-      <p>Generated evidence:
-        <a href="code:spinme/shapes/generated/dispatch.gen.c:1-10" target="code">dispatch banner (L1-L10)</a>,
-        <a href="code:spinme/shapes/generated/dispatch.gen.c:109-150" target="code">ir_content_reject_xy_tag (L109-L150)</a>,
-        <a href="code:spinme/shapes/generated/viewport_methods.gen.c:1-20" target="code">viewport_methods.gen.c (L1-L20)</a>.</p>
-      <p>Also generated:
-        <span class="path">spinme/shapes/generated/bitmap_methods.gen.c</span>,
-        <span class="path">spinme/shapes/generated/l2r_methods.gen.c</span>,
-        <span class="path">spinme/shapes/generated/recolor_methods.gen.c</span>,
-        <span class="path">spinme/shapes/generated/swap_methods.gen.c</span>,
-        <span class="path">spinme/shapes/generated/t2b_methods.gen.c</span>,
-        <span class="path">spinme/shapes/generated/xy_methods.gen.c</span>.</p>
+      <p><span class="path">spinme/shapes/lib/ta_shape_dispatch.c</span> and
+        <span class="path">spinme/shapes/lib/ta_shape_dispatch.h</span> -- wrappers.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:1-10" target="code">dispatch library comment (L1-L10)</a>,
+        <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:35-70" target="code">wrappers (L35-L70)</a>,
+        <a href="code:spinme/shapes/lib/ta_shape_dispatch.h:1-35" target="code">dispatch.h (L1-L35)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/lib/ir_host_main.c</span> -- smoke program <code>ir_shapes</code>.
+        <a href="code:spinme/shapes/lib/ir_host_main.c:1-73" target="code">ir_host_main.c (L1-L73)</a>.</p>
+    </li>
+    <li>
+      <p>Build:
+        <a href="code:spinme/shapes/Makefile:1-48" target="code">spinme/shapes/Makefile (L1-L48)</a>,
+        <a href="code:spinme/Makefile:26-56" target="code">spinme/Makefile generation dependencies (L26-L56)</a>.
+        The dependencies include shapepack.py and mem.py.</p>
+    </li>
+    <li>
+      <p>Generated method files:
+        <a href="code:spinme/shapes/generated/viewport_methods.gen.c:1-20" target="code">viewport_methods.gen.c (L1-L20)</a>,
+        <a href="code:spinme/shapes/generated/bitmap_methods.gen.c:1-14" target="code">bitmap_methods.gen.c (L1-L14)</a>,
+        <a href="code:spinme/shapes/generated/l2r_methods.gen.c:1-14" target="code">l2r_methods.gen.c (L1-L14)</a>,
+        <a href="code:spinme/shapes/generated/recolor_methods.gen.c:1-14" target="code">recolor_methods.gen.c (L1-L14)</a>,
+        <a href="code:spinme/shapes/generated/swap_methods.gen.c:1-14" target="code">swap_methods.gen.c (L1-L14)</a>,
+        <a href="code:spinme/shapes/generated/t2b_methods.gen.c:1-14" target="code">t2b_methods.gen.c (L1-L14)</a>,
+        <a href="code:spinme/shapes/generated/xy_methods.gen.c:1-14" target="code">xy_methods.gen.c (L1-L14)</a>.
+      </p>
     </li>
   </ol>
   <div class="tier-must">
     <h3>Must review</h3>
-    <p>Reject helper present; content vs XY dispatch split; <code>--check</code>
-      is the bit-identical gate.</p>
+    <p>The switch case value equals the tag byte. Content switches have no XYShape case.
+      <code>--check</code> is the bit-identical gate.</p>
   </div>
-  <div class="tier-skim"><h3>Should skim</h3><p>test_shape_dispatch.py / test_dispatch_packing.py / test_emitters.py.</p></div>
-  <div class="tier-skip">
-    <h3>Can skip</h3>
-    <p>Full generated method bodies after the emitter and --check pass:
-      viewport/bitmap/l2r/recolor/swap/t2b/xy <code>*_methods.gen.c</code>.</p>
-  </div>
+  <div class="tier-skim"><h3>Should skim</h3><p>Emitter text for each shape class.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Generated method bodies after the emitters and --check pass.</p></div>
   <h3>Tests</h3>
-  <p><code>make test-shapes</code>;
-    <a href="code:spinme/tests/shapes/py/test_xy_shape.py:196-217" target="code">generated reject + split dispatch (L196-L217)</a>.
-  </p>
+  <p><a href="code:spinme/tests/shapes/py/test_dispatch_packing.py:1-165" target="code">test_dispatch_packing.py (L1-L165)</a>,
+    <a href="code:spinme/tests/shapes/py/test_emitters.py:1-273" target="code">test_emitters.py (L1-L273)</a>,
+    <a href="code:spinme/tests/shapes/py/test_shape_dispatch.py:1-284" target="code">test_shape_dispatch.py (L1-L284)</a>.</p>
 
-  <h2 id="fc-5">8. FC 5 -- Host DRAW_CORE and firmware static link</h2>
+  <h2 id="fc-11">15. FC 11 -- Recursive dirty query</h2>
   <h3>Intent</h3>
   <p>
-    Generated IR is no longer an ir_shapes-only compile check. Host
-    <code>DRAW_CORE</code> appends <code>IR_LINK</code>. Firmware
-    <code>ta_host</code> static-links the same units.
-    <code>ta_glass_paint</code> calls <code>ta_ir_glass_paint</code> every
-    lit frame. IR 2b is still a stub glass write; phase1/phase2 own pixels.
+    Dirty is the <code>dirty</code> field in the shape struct. Update changes
+    shape fields and sets dirty when the shape changed. The dirty query reads
+    that field. For L2RShape and T2BShape it also checks the children in the
+    shapepack. ViewportShape and RecolorShape check their one child.
+    SwapShape checks the selected child. XYShape is dirty if its own field is
+    set or its ContentShape child is dirty.
   </p>
   <h3>Affected files</h3>
   <ol>
     <li>
-      <p><span class="path">spinme/host/Makefile</span> -- IR_GEN list,
-        IR_LINK, DRAW_CORE append, ir_shapes smoke.</p>
+      <p><span class="path">spinme/shapes/shape.py</span>.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/shape.py:227-240" target="code">dispatch_dirty (L227-L240)</a>,
+        <a href="code:spinme/shapes/shape.py:287-294" target="code">any_dirty (L287-L294)</a>,
+        <a href="code:spinme/shapes/shape.py:481-483" target="code">content_child_any_dirty (L481-L483)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/generated/dispatch.gen.c</span>.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/generated/dispatch.gen.c:250-286" target="code">Shape_dirty_dispatch (L250-L286)</a>,
+        <a href="code:spinme/shapes/generated/dispatch.gen.c:795-849" target="code">ir_pack_any_dirty (L795-L849)</a>.
+      </p>
+    </li>
+    <li>
+      <p>Per-class queries:
+        <a href="code:spinme/shapes/l2r.py:180-188" target="code">L2R any_dirty (L180-L188)</a>,
+        <a href="code:spinme/shapes/viewport.py:155-159" target="code">Viewport any_dirty (L155-L159)</a>,
+        <a href="code:spinme/shapes/xy.py:121-125" target="code">XY any_dirty (L121-L125)</a>.
+      </p>
+    </li>
+  </ol>
+  <div class="tier-must">
+    <h3>Must review</h3>
+    <p>Swap dirty follows the selected child only. Packed child walks end when the last index in the word is 0.</p>
+  </div>
+  <div class="tier-skim"><h3>Should skim</h3><p>dirty_c emitters.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Forward declarations in dispatch.gen.c.</p></div>
+  <h3>Tests</h3>
+  <p><a href="code:spinme/tests/shapes/py/test_dirty.py:82-99" target="code">test_l2r_recursive_any (L82-L99)</a>,
+    <a href="code:spinme/tests/shapes/py/test_dirty.py:132-153" target="code">Swap selected child (L132-L153)</a>.</p>
+
+  <h2 id="fc-12">16. FC 12 -- Paint 2a/2b assembly</h2>
+  <h3>Intent</h3>
+  <p>
+    Paint has two phases. Phase 2a redraws the local pixmap of each dirty
+    shape and leaves the dirty field set. Local pixmaps do not composite
+    onto the screen. Phase 2b draws local pixmaps onto the screen, and only
+    XYShape objects reach the screen, in root order. After 2b, dirty fields
+    are cleared.
+  </p>
+  <p>
+    Python <code>paint</code> takes the XYShape roots and runs 2a for all
+    roots, then 2b for all roots, then clear. C <code>ta_shape_paint</code>
+    runs the same three steps for one XYShape root. The roots passed to
+    FollowChrome paint come from the recursive collection in FC 4.
+  </p>
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p><span class="path">spinme/shapes/paint.py</span> (new).</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/paint.py:1-53" target="code">paint / paint_one (L1-L53)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/lib/ta_shape_dispatch.c</span>.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:50-70" target="code">paint wrappers and ta_shape_paint (L50-L70)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/generated/dispatch.gen.c</span>.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/generated/dispatch.gen.c:735-775" target="code">XYShape paint_local and paint_screen dispatch (L735-L775)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/xy.py</span>.</p>
+      <p>Regions:
+        <a href="code:spinme/shapes/xy.py:127-146" target="code">XY paint_local / paint_screen / clear (L127-L146)</a>.
+      </p>
+    </li>
+  </ol>
+  <div class="tier-must">
+    <h3>Must review</h3>
+    <p><a href="code:spinme/shapes/paint.py:39-44" target="code">2a then 2b then clear (L39-L44)</a>.
+      ContentShape screen paint does nothing.</p>
+  </div>
+  <div class="tier-skim"><h3>Should skim</h3><p>Swap 2a follows the selected child.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Generated per-class paint bodies.</p></div>
+  <h3>Tests</h3>
+  <p><a href="code:spinme/tests/shapes/py/test_paint.py:172-190" target="code">test_xy_2b_only_writes_screen_then_clear (L172-L190)</a>.</p>
+
+  <h2 id="fc-13">17. FC 13 -- Host DRAW_CORE and firmware static link</h2>
+  <h3>Intent</h3>
+  <p>
+    Host <code>DRAW_CORE</code> links the generated IR units.
+    Firmware <code>ta_host</code> links the same units through symlinks.
+    <code>ta_glass_paint</code> calls <code>ta_ir_glass_paint</code>.
+    Product panel pixels still come from phase1/phase2.
+  </p>
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p><span class="path">spinme/host/Makefile</span>.</p>
       <p>Regions:
         <a href="code:spinme/host/Makefile:65-98" target="code">IR_LINK into DRAW_CORE (L65-L98)</a>.
       </p>
     </li>
     <li>
       <p><span class="path">spinme/host/shape/ta_ir_glass.c</span> and
-        <span class="path">spinme/host/shape/ta_ir_glass.h</span> (new) --
-        bind XY roots; unbound still enters generated dispatch with NULL.</p>
+        <span class="path">spinme/host/shape/ta_ir_glass.h</span>.</p>
       <p>Regions:
         <a href="code:spinme/host/shape/ta_ir_glass.h:1-27" target="code">ta_ir_glass.h (L1-L27)</a>,
         <a href="code:spinme/host/shape/ta_ir_glass.c:33-50" target="code">ta_ir_glass_paint (L33-L50)</a>.
       </p>
     </li>
     <li>
-      <p><span class="path">spinme/host/shape/ta_draw_glass.c</span> -- product
-        paint now calls the IR hook before phase1/phase2.</p>
+      <p><span class="path">spinme/host/shape/ta_draw_glass.c</span>.</p>
       <p>Regions:
         <a href="code:spinme/host/shape/ta_draw_glass.c:955-971" target="code">ta_glass_paint IR call (L955-L971)</a>.
       </p>
     </li>
     <li>
       <p>Firmware:
-        <span class="path">spinme/firmware/waveshare-knob-touch-lcd-1.8/platformio.ini</span>
-        adds <code>-DSPINME_IR_HOST</code>;
-        <span class="path">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/README.md</span>
-        documents the new symlinks; generated copies and dispatch wrappers
-        land under <span class="path">src/ta_host/</span>.</p>
-      <p>Regions:
         <a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/platformio.ini:16-21" target="code">SPINME_IR_HOST (L16-L21)</a>,
-        <a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/README.md:40-55" target="code">IR symlink block (L40-L55)</a>,
-        <a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_ir_glass.c:1-20" target="code">firmware ta_ir_glass.c (L1-L20)</a>.
-      </p>
-      <p>Firmware copies (same bytes as host/shapes):
-        <span class="path">.../ta_host/ta_ir_glass.h</span>,
-        <span class="path">.../ta_host/ta_shape_dispatch.c</span>,
-        <span class="path">.../ta_host/ta_shape_dispatch.h</span>,
-        <span class="path">.../ta_host/ir_pack66.h</span>,
-        <span class="path">.../ta_host/dispatch.gen.c</span>,
-        <span class="path">.../ta_host/bitmap_methods.gen.c</span>,
-        <span class="path">.../ta_host/l2r_methods.gen.c</span>,
-        <span class="path">.../ta_host/viewport_methods.gen.c</span>,
-        <span class="path">.../ta_host/swap_methods.gen.c</span>,
-        <span class="path">.../ta_host/t2b_methods.gen.c</span>,
-        <span class="path">.../ta_host/recolor_methods.gen.c</span>,
-        <span class="path">.../ta_host/xy_methods.gen.c</span>,
-        <span class="path">.../ta_host/app_title_methods.gen.c</span>,
-        <span class="path">.../ta_host/app_follow_methods.gen.c</span>.</p>
-    </li>
-    <li>
-      <p>Context outside the PR files list:
-        <span class="path">spinme/host/shape/ta_draw_glass.h</span>
-        (unchanged glass owner header).</p>
-      <p>Regions:
-        <a href="code:spinme/host/shape/ta_draw_glass.h:1-20" target="code">ta_draw_glass.h (L1-L20)</a>.
+        <a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/README.md:1-84" target="code">firmware ta_host README (L1-L84)</a>,
+        <a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_ir_glass.c:1-50" target="code">firmware ta_ir_glass.c (L1-L50)</a>,
+        <a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_ir_glass.h:1-27" target="code">firmware ta_ir_glass.h (L1-L27)</a>,
+        <a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_dispatch.c:1-323" target="code">firmware ta_shape_dispatch.c (L1-L323)</a>,
+        <a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_dispatch.h:1-105" target="code">firmware ta_shape_dispatch.h (L1-L105)</a>,
+        <a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ir_pack66.h:1-17" target="code">firmware ir_pack66.h (L1-L17)</a>,
+        <a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/dispatch.gen.c:1-10" target="code">firmware dispatch.gen.c (L1-L10)</a>,
+        <a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/bitmap_methods.gen.c:1-14" target="code">firmware bitmap_methods.gen.c</a>,
+        <a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/l2r_methods.gen.c:1-14" target="code">firmware l2r_methods.gen.c</a>,
+        <a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/viewport_methods.gen.c:1-14" target="code">firmware viewport_methods.gen.c</a>,
+        <a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/swap_methods.gen.c:1-14" target="code">firmware swap_methods.gen.c</a>,
+        <a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/t2b_methods.gen.c:1-14" target="code">firmware t2b_methods.gen.c</a>,
+        <a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/recolor_methods.gen.c:1-14" target="code">firmware recolor_methods.gen.c</a>,
+        <a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/xy_methods.gen.c:1-14" target="code">firmware xy_methods.gen.c</a>,
+        <a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/app_title_methods.gen.c:1-14" target="code">firmware app_title_methods.gen.c</a>,
+        <a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/app_follow_methods.gen.c:1-225" target="code">firmware app_follow_methods.gen.c (L1-L225)</a>.
       </p>
     </li>
   </ol>
   <div class="tier-must">
     <h3>Must review</h3>
-    <ul>
-      <li><a href="code:spinme/host/Makefile:84-86" target="code">DRAW_CORE += IR_LINK (L84-L86)</a>.</li>
-      <li><a href="code:spinme/host/shape/ta_draw_glass.c:967-970" target="code">ta_ir_glass_paint call (L967-L970)</a> -- IR runs, pixels still phase1/phase2.</li>
-      <li><a href="code:spinme/host/shape/ta_ir_glass.c:37-43" target="code">unbound NULL dispatch (L37-L43)</a> -- link is live even with no XY roots.</li>
-    </ul>
+    <p><a href="code:spinme/host/shape/ta_draw_glass.c:967-970" target="code">ta_ir_glass_paint call (L967-L970)</a>.
+      Firmware symlinks point at the same source files as the host build.</p>
   </div>
-  <div class="tier-skim"><h3>Should skim</h3><p>Firmware symlink list vs host IR_GEN names; platformio -I src/ta_host.</p></div>
-  <div class="tier-skip"><h3>Can skip</h3><p>Firmware generated copies once shapes/generated is reviewed; ir_shapes smoke main.</p></div>
+  <div class="tier-skim"><h3>Should skim</h3><p>Firmware link flags.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Firmware copies of generated files.</p></div>
   <h3>Tests</h3>
-  <p>
-    <a href="code:spinme/tests/shapes/py/test_xy_shape.py:265-269" target="code">host Makefile now splices IR into DRAW_CORE (L265-L269)</a>.
-    Host <code>make test</code> runs the C tests under <span class="path">spinme/tests/</span>.
-  </p>
+  <p>Host <code>make test</code> builds <code>ir_shapes</code> and the C tests.</p>
 
-  <h2 id="fc-6">9. FC 6 -- App TITLE and FollowChrome</h2>
+  <h2 id="fc-14">18. FC 14 -- Application UI: TitleCompose and FollowChrome</h2>
   <h3>Intent</h3>
   <p>
-    Application UI lives under <span class="path">spinme/shapes/app/</span>.
-    TitleCompose is the TITLE Recolor nest. FollowChrome is 10 XYShape roots
-    over ContentShape children. Neither is a library tag.
+    Application UI uses library shapes by their table indexes. Application
+    types have no shape tag and no case in the generated shape switches.
+  </p>
+  <p>
+    <code>TitleCompose</code> describes the TITLE nest. Fields:
+    <code>nest, l2r_idx, vp_idx, rc_idx, table</code>. The indexes are
+    L2R 905, Viewport 904, and Recolor 914. C twin:
+    <code>TitleCompose_struct</code>.
+  </p>
+  <p>
+    <code>FollowChrome</code> describes 10 follow slots. Each slot is an
+    XYShape over a ContentShape child. Fields include
+    <code>xy_idx[10]</code>, <code>content_idx[10]</code>, position and size
+    arrays, <code>accept_hit</code>, <code>high_z</code>, and
+    <code>table</code>. C twin: <code>FollowChrome_struct</code>.
+    Product <code>ta_follow_chrome_t</code> stores the same chrome as
+    UILayout words. The XYShape indexes are 920..929. They are copied into
+    the shapepack on static root 63, and paint visits the XYShapes found by
+    the trace from static roots.
   </p>
   <h3>Affected files</h3>
   <ol>
     <li>
-      <p><span class="path">spinme/shapes/app/title.py</span> -- TITLE nest
-        idxs 904/905/914.</p>
+      <p><span class="path">spinme/shapes/app/title.py</span> (new).</p>
       <p>Regions:
-        <a href="code:spinme/shapes/app/title.py:1-36" target="code">TitleCompose header (L1-L36)</a>.
+        <a href="code:spinme/shapes/app/title.py:1-16" target="code">TitleCompose correspondence (L1-L16)</a>,
+        <a href="code:spinme/shapes/app/title.py:93-126" target="code">TitleCompose fields and struct_c (L93-L126)</a>,
+        <a href="code:spinme/shapes/generated/app_title_methods.gen.c:18-33" target="code">TitleCompose_struct (L18-L33)</a>.
       </p>
     </li>
     <li>
-      <p><span class="path">spinme/shapes/app/follow.py</span> (new) --
-        FollowChrome place, XY roots, paint 2b z-order.</p>
+      <p><span class="path">spinme/shapes/app/follow.py</span> (new).</p>
       <p>Regions:
-        <a href="code:spinme/shapes/app/follow.py:225-276" target="code">FollowChrome slots (L225-L276)</a>,
-        <a href="code:spinme/shapes/app/follow.py:475-504" target="code">xy_roots / update / paint (L475-L504)</a>.
+        <a href="code:spinme/shapes/app/follow.py:1-18" target="code">FollowChrome correspondence (L1-L18)</a>,
+        <a href="code:spinme/shapes/app/follow.py:226-315" target="code">FollowChrome fields and struct_c (L226-L315)</a>,
+        <a href="code:spinme/shapes/app/follow.py:458-521" target="code">bind_table, xy_roots, update, draw, paint (L458-L521)</a>.
       </p>
     </li>
     <li>
       <p><span class="path">spinme/shapes/app/emitters_c.py</span> and
-        <span class="path">spinme/shapes/app/__init__.py</span> -- app
-        emitters, separate from library tags.</p>
+        <span class="path">spinme/shapes/app/__init__.py</span>.</p>
       <p>Regions:
-        <a href="code:spinme/shapes/app/emitters_c.py:1-30" target="code">app emitters header (L1-L30)</a>.
+        <a href="code:spinme/shapes/app/emitters_c.py:1-30" target="code">app emitters header (L1-L30)</a>,
+        <a href="code:spinme/shapes/generated/app_follow_methods.gen.c:21-52" target="code">FollowChrome_struct (L21-L52)</a>,
+        <a href="code:spinme/shapes/generated/app_follow_methods.gen.c:95-111" target="code">FollowChrome_collect_xy (L95-L111)</a>.
       </p>
-    </li>
-    <li>
-      <p>Generated:
-        <a href="code:spinme/shapes/generated/app_title_methods.gen.c:1-15" target="code">app_title_methods.gen.c (L1-L15)</a>,
-        <a href="code:spinme/shapes/generated/app_follow_methods.gen.c:1-15" target="code">app_follow_methods.gen.c (L1-L15)</a>.</p>
     </li>
   </ol>
   <div class="tier-must">
     <h3>Must review</h3>
-    <p>FollowChrome XY roots wrap ContentShape children; TITLE nest is
-      Recolor outside / Viewport otherwise; app types are not registered as
-      library tags 1..7.</p>
+    <p>FollowChrome XY roots are XYShapes over ContentShape children.
+      Collection order follows the shapepack stored on static root 63.</p>
   </div>
-  <div class="tier-skim"><h3>Should skim</h3><p>product_place holes and high-z slots.</p></div>
-  <div class="tier-skip"><h3>Can skip</h3><p>Generated app method bodies after emitters.</p></div>
+  <div class="tier-skim"><h3>Should skim</h3><p>Placement and TITLE nest selection.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Generated application method bodies after emitters.</p></div>
   <h3>Tests</h3>
-  <p>Happy path:
-    <a href="code:spinme/tests/shapes/py/test_app_follow.py:154-166" target="code">test_xy_roots_are_xyshape_over_content (L154-L166)</a>.
-    Also
-    <a href="code:spinme/tests/shapes/py/test_app_title.py:1-40" target="code">test_app_title.py (L1-L40)</a>.
-  </p>
+  <p><a href="code:spinme/tests/shapes/py/test_app_follow.py:1-311" target="code">test_app_follow.py (L1-L311)</a>,
+    <a href="code:spinme/tests/shapes/py/test_app_title.py:1-167" target="code">test_app_title.py (L1-L167)</a>,
+    <a href="code:spinme/tests/shapes/py/test_compose.py:1-230" target="code">test_compose.py (L1-L230)</a>.</p>
 
-  <h2 id="fc-7">10. FC 7 -- Tests</h2>
+  <h2 id="fc-15">19. FC 15 -- Docs and as-built delta</h2>
   <h3>Intent</h3>
   <p>
-    New coverage lives under <span class="path">spinme/tests/shapes/py/test_*.py</span>.
-    The rest of the spinme tests live under <span class="path">spinme/tests/</span>.
+    The design document describes target paint: only XYShapes reach the screen.
+    Its delta table says what the IR implements and what product glass still does.
   </p>
   <h3>Affected files</h3>
   <ol>
     <li>
-      <p>Python suites:
-        <a href="code:spinme/tests/shapes/py/test_viewport_shape.py:1-173" target="code"><span class="path">spinme/tests/shapes/py/test_viewport_shape.py</span></a>,
-        <a href="code:spinme/tests/shapes/py/test_bitmap_shape.py:1-114" target="code"><span class="path">spinme/tests/shapes/py/test_bitmap_shape.py</span></a>,
-        <a href="code:spinme/tests/shapes/py/test_l2r_shape.py:1-208" target="code"><span class="path">spinme/tests/shapes/py/test_l2r_shape.py</span></a>,
-        <a href="code:spinme/tests/shapes/py/test_recolor_shape.py:1-233" target="code"><span class="path">spinme/tests/shapes/py/test_recolor_shape.py</span></a>,
-        <a href="code:spinme/tests/shapes/py/test_swap_shape.py:1-225" target="code"><span class="path">spinme/tests/shapes/py/test_swap_shape.py</span></a>,
-        <a href="code:spinme/tests/shapes/py/test_t2b_shape.py:1-235" target="code"><span class="path">spinme/tests/shapes/py/test_t2b_shape.py</span></a>,
-        <a href="code:spinme/tests/shapes/py/test_xy_shape.py:1-277" target="code"><span class="path">spinme/tests/shapes/py/test_xy_shape.py</span></a>,
-        <a href="code:spinme/tests/shapes/py/test_dirty.py:1-249" target="code"><span class="path">spinme/tests/shapes/py/test_dirty.py</span></a>,
-        <a href="code:spinme/tests/shapes/py/test_paint.py:1-321" target="code"><span class="path">spinme/tests/shapes/py/test_paint.py</span></a>,
-        <a href="code:spinme/tests/shapes/py/test_shape_dispatch.py:1-284" target="code"><span class="path">spinme/tests/shapes/py/test_shape_dispatch.py</span></a>,
-        <a href="code:spinme/tests/shapes/py/test_dispatch_packing.py:1-165" target="code"><span class="path">spinme/tests/shapes/py/test_dispatch_packing.py</span></a>,
-        <a href="code:spinme/tests/shapes/py/test_emitters.py:1-273" target="code"><span class="path">spinme/tests/shapes/py/test_emitters.py</span></a>,
-        <a href="code:spinme/tests/shapes/py/test_compose.py:1-230" target="code"><span class="path">spinme/tests/shapes/py/test_compose.py</span></a>,
-        <a href="code:spinme/tests/shapes/py/test_glyph_bin.py:1-205" target="code"><span class="path">spinme/tests/shapes/py/test_glyph_bin.py</span></a>,
-        <a href="code:spinme/tests/shapes/py/test_pack66.py:1-53" target="code"><span class="path">spinme/tests/shapes/py/test_pack66.py</span></a>,
-        <a href="code:spinme/tests/shapes/py/test_app_title.py:1-167" target="code"><span class="path">spinme/tests/shapes/py/test_app_title.py</span></a>,
-        <a href="code:spinme/tests/shapes/py/test_app_follow.py:1-311" target="code"><span class="path">spinme/tests/shapes/py/test_app_follow.py</span></a>.</p>
+      <p><span class="path">spinme/docs/shapes-and-drawing.md</span>.</p>
       <p>Regions:
-        <a href="code:spinme/tests/shapes/py/test_viewport_shape.py:1-30" target="code">test_viewport_shape.py (L1-L30)</a>,
-        <a href="code:spinme/tests/shapes/py/test_dirty.py:54-80" target="code">DirtyQueryTests start (L54-L80)</a>,
-        <a href="code:spinme/tests/shapes/py/test_paint.py:62-90" target="code">PaintAssemblyTests start (L62-L90)</a>,
-        <a href="code:spinme/tests/shapes/py/test_compose.py:1-30" target="code">test_compose.py (L1-L30)</a>.
+        <a href="code:spinme/docs/shapes-and-drawing.md:640-655" target="code">locked asset band (L640-L655)</a>,
+        <a href="code:spinme/docs/shapes-and-drawing.md:740-802" target="code">target paint assembly (L740-L802)</a>,
+        <a href="code:spinme/docs/shapes-and-drawing.md:810-843" target="code">delta vs as-built (L810-L843)</a>.
       </p>
     </li>
   </ol>
   <div class="tier-must">
     <h3>Must review</h3>
-    <p>The Python shape tests are under <span class="path">spinme/tests/shapes/py/</span>.
-      Happy-path paint and hierarchy tests above must stay green.</p>
-  </div>
-  <div class="tier-skim"><h3>Should skim</h3><p>test_compose.py idx-table fixtures; packing tests.</p></div>
-  <div class="tier-skip"><h3>Can skip</h3><p>Repeated per-shape unittest boilerplate.</p></div>
-  <h3>Tests</h3>
-  <p><code>make test-shapes</code>; host <code>make test</code> still green.</p>
-
-  <h2 id="fc-8">11. FC 8 -- Docs and as-built delta</h2>
-  <h3>Intent</h3>
-  <p>
-    The doc keeps the target org sharp: only XYShapes reach the screen.
-    The delta table says what IR landed vs what product glass still does.
-  </p>
-  <h3>Affected files</h3>
-  <ol>
-    <li>
-      <p><span class="path">spinme/docs/shapes-and-drawing.md</span> --
-        target paint assembly, ContentShape vs XYShape, FollowChrome, and
-        as-built delta including the USB smoke note.</p>
-      <p>Regions:
-        <a href="code:spinme/docs/shapes-and-drawing.md:740-802" target="code">Target paint assembly (L740-L802)</a>,
-        <a href="code:spinme/docs/shapes-and-drawing.md:810-819" target="code">delta vs as-built (L810-L819)</a>,
-        <a href="code:spinme/docs/shapes-and-drawing.md:839" target="code">IR link + USB smoke row (L839)</a>.
-      </p>
-    </li>
-  </ol>
-  <div class="tier-must">
-    <h3>Must review</h3>
-    <p>Do not blur target XY-only screen with as-built UILayout exteriors.
-      USB smoke did not confirm Python UI on glass.</p>
+    <p>Target XY-only screen drawing and product UILayout drawing are described separately.</p>
   </div>
   <div class="tier-skim"><h3>Should skim</h3><p>FollowChrome paragraph in the target section.</p></div>
-  <div class="tier-skip"><h3>Can skip</h3><p>Older PLAN table rows below the target section.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Older plan rows.</p></div>
   <h3>Tests</h3>
-  <p>None for prose; FC 1/3/6 tests lock the IR half of the story.</p>
+  <p>None for prose. FC 4, FC 9, and FC 12 tests cover the IR behavior.</p>
 
-  <h2 id="fc-9">12. FC 9 -- Test tree under spinme/tests</h2>
+  <h2 id="fc-16">20. FC 16 -- Test tree under spinme/tests</h2>
   <h3>Intent</h3>
   <p>
-    Follow-on relocation on branch <code>7a76d309-spinme-python-sot-shape</code>.
-    Spinme tests now live in one tree, <span class="path">spinme/tests/</span>,
+    Spinme tests live in one tree, <span class="path">spinme/tests/</span>,
     grouped by subject area, with Python and C in separate <span class="path">py/</span>
     and <span class="path">c/</span> directories.
-    Each link below opens the file in the Changes view of pr:16.
+    <span class="path">spinme/tests/shapes/py/test_shapepack_mem.py</span> is new
+    and covers shapepack end rules and XYShape root collection.
   </p>
   <h3>Affected files</h3>
   <ol>
     <li>
       <p><a href="code:spinme/tests/README.md:1-79" target="code"><span class="path">spinme/tests/README.md</span> (L1-L79)</a>
-        -- inventory of the new test tree and how to run it.</p>
+        -- inventory of the test tree.</p>
     </li>
     <li>
       <p><span class="path">spinme/tests/actors/c/</span>:
-        <a href="code:spinme/tests/actors/c/test_actor.c:1-44" target="code"><span class="path">test_actor.c</span> (L1-L44)</a>,
-        <a href="code:spinme/tests/actors/c/test_all_init.c:1-72" target="code"><span class="path">test_all_init.c</span> (L1-L72)</a>,
-        <a href="code:spinme/tests/actors/c/test_artwork.c:1-159" target="code"><span class="path">test_artwork.c</span> (L1-L159)</a>,
-        <a href="code:spinme/tests/actors/c/test_boot.c:1-39" target="code"><span class="path">test_boot.c</span> (L1-L39)</a>,
-        <a href="code:spinme/tests/actors/c/test_controller.c:1-103" target="code"><span class="path">test_controller.c</span> (L1-L103)</a>,
-        <a href="code:spinme/tests/actors/c/test_debug.c:1-136" target="code"><span class="path">test_debug.c</span> (L1-L136)</a>,
-        <a href="code:spinme/tests/actors/c/test_debug_all.c:1-107" target="code"><span class="path">test_debug_all.c</span> (L1-L107)</a>,
-        <a href="code:spinme/tests/actors/c/test_hit_dispatch.c:1-77" target="code"><span class="path">test_hit_dispatch.c</span> (L1-L77)</a>,
-        <a href="code:spinme/tests/actors/c/test_registry_logger.c:1-73" target="code"><span class="path">test_registry_logger.c</span> (L1-L73)</a>,
-        <a href="code:spinme/tests/actors/c/test_router.c:1-92" target="code"><span class="path">test_router.c</span> (L1-L92)</a>,
-        <a href="code:spinme/tests/actors/c/test_smoke.c:1-7" target="code"><span class="path">test_smoke.c</span> (L1-L7)</a>,
-        <a href="code:spinme/tests/actors/c/test_test_actor.c:1-111" target="code"><span class="path">test_test_actor.c</span> (L1-L111)</a>,
-        <a href="code:spinme/tests/actors/c/test_wire.c:1-83" target="code"><span class="path">test_wire.c</span> (L1-L83)</a>,
+        <a href="code:spinme/tests/actors/c/test_actor.c:1-44" target="code">test_actor.c</a>,
+        <a href="code:spinme/tests/actors/c/test_all_init.c:1-72" target="code">test_all_init.c</a>,
+        <a href="code:spinme/tests/actors/c/test_artwork.c:1-159" target="code">test_artwork.c</a>,
+        <a href="code:spinme/tests/actors/c/test_boot.c:1-39" target="code">test_boot.c</a>,
+        <a href="code:spinme/tests/actors/c/test_controller.c:1-103" target="code">test_controller.c</a>,
+        <a href="code:spinme/tests/actors/c/test_debug.c:1-136" target="code">test_debug.c</a>,
+        <a href="code:spinme/tests/actors/c/test_debug_all.c:1-107" target="code">test_debug_all.c</a>,
+        <a href="code:spinme/tests/actors/c/test_hit_dispatch.c:1-77" target="code">test_hit_dispatch.c</a>,
+        <a href="code:spinme/tests/actors/c/test_registry_logger.c:1-73" target="code">test_registry_logger.c</a>,
+        <a href="code:spinme/tests/actors/c/test_router.c:1-92" target="code">test_router.c</a>,
+        <a href="code:spinme/tests/actors/c/test_smoke.c:1-7" target="code">test_smoke.c</a>,
+        <a href="code:spinme/tests/actors/c/test_test_actor.c:1-111" target="code">test_test_actor.c</a>,
+        <a href="code:spinme/tests/actors/c/test_wire.c:1-83" target="code">test_wire.c</a>.
       </p>
     </li>
     <li>
       <p><span class="path">spinme/tests/cli/py/</span>:
-        <a href="code:spinme/tests/cli/py/test_spinmecli_route.py:1-180" target="code"><span class="path">test_spinmecli_route.py</span> (L1-L180)</a>,
+        <a href="code:spinme/tests/cli/py/test_spinmecli_route.py:1-180" target="code">test_spinmecli_route.py</a>.
       </p>
     </li>
     <li>
       <p><span class="path">spinme/tests/draw/c/</span>:
-        <a href="code:spinme/tests/draw/c/test_draw_events.c:1-87" target="code"><span class="path">test_draw_events.c</span> (L1-L87)</a>,
-        <a href="code:spinme/tests/draw/c/test_draw_glass_contract.c:1-94" target="code"><span class="path">test_draw_glass_contract.c</span> (L1-L94)</a>,
-        <a href="code:spinme/tests/draw/c/test_draw_glass_owner.c:1-418" target="code"><span class="path">test_draw_glass_owner.c</span> (L1-L418)</a>,
-        <a href="code:spinme/tests/draw/c/test_draw_phase1.c:1-152" target="code"><span class="path">test_draw_phase1.c</span> (L1-L152)</a>,
-        <a href="code:spinme/tests/draw/c/test_draw_phase2.c:1-80" target="code"><span class="path">test_draw_phase2.c</span> (L1-L80)</a>,
-        <a href="code:spinme/tests/draw/c/test_draw_update.c:1-163" target="code"><span class="path">test_draw_update.c</span> (L1-L163)</a>,
-        <a href="code:spinme/tests/draw/c/test_rlc_badness.c:1-84" target="code"><span class="path">test_rlc_badness.c</span> (L1-L84)</a>,
-        <a href="code:spinme/tests/draw/c/test_under_image.c:1-73" target="code"><span class="path">test_under_image.c</span> (L1-L73)</a>,
+        <a href="code:spinme/tests/draw/c/test_draw_events.c:1-87" target="code">test_draw_events.c</a>,
+        <a href="code:spinme/tests/draw/c/test_draw_glass_contract.c:1-94" target="code">test_draw_glass_contract.c</a>,
+        <a href="code:spinme/tests/draw/c/test_draw_glass_owner.c:1-418" target="code">test_draw_glass_owner.c</a>,
+        <a href="code:spinme/tests/draw/c/test_draw_phase1.c:1-152" target="code">test_draw_phase1.c</a>,
+        <a href="code:spinme/tests/draw/c/test_draw_phase2.c:1-80" target="code">test_draw_phase2.c</a>,
+        <a href="code:spinme/tests/draw/c/test_draw_update.c:1-163" target="code">test_draw_update.c</a>,
+        <a href="code:spinme/tests/draw/c/test_rlc_badness.c:1-84" target="code">test_rlc_badness.c</a>,
+        <a href="code:spinme/tests/draw/c/test_under_image.c:1-73" target="code">test_under_image.c</a>.
       </p>
     </li>
     <li>
       <p><span class="path">spinme/tests/events/c/</span>:
-        <a href="code:spinme/tests/events/c/test_event_envelope.c:1-60" target="code"><span class="path">test_event_envelope.c</span> (L1-L60)</a>,
-        <a href="code:spinme/tests/events/c/test_input_isr.c:1-59" target="code"><span class="path">test_input_isr.c</span> (L1-L59)</a>,
-        <a href="code:spinme/tests/events/c/test_isr_mail.c:1-85" target="code"><span class="path">test_isr_mail.c</span> (L1-L85)</a>,
-        <a href="code:spinme/tests/events/c/test_queue.c:1-127" target="code"><span class="path">test_queue.c</span> (L1-L127)</a>,
-        <a href="code:spinme/tests/events/c/test_sched_cadence.c:1-76" target="code"><span class="path">test_sched_cadence.c</span> (L1-L76)</a>,
-        <a href="code:spinme/tests/events/c/test_sched_events.c:1-72" target="code"><span class="path">test_sched_events.c</span> (L1-L72)</a>,
+        <a href="code:spinme/tests/events/c/test_event_envelope.c:1-60" target="code">test_event_envelope.c</a>,
+        <a href="code:spinme/tests/events/c/test_input_isr.c:1-59" target="code">test_input_isr.c</a>,
+        <a href="code:spinme/tests/events/c/test_isr_mail.c:1-85" target="code">test_isr_mail.c</a>,
+        <a href="code:spinme/tests/events/c/test_queue.c:1-127" target="code">test_queue.c</a>,
+        <a href="code:spinme/tests/events/c/test_sched_cadence.c:1-76" target="code">test_sched_cadence.c</a>,
+        <a href="code:spinme/tests/events/c/test_sched_events.c:1-72" target="code">test_sched_events.c</a>.
       </p>
     </li>
     <li>
       <p><span class="path">spinme/tests/kv/c/</span>:
-        <a href="code:spinme/tests/kv/c/test_kv.c:1-276" target="code"><span class="path">test_kv.c</span> (L1-L276)</a>,
-        <a href="code:spinme/tests/kv/c/test_kv_actor.c:1-127" target="code"><span class="path">test_kv_actor.c</span> (L1-L127)</a>,
-        <a href="code:spinme/tests/kv/c/test_kv_editor.c:1-107" target="code"><span class="path">test_kv_editor.c</span> (L1-L107)</a>,
-        <a href="code:spinme/tests/kv/c/test_runtime_cfg.c:1-46" target="code"><span class="path">test_runtime_cfg.c</span> (L1-L46)</a>,
+        <a href="code:spinme/tests/kv/c/test_kv.c:1-276" target="code">test_kv.c</a>,
+        <a href="code:spinme/tests/kv/c/test_kv_actor.c:1-127" target="code">test_kv_actor.c</a>,
+        <a href="code:spinme/tests/kv/c/test_kv_editor.c:1-107" target="code">test_kv_editor.c</a>,
+        <a href="code:spinme/tests/kv/c/test_runtime_cfg.c:1-46" target="code">test_runtime_cfg.c</a>.
       </p>
     </li>
     <li>
       <p><span class="path">spinme/tests/log/c/</span>:
-        <a href="code:spinme/tests/log/c/test_log_accept.c:1-79" target="code"><span class="path">test_log_accept.c</span> (L1-L79)</a>,
-        <a href="code:spinme/tests/log/c/test_log_drain.c:1-105" target="code"><span class="path">test_log_drain.c</span> (L1-L105)</a>,
-        <a href="code:spinme/tests/log/c/test_log_init.c:1-59" target="code"><span class="path">test_log_init.c</span> (L1-L59)</a>,
-        <a href="code:spinme/tests/log/c/test_log_rings.c:1-365" target="code"><span class="path">test_log_rings.c</span> (L1-L365)</a>,
+        <a href="code:spinme/tests/log/c/test_log_accept.c:1-79" target="code">test_log_accept.c</a>,
+        <a href="code:spinme/tests/log/c/test_log_drain.c:1-105" target="code">test_log_drain.c</a>,
+        <a href="code:spinme/tests/log/c/test_log_init.c:1-59" target="code">test_log_init.c</a>,
+        <a href="code:spinme/tests/log/c/test_log_rings.c:1-365" target="code">test_log_rings.c</a>.
       </p>
     </li>
     <li>
       <p><span class="path">spinme/tests/net/c/</span>:
-        <a href="code:spinme/tests/net/c/test_http_actor.c:1-56" target="code"><span class="path">test_http_actor.c</span> (L1-L56)</a>,
-        <a href="code:spinme/tests/net/c/test_mpd_net.c:1-272" target="code"><span class="path">test_mpd_net.c</span> (L1-L272)</a>,
-        <a href="code:spinme/tests/net/c/test_net_events.c:1-169" target="code"><span class="path">test_net_events.c</span> (L1-L169)</a>,
-        <a href="code:spinme/tests/net/c/test_net_http_event.c:1-197" target="code"><span class="path">test_net_http_event.c</span> (L1-L197)</a>,
-        <a href="code:spinme/tests/net/c/test_net_kv_http.c:1-74" target="code"><span class="path">test_net_kv_http.c</span> (L1-L74)</a>,
-        <a href="code:spinme/tests/net/c/test_net_mpd.c:1-85" target="code"><span class="path">test_net_mpd.c</span> (L1-L85)</a>,
-        <a href="code:spinme/tests/net/c/test_net_sntp.c:1-33" target="code"><span class="path">test_net_sntp.c</span> (L1-L33)</a>,
+        <a href="code:spinme/tests/net/c/test_http_actor.c:1-56" target="code">test_http_actor.c</a>,
+        <a href="code:spinme/tests/net/c/test_mpd_net.c:1-272" target="code">test_mpd_net.c</a>,
+        <a href="code:spinme/tests/net/c/test_net_events.c:1-169" target="code">test_net_events.c</a>,
+        <a href="code:spinme/tests/net/c/test_net_http_event.c:1-197" target="code">test_net_http_event.c</a>,
+        <a href="code:spinme/tests/net/c/test_net_kv_http.c:1-74" target="code">test_net_kv_http.c</a>,
+        <a href="code:spinme/tests/net/c/test_net_mpd.c:1-85" target="code">test_net_mpd.c</a>,
+        <a href="code:spinme/tests/net/c/test_net_sntp.c:1-33" target="code">test_net_sntp.c</a>.
       </p>
     </li>
     <li>
       <p><span class="path">spinme/tests/ondevice/</span>:
-        <a href="code:spinme/tests/ondevice/README.md:1-53" target="code"><span class="path">README.md</span> (L1-L53)</a>,
-        <a href="code:spinme/tests/ondevice/run_suite.sh:1-6" target="code"><span class="path">run_suite.sh</span> (L1-L6)</a>,
-        <a href="code:spinme/tests/ondevice/run_test.sh:1-75" target="code"><span class="path">run_test.sh</span> (L1-L75)</a>,
+        <a href="code:spinme/tests/ondevice/README.md:1-53" target="code">README.md</a>,
+        <a href="code:spinme/tests/ondevice/run_suite.sh:1-6" target="code">run_suite.sh</a>,
+        <a href="code:spinme/tests/ondevice/run_test.sh:1-75" target="code">run_test.sh</a>.
       </p>
     </li>
     <li>
       <p><span class="path">spinme/tests/shapes/c/</span>:
-        <a href="code:spinme/tests/shapes/c/test_shape_draw.c:1-194" target="code"><span class="path">test_shape_draw.c</span> (L1-L194)</a>,
-        <a href="code:spinme/tests/shapes/c/test_shape_l2r.c:1-78" target="code"><span class="path">test_shape_l2r.c</span> (L1-L78)</a>,
-        <a href="code:spinme/tests/shapes/c/test_shape_recolor.c:1-87" target="code"><span class="path">test_shape_recolor.c</span> (L1-L87)</a>,
-        <a href="code:spinme/tests/shapes/c/test_shape_swap.c:1-104" target="code"><span class="path">test_shape_swap.c</span> (L1-L104)</a>,
-        <a href="code:spinme/tests/shapes/c/test_shape_t2b.c:1-97" target="code"><span class="path">test_shape_t2b.c</span> (L1-L97)</a>,
-        <a href="code:spinme/tests/shapes/c/test_text.c:1-74" target="code"><span class="path">test_text.c</span> (L1-L74)</a>,
-        <a href="code:spinme/tests/shapes/c/test_uilayout.c:1-81" target="code"><span class="path">test_uilayout.c</span> (L1-L81)</a>,
-        <a href="code:spinme/tests/shapes/c/test_viewport.c:1-83" target="code"><span class="path">test_viewport.c</span> (L1-L83)</a>,
+        <a href="code:spinme/tests/shapes/c/test_shape_draw.c:1-194" target="code">test_shape_draw.c</a>,
+        <a href="code:spinme/tests/shapes/c/test_shape_l2r.c:1-78" target="code">test_shape_l2r.c</a>,
+        <a href="code:spinme/tests/shapes/c/test_shape_recolor.c:1-87" target="code">test_shape_recolor.c</a>,
+        <a href="code:spinme/tests/shapes/c/test_shape_swap.c:1-104" target="code">test_shape_swap.c</a>,
+        <a href="code:spinme/tests/shapes/c/test_shape_t2b.c:1-97" target="code">test_shape_t2b.c</a>,
+        <a href="code:spinme/tests/shapes/c/test_text.c:1-74" target="code">test_text.c</a>,
+        <a href="code:spinme/tests/shapes/c/test_uilayout.c:1-81" target="code">test_uilayout.c</a>,
+        <a href="code:spinme/tests/shapes/c/test_viewport.c:1-83" target="code">test_viewport.c</a>.
       </p>
     </li>
     <li>
       <p><span class="path">spinme/tests/shapes/py/</span>:
-        <a href="code:spinme/tests/shapes/py/test_app_follow.py:1-311" target="code"><span class="path">test_app_follow.py</span> (L1-L311)</a>,
-        <a href="code:spinme/tests/shapes/py/test_app_title.py:1-167" target="code"><span class="path">test_app_title.py</span> (L1-L167)</a>,
-        <a href="code:spinme/tests/shapes/py/test_bitmap_shape.py:1-113" target="code"><span class="path">test_bitmap_shape.py</span> (L1-L113)</a>,
-        <a href="code:spinme/tests/shapes/py/test_compose.py:1-230" target="code"><span class="path">test_compose.py</span> (L1-L230)</a>,
-        <a href="code:spinme/tests/shapes/py/test_dirty.py:1-249" target="code"><span class="path">test_dirty.py</span> (L1-L249)</a>,
-        <a href="code:spinme/tests/shapes/py/test_dispatch_packing.py:1-165" target="code"><span class="path">test_dispatch_packing.py</span> (L1-L165)</a>,
-        <a href="code:spinme/tests/shapes/py/test_emitters.py:1-273" target="code"><span class="path">test_emitters.py</span> (L1-L273)</a>,
-        <a href="code:spinme/tests/shapes/py/test_glyph_bin.py:1-205" target="code"><span class="path">test_glyph_bin.py</span> (L1-L205)</a>,
-        <a href="code:spinme/tests/shapes/py/test_l2r_shape.py:1-208" target="code"><span class="path">test_l2r_shape.py</span> (L1-L208)</a>,
-        <a href="code:spinme/tests/shapes/py/test_pack66.py:1-52" target="code"><span class="path">test_pack66.py</span> (L1-L52)</a>,
-        <a href="code:spinme/tests/shapes/py/test_paint.py:1-321" target="code"><span class="path">test_paint.py</span> (L1-L321)</a>,
-        <a href="code:spinme/tests/shapes/py/test_recolor_shape.py:1-233" target="code"><span class="path">test_recolor_shape.py</span> (L1-L233)</a>,
-        <a href="code:spinme/tests/shapes/py/test_shape_dispatch.py:1-284" target="code"><span class="path">test_shape_dispatch.py</span> (L1-L284)</a>,
-        <a href="code:spinme/tests/shapes/py/test_swap_shape.py:1-225" target="code"><span class="path">test_swap_shape.py</span> (L1-L225)</a>,
-        <a href="code:spinme/tests/shapes/py/test_t2b_shape.py:1-235" target="code"><span class="path">test_t2b_shape.py</span> (L1-L235)</a>,
-        <a href="code:spinme/tests/shapes/py/test_viewport_shape.py:1-173" target="code"><span class="path">test_viewport_shape.py</span> (L1-L173)</a>,
-        <a href="code:spinme/tests/shapes/py/test_xy_shape.py:1-277" target="code"><span class="path">test_xy_shape.py</span> (L1-L277)</a>,
+        <a href="code:spinme/tests/shapes/py/test_shapepack_mem.py:1-100" target="code">test_shapepack_mem.py (L1-L100)</a>,
+        <a href="code:spinme/tests/shapes/py/test_app_follow.py:1-311" target="code">test_app_follow.py</a>,
+        <a href="code:spinme/tests/shapes/py/test_app_title.py:1-167" target="code">test_app_title.py</a>,
+        <a href="code:spinme/tests/shapes/py/test_bitmap_shape.py:1-113" target="code">test_bitmap_shape.py</a>,
+        <a href="code:spinme/tests/shapes/py/test_compose.py:1-230" target="code">test_compose.py</a>,
+        <a href="code:spinme/tests/shapes/py/test_dirty.py:1-249" target="code">test_dirty.py</a>,
+        <a href="code:spinme/tests/shapes/py/test_dispatch_packing.py:1-165" target="code">test_dispatch_packing.py</a>,
+        <a href="code:spinme/tests/shapes/py/test_emitters.py:1-273" target="code">test_emitters.py</a>,
+        <a href="code:spinme/tests/shapes/py/test_glyph_bin.py:1-205" target="code">test_glyph_bin.py</a>,
+        <a href="code:spinme/tests/shapes/py/test_l2r_shape.py:1-208" target="code">test_l2r_shape.py</a>,
+        <a href="code:spinme/tests/shapes/py/test_pack66.py:1-52" target="code">test_pack66.py</a>,
+        <a href="code:spinme/tests/shapes/py/test_paint.py:1-321" target="code">test_paint.py</a>,
+        <a href="code:spinme/tests/shapes/py/test_recolor_shape.py:1-233" target="code">test_recolor_shape.py</a>,
+        <a href="code:spinme/tests/shapes/py/test_shape_dispatch.py:1-284" target="code">test_shape_dispatch.py</a>,
+        <a href="code:spinme/tests/shapes/py/test_swap_shape.py:1-225" target="code">test_swap_shape.py</a>,
+        <a href="code:spinme/tests/shapes/py/test_t2b_shape.py:1-235" target="code">test_t2b_shape.py</a>,
+        <a href="code:spinme/tests/shapes/py/test_viewport_shape.py:1-173" target="code">test_viewport_shape.py</a>,
+        <a href="code:spinme/tests/shapes/py/test_xy_shape.py:1-277" target="code">test_xy_shape.py</a>.
       </p>
     </li>
     <li>
       <p><span class="path">spinme/tests/taskevent/py/</span>:
-        <a href="code:spinme/tests/taskevent/py/test_taskevent.py:1-85" target="code"><span class="path">test_taskevent.py</span> (L1-L85)</a>,
+        <a href="code:spinme/tests/taskevent/py/test_taskevent.py:1-85" target="code">test_taskevent.py</a>.
       </p>
     </li>
     <li>
       <p><span class="path">spinme/tests/ui/c/</span>:
-        <a href="code:spinme/tests/ui/c/test_badness_music_paint.c:1-211" target="code"><span class="path">test_badness_music_paint.c</span> (L1-L211)</a>,
-        <a href="code:spinme/tests/ui/c/test_compose_timed.c:1-279" target="code"><span class="path">test_compose_timed.c</span> (L1-L279)</a>,
-        <a href="code:spinme/tests/ui/c/test_disi_glyphs_full.c:1-442" target="code"><span class="path">test_disi_glyphs_full.c</span> (L1-L442)</a>,
-        <a href="code:spinme/tests/ui/c/test_follow_chrome.c:1-73" target="code"><span class="path">test_follow_chrome.c</span> (L1-L73)</a>,
-        <a href="code:spinme/tests/ui/c/test_screenshots.c:1-230" target="code"><span class="path">test_screenshots.c</span> (L1-L230)</a>,
-        <a href="code:spinme/tests/ui/c/test_xy_timed_redraw.c:1-325" target="code"><span class="path">test_xy_timed_redraw.c</span> (L1-L325)</a>,
-        <a href="code:spinme/tests/ui/c/uitest_example.spec:1-7" target="code"><span class="path">uitest_example.spec</span> (L1-L7)</a>,
+        <a href="code:spinme/tests/ui/c/test_badness_music_paint.c:1-211" target="code">test_badness_music_paint.c</a>,
+        <a href="code:spinme/tests/ui/c/test_compose_timed.c:1-279" target="code">test_compose_timed.c</a>,
+        <a href="code:spinme/tests/ui/c/test_disi_glyphs_full.c:1-442" target="code">test_disi_glyphs_full.c</a>,
+        <a href="code:spinme/tests/ui/c/test_follow_chrome.c:1-73" target="code">test_follow_chrome.c</a>,
+        <a href="code:spinme/tests/ui/c/test_screenshots.c:1-230" target="code">test_screenshots.c</a>,
+        <a href="code:spinme/tests/ui/c/test_xy_timed_redraw.c:1-325" target="code">test_xy_timed_redraw.c</a>,
+        <a href="code:spinme/tests/ui/c/uitest_example.spec:1-7" target="code">uitest_example.spec</a>.
       </p>
     </li>
     <li>
       <p><span class="path">spinme/tests/ui/py/</span>:
-        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-1e17a0bba381598b3b00326d3bcf7033a2939aa1e1326d0d0024ea1596ed7059" target="code"><span class="path">__init__.py</span></a>,
-        <a href="code:spinme/tests/ui/py/client_for_test_driver.py:1-241" target="code"><span class="path">client_for_test_driver.py</span> (L1-L241)</a>,
-        <a href="code:spinme/tests/ui/py/conftest.py:1-33" target="code"><span class="path">conftest.py</span> (L1-L33)</a>,
-        <a href="code:spinme/tests/ui/py/test_compose_timed.py:1-70" target="code"><span class="path">test_compose_timed.py</span> (L1-L70)</a>,
-        <a href="code:spinme/tests/ui/py/test_title_clock_update.py:1-44" target="code"><span class="path">test_title_clock_update.py</span> (L1-L44)</a>,
-        <a href="code:spinme/tests/ui/py/test_xy_timed_redraw.py:1-51" target="code"><span class="path">test_xy_timed_redraw.py</span> (L1-L51)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-1e17a0bba381598b3b00326d3bcf7033a2939aa1e1326d0d0024ea1596ed7059" target="code">__init__.py</a>,
+        <a href="code:spinme/tests/ui/py/client_for_test_driver.py:1-241" target="code">client_for_test_driver.py</a>,
+        <a href="code:spinme/tests/ui/py/conftest.py:1-33" target="code">conftest.py</a>,
+        <a href="code:spinme/tests/ui/py/test_compose_timed.py:1-70" target="code">test_compose_timed.py</a>,
+        <a href="code:spinme/tests/ui/py/test_title_clock_update.py:1-44" target="code">test_title_clock_update.py</a>,
+        <a href="code:spinme/tests/ui/py/test_xy_timed_redraw.py:1-51" target="code">test_xy_timed_redraw.py</a>.
       </p>
     </li>
     <li>
       <p><span class="path">spinme/tests/uimk2/c/</span>:
-        <a href="code:spinme/tests/uimk2/c/test_arena.c:1-327" target="code"><span class="path">test_arena.c</span> (L1-L327)</a>,
-        <a href="code:spinme/tests/uimk2/c/test_bitmap.c:1-1324" target="code"><span class="path">test_bitmap.c</span> (L1-L1324)</a>,
-        <a href="code:spinme/tests/uimk2/c/test_blit.c:1-165" target="code"><span class="path">test_blit.c</span> (L1-L165)</a>,
-        <a href="code:spinme/tests/uimk2/c/test_event.c:1-441" target="code"><span class="path">test_event.c</span> (L1-L441)</a>,
-        <a href="code:spinme/tests/uimk2/c/test_host.c:1-623" target="code"><span class="path">test_host.c</span> (L1-L623)</a>,
-        <a href="code:spinme/tests/uimk2/c/test_integ.c:1-21" target="code"><span class="path">test_integ.c</span> (L1-L21)</a>,
-        <a href="code:spinme/tests/uimk2/c/test_line.c:1-402" target="code"><span class="path">test_line.c</span> (L1-L402)</a>,
-        <a href="code:spinme/tests/uimk2/c/test_measure.c:1-222" target="code"><span class="path">test_measure.c</span> (L1-L222)</a>,
-        <a href="code:spinme/tests/uimk2/c/test_zlist.c:1-523" target="code"><span class="path">test_zlist.c</span> (L1-L523)</a>,
+        <a href="code:spinme/tests/uimk2/c/test_arena.c:1-327" target="code">test_arena.c</a>,
+        <a href="code:spinme/tests/uimk2/c/test_bitmap.c:1-1324" target="code">test_bitmap.c</a>,
+        <a href="code:spinme/tests/uimk2/c/test_blit.c:1-165" target="code">test_blit.c</a>,
+        <a href="code:spinme/tests/uimk2/c/test_event.c:1-441" target="code">test_event.c</a>,
+        <a href="code:spinme/tests/uimk2/c/test_host.c:1-623" target="code">test_host.c</a>,
+        <a href="code:spinme/tests/uimk2/c/test_integ.c:1-21" target="code">test_integ.c</a>,
+        <a href="code:spinme/tests/uimk2/c/test_line.c:1-402" target="code">test_line.c</a>,
+        <a href="code:spinme/tests/uimk2/c/test_measure.c:1-222" target="code">test_measure.c</a>,
+        <a href="code:spinme/tests/uimk2/c/test_zlist.c:1-523" target="code">test_zlist.c</a>.
       </p>
     </li>
     <li>
       <p><span class="path">spinme/tests/uimk2/py/</span>:
-        <a href="code:spinme/tests/uimk2/py/test_gen_glyphs.py:1-147" target="code"><span class="path">test_gen_glyphs.py</span> (L1-L147)</a>,
+        <a href="code:spinme/tests/uimk2/py/test_gen_glyphs.py:1-147" target="code">test_gen_glyphs.py</a>.
       </p>
     </li>
     <li>
       <p>Build wiring:
-        <a href="code:spinme/Makefile:1-148" target="code"><span class="path">spinme/Makefile</span> (L1-L148)</a>,
-        <a href="code:spinme/host/Makefile:1-443" target="code"><span class="path">spinme/host/Makefile</span> (L1-L443)</a>,
-        <a href="code:spinme/host/pytest.ini:1-6" target="code"><span class="path">spinme/host/pytest.ini</span> (L1-L6)</a>,
-        <a href="code:spinme/uimk2/Makefile:1-113" target="code"><span class="path">spinme/uimk2/Makefile</span> (L1-L113)</a>,
+        <a href="code:spinme/Makefile:1-151" target="code">spinme/Makefile (L1-L151)</a>,
+        <a href="code:spinme/host/Makefile:1-443" target="code">spinme/host/Makefile (L1-L443)</a>,
+        <a href="code:spinme/host/pytest.ini:1-6" target="code">spinme/host/pytest.ini (L1-L6)</a>,
+        <a href="code:spinme/uimk2/Makefile:1-113" target="code">spinme/uimk2/Makefile (L1-L113)</a>.
         Pytest uses <code>--import-mode=importlib</code> because a directory named
         <span class="path">py</span> collides with the installed <code>py</code> module.</p>
     </li>
   </ol>
   <div class="tier-must">
     <h3>Must review</h3>
-    <p>Moved tests keep their checks. Path calculations inside moved Python tests
-      point back at <span class="path">spinme/shapes</span>, <span class="path">spinme/host</span>,
-      and <span class="path">spinme/uimk2</span>. Host C tests are found through VPATH.</p>
+    <p>Moved tests keep their checks.
+      <a href="code:spinme/tests/shapes/py/test_shapepack_mem.py:1-100" target="code">test_shapepack_mem.py</a>
+      locks the shapepack end rule and the static-root trace.
+      Seven Python tests assert that <span class="path">spinme/host/tests</span>
+      exists, and that directory no longer exists.</p>
   </div>
-  <div class="tier-skim"><h3>Should skim</h3><p>Documentation references updated to <span class="path">spinme/tests/</span>.</p></div>
+  <div class="tier-skim"><h3>Should skim</h3><p>Path calculations inside moved Python tests.</p></div>
   <div class="tier-skip"><h3>Can skip</h3><p>Pure renames whose file contents are unchanged.</p></div>
   <h3>Tests</h3>
   <p>From <span class="path">spinme/</span>: <code>make test</code>.
-    UI pytest: <code>.venv/bin/pytest -q -c pytest.ini ../tests/ui/py</code> from <span class="path">spinme/host/</span>.</p>
+    New shapepack and memory tests:
+    <a href="code:spinme/tests/shapes/py/test_shapepack_mem.py:28-96" target="code">test_shapepack_mem.py (L28-L96)</a>.</p>
 
 </body>
 </html>

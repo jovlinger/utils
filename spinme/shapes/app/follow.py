@@ -14,7 +14,8 @@ Name mangling (1:1 with product glass, not a library tag):
 
 Application layer: 10 follow slots as XYShape (paint 2b) wrapping
 ContentShape children (bake 2a). TITLE nest is TitleCompose. ZONE is
-META T2B; ARTIST/ALBUM are empty holes. Not registered on Shape.
+META T2B; ARTIST/ALBUM are empty holes. FollowChrome is application UI,
+so it has no shape tag and no case in the generated shape switches.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from typing import ClassVar, List, Optional, Tuple
 from ..bitmap import BitMapShape
 from ..constants import TA_SHAPE_MAX
 from ..l2r import TA_PACK_TAG_3x10, L2RShape, shapepack_encode
+from ..mem import TA_XY_ROOT_LIST_IDX, bind_static_root_list, collect_xy_roots
 from ..pack66 import pack66_rgba
 from ..paint import PaintPush, paint
 from ..shape import ContentShape, Shape, require_content_child
@@ -455,12 +457,21 @@ class FollowChrome:
         self._sync_xy()
 
     def bind_table(self) -> None:
-        """Publish table slots into the 10-bit IR Shape table."""
+        """Publish table slots into the 10-bit IR Shape table.
+
+        Also stores the 10 XYShape indexes as a shapepack on static root
+        TA_XY_ROOT_LIST_IDX (63), so collect_xy_roots reaches them by
+        tracing from static roots with idx < 64.
+        """
         i: int
         sh: Optional[Shape]
         for i, sh in enumerate(self.table):
             if sh is not None:
                 Shape.bind_slot(i, sh)
+        bind_static_root_list(
+            TA_XY_ROOT_LIST_IDX,
+            [int(self.xy_idx[i]) for i in range(int(self.n))],
+        )
 
     def wire(self) -> None:
         """TITLE nest + XY child_idx / x,y from place arrays."""
@@ -473,11 +484,19 @@ class FollowChrome:
         self._sync_xy()
 
     def xy_roots(self) -> List[XYShape]:
-        """Paint 2b roots in z-order (low index = farthest)."""
+        """Paint 2b roots in z-order (low index = farthest).
+
+        The indexes come from collect_xy_roots: a recursive trace from the
+        static roots whose table index is below 64. Static root 63 holds
+        this chrome's XYShape indexes as a shapepack. This is not a scan
+        of every table slot for the XYShape tag.
+        C twin: ir_collect_xy_roots, used by FollowChrome_paint.
+        """
+        self.bind_table()
         out: List[XYShape] = []
-        i: int
-        for i in range(int(self.n)):
-            xy_obj: Optional[Shape] = self.table[int(self.xy_idx[i])]
+        idx: int
+        for idx in collect_xy_roots():
+            xy_obj: Optional[Shape] = self.table[idx] if idx < len(self.table) else None
             if isinstance(xy_obj, XYShape):
                 out.append(xy_obj)
         return out

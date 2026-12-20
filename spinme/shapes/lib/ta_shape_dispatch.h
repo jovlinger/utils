@@ -71,6 +71,25 @@ void ir_pack_clear_dirty(const uint32_t *pack);
 void ir_shape_table_bind(void **slots);
 void *ir_shape_at(unsigned idx);
 
+/* Static GC roots are table indexes with idx < 64.
+ * Python twin: shapes/mem.py. */
+#define IR_GC_ROOT_LIMIT 64u
+#define IR_XY_ROOT_LIST_IDX 63u
+
+/* Store shape indexes as a shapepack on static root root_idx.
+ * Python twin: bind_static_root_list. 0 or -1. */
+int ir_bind_static_root_list(unsigned root_idx, const unsigned *idxs, unsigned n);
+
+void ir_clear_static_root_lists(void);
+
+/* Shapepack unpack. Ends after the word whose last index is 0.
+ * Python twin: shapepack_unpack. */
+unsigned ir_shapepack_unpack(const uint32_t *pack, unsigned *out, unsigned cap);
+
+/* XYShape indexes reached by recursive trace from static roots idx < 64.
+ * Python twin: collect_xy_roots. Returns the count written to out. */
+unsigned ir_collect_xy_roots(unsigned *out, unsigned cap);
+
 void ta_shape_update(void *self, uint32_t time_millis);
 void ta_shape_draw(void *self);
 int ta_shape_dirty(void *self);

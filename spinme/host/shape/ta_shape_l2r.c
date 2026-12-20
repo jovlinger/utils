@@ -95,6 +95,66 @@ size_t ta_shapepack_decode_word(uint32_t word, unsigned *idxs, size_t max) {
     return n;
 }
 
+static void shapepack_word_layout(uint32_t word, unsigned *bpi, unsigned *ipw) {
+    unsigned tag = (word >> 30) & 3u;
+
+    if (tag == 3u) {
+        *bpi = 10u;
+        *ipw = 3u;
+    } else if (tag == 2u) {
+        *bpi = 7u;
+        *ipw = 4u;
+    } else if (tag == 1u) {
+        *bpi = 6u;
+        *ipw = 5u;
+    } else {
+        *bpi = 5u;
+        *ipw = 6u;
+    }
+}
+
+int ta_shapepack_word_ends(uint32_t word) {
+    unsigned bpi;
+    unsigned ipw;
+    unsigned mask;
+    unsigned last;
+
+    shapepack_word_layout(word, &bpi, &ipw);
+    mask = (1u << bpi) - 1u;
+    /* Only the last index in the word decides the end of the list. */
+    last = (word >> ((ipw - 1u) * bpi)) & mask;
+    return last == TA_SHAPEPACK_END;
+}
+
+size_t ta_shapepack_unpack(const uint32_t *pack, unsigned *out, size_t cap) {
+    size_t n = 0;
+    size_t wi;
+
+    if (pack == NULL || out == NULL) {
+        return 0;
+    }
+    for (wi = 0;; wi++) {
+        unsigned bpi;
+        unsigned ipw;
+        unsigned slot;
+        unsigned mask;
+        uint32_t word = pack[wi];
+
+        shapepack_word_layout(word, &bpi, &ipw);
+        mask = (1u << bpi) - 1u;
+        for (slot = 0; slot < ipw; slot++) {
+            unsigned idx = (word >> (slot * bpi)) & mask;
+            if (idx != TA_SHAPEPACK_END && n < cap) {
+                out[n++] = idx;
+            }
+        }
+        if (ta_shapepack_word_ends(word)) {
+            break;
+        }
+    }
+    return n;
+}
+
 int ta_shape_l2r_compute_size(ta_shape_l2r_t *l2r) {
     size_t i;
     size_t wi;
@@ -109,9 +169,6 @@ int ta_shape_l2r_compute_size(ta_shape_l2r_t *l2r) {
     wi = 0;
     for (;;) {
         size_t got = ta_shapepack_decode_word(l2r->pack[wi], tmp, 8);
-        if (got == 0) {
-            break;
-        }
         for (i = 0; i < got; i++) {
             ta_shape_bitmap_t *ch;
             int kern = 0;
@@ -132,6 +189,10 @@ int ta_shape_l2r_compute_size(ta_shape_l2r_t *l2r) {
             }
             wsum += kern;
             item++;
+        }
+        /* End when the last index in this word is 0. */
+        if (ta_shapepack_word_ends(l2r->pack[wi])) {
+            break;
         }
         wi++;
     }

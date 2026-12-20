@@ -31,7 +31,12 @@ from .constants import (
     TA_SHAPE_TAG_L2R,
     TA_SHAPE_TAG_T2B,
 )
-from .l2r import TA_SHAPEPACK_END, shapepack_decode_word
+from .shapepack import (
+    TA_SHAPEPACK_END,
+    shapepack_unpack,
+    shapepack_word_ends,
+    shapepack_word_slots,
+)
 from .shape import (
     ContentShape,
     Shape,
@@ -71,7 +76,8 @@ def t2b_isqrt(n: int) -> int:
 class T2BShape(ContentShape):
     """Python IR top-to-bottom stack. C: T2BShape_struct / ta_shape_t2b_t.
 
-    pack is zero-terminated shapepack words; kernings is signed int8 per
+    pack is a shapepack of child shape indexes, ending in the word whose
+    last index is 0; kernings is signed int8 per
     unpacked item. Slot identity is a 10-bit idx into TA_SHAPE_MAX /
     TA_SD_SLOTS, not a PyObject.
     """
@@ -129,20 +135,11 @@ class T2BShape(ContentShape):
         )
 
     def packed_idxs(self) -> List[int]:
-        """Unpacked child idxs from pack (excludes terminator zeros)."""
-        out: List[int] = []
-        if self.pack is None:
-            return out
-        wi: int
-        for wi in range(len(self.pack)):
-            got: List[int] = shapepack_decode_word(self.pack[wi], 8)
-            if len(got) == 0:
-                break
-            v: int
-            for v in got:
-                if v != TA_SHAPEPACK_END:
-                    out.append(v)
-        return out
+        """Child shape indexes from pack, via shapepack_unpack.
+
+        C twin: ta_shapepack_unpack. Stops at the word whose last index is 0.
+        """
+        return shapepack_unpack(self.pack)
 
     def check_content_children(self, table: Mapping[int, object]) -> None:
         """Type-check packed idxs. Raises TypeError if any child is XYShape."""
@@ -185,15 +182,11 @@ class T2BShape(ContentShape):
         wmax: int = 0
         hsum: int = 0
         item: int = 0
-        wi: int = 0
-        while True:
-            if wi >= len(self.pack):
-                return -1
-            got: List[int] = shapepack_decode_word(self.pack[wi], 8)
-            if len(got) == 0:
-                break
+        ended: int = 0
+        wi: int
+        for wi in range(len(self.pack)):
             v: int
-            for v in got:
+            for v in shapepack_word_slots(self.pack[wi]):
                 if v == TA_SHAPEPACK_END:
                     continue
                 ch: Optional[_TaggedSizedChild] = table.get(v)
@@ -214,7 +207,11 @@ class T2BShape(ContentShape):
                     kern = int(self.kernings[item])
                 hsum += kern
                 item += 1
-            wi += 1
+            if shapepack_word_ends(self.pack[wi]):
+                ended = 1
+                break
+        if not ended:
+            return -1
         self.w = 0 if wmax < 0 else wmax
         self.h = 0 if hsum < 0 else hsum
         return 0
