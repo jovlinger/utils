@@ -187,23 +187,23 @@
       <tr><th>Level</th><th>Python</th><th>C</th><th>What the pair stores</th></tr>
     </thead>
     <tbody>
-      <tr><td>1</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-1338966a4b1c5340d8a7e21748e28c522dda70e9126054ec629a6c301dc3e8b3R1-R64" target="code">spinme/shapes/pack66.py</a></td><td><a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_uilayout.h#L22-L45" target="code">ta_pack66_t</a>, <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-1807c8b3724f4aa08dac985848a612da679dcbd6db0baaa9d83c1c47e1265b98R1-R17" target="code">ir_pack66.h</a></td><td>One pixel: R6 | G6&lt;&lt;8 | B6&lt;&lt;16 | A2&lt;&lt;24.</td></tr>
-      <tr><td>2</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-e66a89b66c32eacbf3986b3a4f2c2219266ea5b94d0cc10368bf1fc33f490296R1-R37" target="code">spinme/shapes/constants.py</a>, <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-b0bb4c383714e45cd99941f9c2eadce485bc4f3bf02417f16ce19735b7ab22b2R171-R192" target="code">Shape._slots</a></td><td><a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_uilayout.h#L19" target="code">TA_SHAPE_MAX</a>, <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-9d8a074bb5b87e8323dcb428a46c6e9a31bd167103e157374d4f4d6c586e8a9fR20-R33" target="code">ir_shape_table_bind / ir_shape_at</a></td><td>1024 shape slots named by a 10-bit index. Index 0 means empty.</td></tr>
-      <tr><td>3</td><td><a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/shapes/shapepack.py#L1-L188" target="code">spinme/shapes/shapepack.py</a></td><td><a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_shape_l2r.c#L35-L156" target="code">ta_shapepack_encode / ta_shapepack_unpack</a>, <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-9d8a074bb5b87e8323dcb428a46c6e9a31bd167103e157374d4f4d6c586e8a9fR148-R179" target="code">ir_shapepack_unpack</a></td><td>List of shape indexes packed into 32-bit words.</td></tr>
-      <tr><td>4</td><td><a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/shapes/mem.py#L1-L151" target="code">spinme/shapes/mem.py</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-9d8a074bb5b87e8323dcb428a46c6e9a31bd167103e157374d4f4d6c586e8a9fR181-R323" target="code">ir_bind_static_root_list / ir_collect_xy_roots</a></td><td>Static roots below index 64, and recursive collection of XYShape roots.</td></tr>
+      <tr><td>1</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-1338966a4b1c5340d8a7e21748e28c522dda70e9126054ec629a6c301dc3e8b3R1-R64" target="code">spinme/shapes/pack66.py</a></td><td><a href="https://github.com/jovlinger/utils/blob/8dcf49f238e3e01bc0848274198d6c133eb27c78/spinme/host/shape/ta_uilayout.h#L22-L45" target="code">ta_pack66_t</a>, <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-1807c8b3724f4aa08dac985848a612da679dcbd6db0baaa9d83c1c47e1265b98R1-R17" target="code">ir_pack66.h</a></td><td>One pixel: R6 | G6&lt;&lt;8 | B6&lt;&lt;16 | A2&lt;&lt;24.</td></tr>
+      <tr><td>2</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-e66a89b66c32eacbf3986b3a4f2c2219266ea5b94d0cc10368bf1fc33f490296R1-R37" target="code">spinme/shapes/constants.py</a>, <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-b0bb4c383714e45cd99941f9c2eadce485bc4f3bf02417f16ce19735b7ab22b2R171-R192" target="code">Shape._slots</a></td><td><a href="https://github.com/jovlinger/utils/blob/8dcf49f238e3e01bc0848274198d6c133eb27c78/spinme/host/shape/ta_uilayout.h#L19" target="code">TA_SHAPE_MAX</a>, <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-9d8a074bb5b87e8323dcb428a46c6e9a31bd167103e157374d4f4d6c586e8a9fR20-R33" target="code">ir_shape_table_bind / ir_shape_at</a></td><td>1024 shape slots named by a 10-bit index. Index 0 means empty.</td></tr>
+      <tr><td>3</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-4385bb384d3e75547ba31719fd5fa40d3d4e6136fcbc52efa6330ac8c6d5ed6dR1-R188" target="code">spinme/shapes/shapepack.py</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-97cf1fdc2648fef51fe981ea255e7c6c681c7339df62735a6fc39013e72a6a56R35-R156" target="code">ta_shapepack_encode / ta_shapepack_unpack</a>, <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-9d8a074bb5b87e8323dcb428a46c6e9a31bd167103e157374d4f4d6c586e8a9fR148-R179" target="code">ir_shapepack_unpack</a></td><td>List of shape indexes packed into 32-bit words.</td></tr>
+      <tr><td>4</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-1036d428a970b63f54e39fe219b5ac3fb7afee2070264d78617ce723a75705adR1-R151" target="code">spinme/shapes/mem.py</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-9d8a074bb5b87e8323dcb428a46c6e9a31bd167103e157374d4f4d6c586e8a9fR181-R323" target="code">ir_bind_static_root_list / ir_collect_xy_roots</a></td><td>Static roots below index 64, and recursive collection of XYShape roots.</td></tr>
       <tr><td>5</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-b0bb4c383714e45cd99941f9c2eadce485bc4f3bf02417f16ce19735b7ab22b2R68-R76" target="code">Shape</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-ada53c4dc79778b8dce08aeabc7f7ad785615ef3ed1f8e2f4f7f9d6cf5a2178eR20-R31" target="code">Shape_struct</a></td><td>Common header: tag, dirty.</td></tr>
-      <tr><td>6</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-99dbbd319c14f016dd39a615a5b3470797fd621b968f4a8ae1d44c2b67577686R30-R69" target="code">BitMapShape</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-c735788394e68efc46faf9b86af8232ad2807b4684560dc3bd71ee52fcba0bd1R15-R27" target="code">BitMapShape_struct</a>, <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_uilayout.h#L74-L80" target="code">ta_shape_bitmap_t</a></td><td>tag, dirty, w, h, pixels.</td></tr>
-      <tr><td>6</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-59efb136f4abba9e3e992327f5d2d87f1a928c138827f45f8b5c10f8b60420b2R56-R91" target="code">GlyphMap, GlyphBin</a></td><td><a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_text.h#L13-L15" target="code">ta_glyph_map_t</a>, <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_glyph_bin.h#L15-L25" target="code">ta_glyph_bin_t</a></td><td>Glyph bitmaps in table indexes 1..95.</td></tr>
-      <tr><td>7</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-0db3145112f038c9df3cefcf379fb419284dd8b93e2ea6f79e26c45e8bde8345R62-R112" target="code">L2RShape</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-f8ee0567bc8ee6d8d29b1eacb37e26529ff754183a5e71755e9f7924a15809b7R15-R33" target="code">L2RShape_struct</a>, <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_shape_l2r.h#L27-L36" target="code">ta_shape_l2r_t</a></td><td>Horizontal row. Children are a shapepack in <code>pack</code>.</td></tr>
-      <tr><td>7</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-5806caf6e2dc876f0b3637e18106e351b69dd34da10de6e32091b8a5bb9a4f50R76-R130" target="code">T2BShape</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-a483a9bb5b17e589841ca87260fe3b3fc44e995ca1c8c28fbcefa1b9764736d2R15-R38" target="code">T2BShape_struct</a>, <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_shape_t2b.h#L25-L45" target="code">ta_shape_t2b_t</a></td><td>Vertical stack. Children are a shapepack in <code>pack</code>.</td></tr>
-      <tr><td>8</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-44203d7c24dc03b51e0ecb1771d509578467d586b02d2aa94c367e79a132bf13R58-R117" target="code">ViewportShape</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-d7be3751625cdfd1691a0fae326282afdfb9e82b4965d74c65da309085c3ed6bR21-R38" target="code">ViewportShape_struct</a>, <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_viewport.h#L16-L25" target="code">ta_shape_viewport_t</a></td><td>Window over one child index, with offsets.</td></tr>
-      <tr><td>8</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-f934bc6400f88fb44c10ae634aafef67ac7176d24a30d47ddb473a968040051eR53-R100" target="code">SwapShape</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-d764c5c027d2bc0beaaa9d33b9a1d5acdda05cb71b2ff8708f22fb341806d117R15-R31" target="code">SwapShape_struct</a>, <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_shape_swap.h#L20-L29" target="code">ta_shape_swap_t</a></td><td>Up to 8 child indexes; <code>active</code> selects one.</td></tr>
-      <tr><td>8</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-a090706999ce799ab7504d391c6db7bd7b12a151f3d32e1e469dd609e967d309R51-R105" target="code">RecolorShape</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-c64a09f0380d321bc1a0d5753bf060c9d7d228632ae7c723c6daecbf253b7ae0R15-R35" target="code">RecolorShape_struct</a>, <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_shape_recolor.h#L24-L37" target="code">ta_shape_recolor_t</a></td><td>One child index and from/to colors.</td></tr>
+      <tr><td>6</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-99dbbd319c14f016dd39a615a5b3470797fd621b968f4a8ae1d44c2b67577686R30-R69" target="code">BitMapShape</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-c735788394e68efc46faf9b86af8232ad2807b4684560dc3bd71ee52fcba0bd1R15-R27" target="code">BitMapShape_struct</a>, <a href="https://github.com/jovlinger/utils/blob/8dcf49f238e3e01bc0848274198d6c133eb27c78/spinme/host/shape/ta_uilayout.h#L74-L80" target="code">ta_shape_bitmap_t</a></td><td>tag, dirty, w, h, pixels.</td></tr>
+      <tr><td>6</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-59efb136f4abba9e3e992327f5d2d87f1a928c138827f45f8b5c10f8b60420b2R56-R91" target="code">GlyphMap, GlyphBin</a></td><td><a href="https://github.com/jovlinger/utils/blob/8dcf49f238e3e01bc0848274198d6c133eb27c78/spinme/host/shape/ta_text.h#L13-L15" target="code">ta_glyph_map_t</a>, <a href="https://github.com/jovlinger/utils/blob/8dcf49f238e3e01bc0848274198d6c133eb27c78/spinme/host/shape/ta_glyph_bin.h#L15-L25" target="code">ta_glyph_bin_t</a></td><td>Glyph bitmaps in table indexes 1..95.</td></tr>
+      <tr><td>7</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-0db3145112f038c9df3cefcf379fb419284dd8b93e2ea6f79e26c45e8bde8345R62-R112" target="code">L2RShape</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-f8ee0567bc8ee6d8d29b1eacb37e26529ff754183a5e71755e9f7924a15809b7R15-R33" target="code">L2RShape_struct</a>, <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-a67648dd4bf68791b3662dfc95bfe87a24551bea0b9f5d4598039002bd50f711R27-R36" target="code">ta_shape_l2r_t</a></td><td>Horizontal row. Children are a shapepack in <code>pack</code>.</td></tr>
+      <tr><td>7</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-5806caf6e2dc876f0b3637e18106e351b69dd34da10de6e32091b8a5bb9a4f50R76-R130" target="code">T2BShape</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-a483a9bb5b17e589841ca87260fe3b3fc44e995ca1c8c28fbcefa1b9764736d2R15-R38" target="code">T2BShape_struct</a>, <a href="https://github.com/jovlinger/utils/blob/8dcf49f238e3e01bc0848274198d6c133eb27c78/spinme/host/shape/ta_shape_t2b.h#L25-L45" target="code">ta_shape_t2b_t</a></td><td>Vertical stack. Children are a shapepack in <code>pack</code>.</td></tr>
+      <tr><td>8</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-44203d7c24dc03b51e0ecb1771d509578467d586b02d2aa94c367e79a132bf13R58-R117" target="code">ViewportShape</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-d7be3751625cdfd1691a0fae326282afdfb9e82b4965d74c65da309085c3ed6bR21-R38" target="code">ViewportShape_struct</a>, <a href="https://github.com/jovlinger/utils/blob/8dcf49f238e3e01bc0848274198d6c133eb27c78/spinme/host/shape/ta_viewport.h#L16-L25" target="code">ta_shape_viewport_t</a></td><td>Window over one child index, with offsets.</td></tr>
+      <tr><td>8</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-f934bc6400f88fb44c10ae634aafef67ac7176d24a30d47ddb473a968040051eR53-R100" target="code">SwapShape</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-d764c5c027d2bc0beaaa9d33b9a1d5acdda05cb71b2ff8708f22fb341806d117R15-R31" target="code">SwapShape_struct</a>, <a href="https://github.com/jovlinger/utils/blob/8dcf49f238e3e01bc0848274198d6c133eb27c78/spinme/host/shape/ta_shape_swap.h#L20-L29" target="code">ta_shape_swap_t</a></td><td>Up to 8 child indexes; <code>active</code> selects one.</td></tr>
+      <tr><td>8</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-a090706999ce799ab7504d391c6db7bd7b12a151f3d32e1e469dd609e967d309R51-R105" target="code">RecolorShape</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-c64a09f0380d321bc1a0d5753bf060c9d7d228632ae7c723c6daecbf253b7ae0R15-R35" target="code">RecolorShape_struct</a>, <a href="https://github.com/jovlinger/utils/blob/8dcf49f238e3e01bc0848274198d6c133eb27c78/spinme/host/shape/ta_shape_recolor.h#L24-L37" target="code">ta_shape_recolor_t</a></td><td>One child index and from/to colors.</td></tr>
       <tr><td>9</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-1444076fbe821d5b997f32ced222d5149867550d74a64112a5ab8dfa4a5a0505R45-R101" target="code">XYShape</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-f412eb8da4b84c3d06426d99c8ced0817cc3a811dab6ee9982a00b3750e6d265R15-R38" target="code">XYShape_struct</a></td><td>Panel position x, y and one ContentShape child.</td></tr>
       <tr><td>10</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-b0bb4c383714e45cd99941f9c2eadce485bc4f3bf02417f16ce19735b7ab22b2R195-R209" target="code">Shape.dispatch_update</a> and the other dispatch methods; <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-28b45543dc5054d74e3d470bff003310af5f5148f12e3de15961ef89902e3e2aR1-R40" target="code">emitters_c.py</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-ada53c4dc79778b8dce08aeabc7f7ad785615ef3ed1f8e2f4f7f9d6cf5a2178eR157-R201" target="code">Shape_update_dispatch</a>, <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-9d8a074bb5b87e8323dcb428a46c6e9a31bd167103e157374d4f4d6c586e8a9fR35-R70" target="code">ta_shape_update and wrappers</a></td><td>Switch on the tag byte of the shape struct.</td></tr>
       <tr><td>11</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-e465a4d2be8e4fda8185523111ae5172bba5f7052dd3ba1238f27e330e86f8f7R1-R53" target="code">spinme/shapes/paint.py</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-9d8a074bb5b87e8323dcb428a46c6e9a31bd167103e157374d4f4d6c586e8a9fR65-R70" target="code">ta_shape_paint</a></td><td>2a local bake, 2b XY screen, clear dirty.</td></tr>
       <tr><td>12</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-bd41bb95c405363744128dfada133a8c1b8cc949ef820b055dcf096d5294e53aR93-R126" target="code">TitleCompose</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-8d27416c65495caf8149d8ed879153641a40b0b372d45b835ecf77e32ce2a594R18-R33" target="code">TitleCompose_struct</a></td><td>Application TITLE nest: indexes 905, 904, 914.</td></tr>
-      <tr><td>12</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-ed0d7bdf8e06ef607d653c7690eb83892fd8c16760b9d3d8a865cc1516b93c45R226-R315" target="code">FollowChrome</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-20a384938f1a96facedf7712992c4ebac7ebd798d59ae9be6e3802f7eedde723R21-R52" target="code">FollowChrome_struct</a>, <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_follow_chrome.h#L28-L34" target="code">ta_follow_chrome_t</a></td><td>Application chrome: 10 XYShape indexes and their placement.</td></tr>
+      <tr><td>12</td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-ed0d7bdf8e06ef607d653c7690eb83892fd8c16760b9d3d8a865cc1516b93c45R226-R315" target="code">FollowChrome</a></td><td><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-20a384938f1a96facedf7712992c4ebac7ebd798d59ae9be6e3802f7eedde723R21-R52" target="code">FollowChrome_struct</a>, <a href="https://github.com/jovlinger/utils/blob/8dcf49f238e3e01bc0848274198d6c133eb27c78/spinme/host/shape/ta_follow_chrome.h#L28-L34" target="code">ta_follow_chrome_t</a></td><td>Application chrome: 10 XYShape indexes and their placement.</td></tr>
     </tbody>
   </table>
 
@@ -232,7 +232,7 @@
       <p><span class="path">spinme/host/shape/ta_uilayout.h</span> -- C pixel
         word <code>ta_pack66_t</code>. Context for the Python twin.</p>
       <p>Regions:
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_uilayout.h#L22-L45" target="code">pack66 word and functions (L22-L45)</a>.
+        <a href="https://github.com/jovlinger/utils/blob/8dcf49f238e3e01bc0848274198d6c133eb27c78/spinme/host/shape/ta_uilayout.h#L22-L45" target="code">pack66 word and functions (L22-L45)</a>.
       </p>
     </li>
     <li>
@@ -304,8 +304,8 @@
       <p><span class="path">spinme/host/shape/ta_uilayout.h</span> -- UILayout
         word stores a 10-bit shape index in bits 22-31. Context.</p>
       <p>Regions:
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_uilayout.h#L47-L68" target="code">UILayout word (L47-L68)</a>,
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_uilayout.h#L82-L84" target="code">ta_shape_table_set / ta_shape_table_get (L82-L84)</a>.
+        <a href="https://github.com/jovlinger/utils/blob/8dcf49f238e3e01bc0848274198d6c133eb27c78/spinme/host/shape/ta_uilayout.h#L47-L68" target="code">UILayout word (L47-L68)</a>,
+        <a href="https://github.com/jovlinger/utils/blob/8dcf49f238e3e01bc0848274198d6c133eb27c78/spinme/host/shape/ta_uilayout.h#L82-L84" target="code">ta_shape_table_set / ta_shape_table_get (L82-L84)</a>.
       </p>
     </li>
   </ol>
@@ -381,9 +381,9 @@ first index is in the lowest bits</pre>
         Read the module comment, then <code>shapepack_word_ends</code> and
         <code>shapepack_unpack</code>.</p>
       <p>Regions:
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/shapes/shapepack.py#L1-L34" target="code">word layout and end rule (L1-L34)</a>,
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/shapes/shapepack.py#L75-L104" target="code">shapepack_encode (L75-L104)</a>,
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/shapes/shapepack.py#L136-L188" target="code">shapepack_word_slots / shapepack_word_ends / shapepack_unpack (L136-L188)</a>.
+        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-4385bb384d3e75547ba31719fd5fa40d3d4e6136fcbc52efa6330ac8c6d5ed6dR1-R34" target="code">word layout and end rule (L1-L34)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-4385bb384d3e75547ba31719fd5fa40d3d4e6136fcbc52efa6330ac8c6d5ed6dR75-R104" target="code">shapepack_encode (L75-L104)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-4385bb384d3e75547ba31719fd5fa40d3d4e6136fcbc52efa6330ac8c6d5ed6dR136-R188" target="code">shapepack_word_slots / shapepack_word_ends / shapepack_unpack (L136-L188)</a>.
       </p>
     </li>
     <li>
@@ -392,17 +392,17 @@ first index is in the lowest bits</pre>
         <code>ta_shapepack_unpack</code>. L2R size calculation now stops when
         the last index in the word is 0.</p>
       <p>Regions:
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_shape_l2r.c#L35-L71" target="code">ta_shapepack_encode (L35-L71)</a>,
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_shape_l2r.c#L73-L96" target="code">ta_shapepack_decode_word (L73-L96)</a>,
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_shape_l2r.c#L116-L156" target="code">ta_shapepack_word_ends / ta_shapepack_unpack (L116-L156)</a>,
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_shape_l2r.c#L158-L202" target="code">ta_shape_l2r_compute_size (L158-L202)</a>.
+        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-97cf1fdc2648fef51fe981ea255e7c6c681c7339df62735a6fc39013e72a6a56R35-R71" target="code">ta_shapepack_encode (L35-L71)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-97cf1fdc2648fef51fe981ea255e7c6c681c7339df62735a6fc39013e72a6a56R73-R96" target="code">ta_shapepack_decode_word (L73-L96)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-97cf1fdc2648fef51fe981ea255e7c6c681c7339df62735a6fc39013e72a6a56R116-R156" target="code">ta_shapepack_word_ends / ta_shapepack_unpack (L116-L156)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-97cf1fdc2648fef51fe981ea255e7c6c681c7339df62735a6fc39013e72a6a56R158-R202" target="code">ta_shape_l2r_compute_size (L158-L202)</a>.
       </p>
     </li>
     <li>
       <p><span class="path">spinme/host/shape/ta_shape_l2r.h</span> --
         declares the two new C functions and names their Python twins.</p>
       <p>Regions:
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_shape_l2r.h#L17-L53" target="code">packing tags and shapepack declarations (L17-L53)</a>.
+        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-a67648dd4bf68791b3662dfc95bfe87a24551bea0b9f5d4598039002bd50f711R17-R53" target="code">packing tags and shapepack declarations (L17-L53)</a>.
       </p>
     </li>
     <li>
@@ -418,10 +418,10 @@ first index is in the lowest bits</pre>
         product walks of T2B and L2R shapepacks now end when the last index
         in the word is 0.</p>
       <p>Regions:
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_shape_t2b.c#L65-L116" target="code">ta_shape_t2b_compute_size (L65-L116)</a>,
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_draw_phase1.c#L100-L136" target="code">rebuild_l2r pack walk (L100-L136)</a>,
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_draw_phase1.c#L140-L176" target="code">bake_t2b_children pack walk (L140-L176)</a>,
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_draw_phase1.c#L195-L253" target="code">rebuild_t2b pack walk (L195-L253)</a>.
+        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-358daf8a8c2e65b2c4f82ed540cedfad7a6130f7629378c082e7ae8ebf12f8f7R65-R116" target="code">ta_shape_t2b_compute_size (L65-L116)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-90f2a1508b73b54b58d21b572947fb65c91469b369d0952cbc27b6fe440a332cR100-R136" target="code">rebuild_l2r pack walk (L100-L136)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-90f2a1508b73b54b58d21b572947fb65c91469b369d0952cbc27b6fe440a332cR140-R176" target="code">bake_t2b_children pack walk (L140-L176)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-90f2a1508b73b54b58d21b572947fb65c91469b369d0952cbc27b6fe440a332cR195-R253" target="code">rebuild_t2b pack walk (L195-L253)</a>.
       </p>
     </li>
     <li>
@@ -448,10 +448,10 @@ first index is in the lowest bits</pre>
   <div class="tier-must">
     <h3>Must review</h3>
     <ul>
-      <li><a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/shapes/shapepack.py#L154-L165" target="code">shapepack_word_ends (L154-L165)</a> checks only the last index.</li>
-      <li><a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_shape_l2r.c#L116-L127" target="code">ta_shapepack_word_ends (L116-L127)</a> is the C twin of that check.</li>
-      <li><a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/shapes/shapepack.py#L168-L188" target="code">shapepack_unpack (L168-L188)</a> and
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_shape_l2r.c#L129-L156" target="code">ta_shapepack_unpack (L129-L156)</a> skip zero indexes and stop after the ending word.</li>
+      <li><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-4385bb384d3e75547ba31719fd5fa40d3d4e6136fcbc52efa6330ac8c6d5ed6dR154-R165" target="code">shapepack_word_ends (L154-L165)</a> checks only the last index.</li>
+      <li><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-97cf1fdc2648fef51fe981ea255e7c6c681c7339df62735a6fc39013e72a6a56R116-R127" target="code">ta_shapepack_word_ends (L116-L127)</a> is the C twin of that check.</li>
+      <li><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-4385bb384d3e75547ba31719fd5fa40d3d4e6136fcbc52efa6330ac8c6d5ed6dR168-R188" target="code">shapepack_unpack (L168-L188)</a> and
+        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-97cf1fdc2648fef51fe981ea255e7c6c681c7339df62735a6fc39013e72a6a56R129-R156" target="code">ta_shapepack_unpack (L129-L156)</a> skip zero indexes and stop after the ending word.</li>
       <li>C walks that have no array length stop only at a word whose last index is 0. Encoded lists include the terminator word, so they stop.</li>
     </ul>
   </div>
@@ -459,7 +459,7 @@ first index is in the lowest bits</pre>
   <div class="tier-skip"><h3>Can skip</h3><p>Re-export of packing names from l2r.py for older imports.</p></div>
   <h3>Tests</h3>
   <p>Happy path:
-    <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/tests/shapes/py/test_shapepack_mem.py#L28-L60" target="code">ShapepackEndTests (L28-L60)</a>.
+    <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-92e9b0bb51f182eac86c6473b6249296c6628186b9bec28bdf89fc9d02b37c76R28-R60" target="code">ShapepackEndTests (L28-L60)</a>.
     It checks a partly filled word, a full word followed by a terminator,
     words after the end, and a zero before the last index.
     Existing C checks:
@@ -537,10 +537,10 @@ BitMapShape: no child</pre>
         XYShape indexes. Read the module comment, then
         <code>collect_xy_roots</code>.</p>
       <p>Regions:
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/shapes/mem.py#L1-L42" target="code">static roots and trace description (L1-L42)</a>,
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/shapes/mem.py#L59-L97" target="code">static root shapepacks (L59-L97)</a>,
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/shapes/mem.py#L100-L115" target="code">_children (L100-L115)</a>,
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/shapes/mem.py#L118-L151" target="code">collect_xy_roots (L118-L151)</a>.
+        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-1036d428a970b63f54e39fe219b5ac3fb7afee2070264d78617ce723a75705adR1-R42" target="code">static roots and trace description (L1-L42)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-1036d428a970b63f54e39fe219b5ac3fb7afee2070264d78617ce723a75705adR59-R97" target="code">static root shapepacks (L59-L97)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-1036d428a970b63f54e39fe219b5ac3fb7afee2070264d78617ce723a75705adR100-R115" target="code">_children (L100-L115)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-1036d428a970b63f54e39fe219b5ac3fb7afee2070264d78617ce723a75705adR118-R151" target="code">collect_xy_roots (L118-L151)</a>.
       </p>
     </li>
     <li>
@@ -565,8 +565,8 @@ BitMapShape: no child</pre>
       <p><span class="path">spinme/host/shape/ta_shape_draw.c</span> -- older
         tracing collector. Context for comparison with the static-root range.</p>
       <p>Regions:
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_shape_draw.c#L706-L723" target="code">mark_reachable (L706-L723)</a>,
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_shape_draw.c#L725-L779" target="code">ta_sd_gc (L725-L779)</a>.
+        <a href="https://github.com/jovlinger/utils/blob/8dcf49f238e3e01bc0848274198d6c133eb27c78/spinme/host/shape/ta_shape_draw.c#L706-L723" target="code">mark_reachable (L706-L723)</a>,
+        <a href="https://github.com/jovlinger/utils/blob/8dcf49f238e3e01bc0848274198d6c133eb27c78/spinme/host/shape/ta_shape_draw.c#L725-L779" target="code">ta_sd_gc (L725-L779)</a>.
       </p>
     </li>
     <li>
@@ -599,7 +599,7 @@ BitMapShape: no child</pre>
   <div class="tier-must">
     <h3>Must review</h3>
     <ul>
-      <li><a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/shapes/mem.py#L145-L151" target="code">roots 1..63 (L145-L151)</a> and
+      <li><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-1036d428a970b63f54e39fe219b5ac3fb7afee2070264d78617ce723a75705adR145-R151" target="code">roots 1..63 (L145-L151)</a> and
         <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-9d8a074bb5b87e8323dcb428a46c6e9a31bd167103e157374d4f4d6c586e8a9fR309-R317" target="code">C roots 1..63 (L309-L317)</a>: collection starts from static roots.</li>
       <li><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-9d8a074bb5b87e8323dcb428a46c6e9a31bd167103e157374d4f4d6c586e8a9fR181-R216" target="code">ir_bind_static_root_list (L181-L216)</a> rejects indexes outside 1..63 and appends a terminator word.</li>
       <li><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-9d8a074bb5b87e8323dcb428a46c6e9a31bd167103e157374d4f4d6c586e8a9fR252-R279" target="code">C packed child walk (L252-L279)</a> follows L2R and T2B children and stops when the last index in the word is 0.</li>
@@ -610,7 +610,7 @@ BitMapShape: no child</pre>
   <div class="tier-skip"><h3>Can skip</h3><p>Clearing helpers used by tests.</p></div>
   <h3>Tests</h3>
   <p>Happy path:
-    <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/tests/shapes/py/test_shapepack_mem.py#L63-L96" target="code">XYRootTraceTests (L63-L96)</a>.
+    <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-92e9b0bb51f182eac86c6473b6249296c6628186b9bec28bdf89fc9d02b37c76R63-R96" target="code">XYRootTraceTests (L63-L96)</a>.
     A shapepack on static root 63 reaches XYShapes at 921 and 920 in that
     order. An XYShape at 930 that no root reaches is not collected.
     Binding a list on index 64 is rejected.
@@ -734,9 +734,9 @@ BitMapShape: no child</pre>
     </li>
     <li>
       <p>C context:
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_uilayout.h#L74-L80" target="code">ta_shape_bitmap_t (L74-L80)</a>,
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_glyph_bin.h#L15-L29" target="code">ta_glyph_bin_t (L15-L29)</a>,
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/host/shape/ta_text.h#L13-L15" target="code">ta_glyph_map_t (L13-L15)</a>.
+        <a href="https://github.com/jovlinger/utils/blob/8dcf49f238e3e01bc0848274198d6c133eb27c78/spinme/host/shape/ta_uilayout.h#L74-L80" target="code">ta_shape_bitmap_t (L74-L80)</a>,
+        <a href="https://github.com/jovlinger/utils/blob/8dcf49f238e3e01bc0848274198d6c133eb27c78/spinme/host/shape/ta_glyph_bin.h#L15-L29" target="code">ta_glyph_bin_t (L15-L29)</a>,
+        <a href="https://github.com/jovlinger/utils/blob/8dcf49f238e3e01bc0848274198d6c133eb27c78/spinme/host/shape/ta_text.h#L13-L15" target="code">ta_glyph_map_t (L13-L15)</a>.
       </p>
     </li>
   </ol>
@@ -1369,7 +1369,7 @@ BitMapShape: no child</pre>
     </li>
     <li>
       <p><span class="path">spinme/tests/shapes/py/</span>:
-        <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/tests/shapes/py/test_shapepack_mem.py#L1-L100" target="code">test_shapepack_mem.py (L1-L100)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-92e9b0bb51f182eac86c6473b6249296c6628186b9bec28bdf89fc9d02b37c76R1-R100" target="code">test_shapepack_mem.py (L1-L100)</a>,
         <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-baf70e08c1ed36b1947144b4a963e93463082a7570911c7e38397a908ef660c0R1-R311" target="code">test_app_follow.py</a>,
         <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-72158c757c651fa061c3b205f92e76ad92a0647cbd89c21c7f81c6727ac02675R1-R167" target="code">test_app_title.py</a>,
         <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-dba9c7af128a6d2e4d261d805ee931074b4cdafbd92fd8e871abd463a5d6b5e9R1-R113" target="code">test_bitmap_shape.py</a>,
@@ -1446,7 +1446,7 @@ BitMapShape: no child</pre>
   <div class="tier-must">
     <h3>Must review</h3>
     <p>Moved tests keep their checks.
-      <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/tests/shapes/py/test_shapepack_mem.py#L1-L100" target="code">test_shapepack_mem.py</a>
+      <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-92e9b0bb51f182eac86c6473b6249296c6628186b9bec28bdf89fc9d02b37c76R1-R100" target="code">test_shapepack_mem.py</a>
       locks the shapepack end rule and the static-root trace.
       Seven Python tests assert that <span class="path">spinme/host/tests</span>
       exists, and that directory no longer exists.</p>
@@ -1456,7 +1456,7 @@ BitMapShape: no child</pre>
   <h3>Tests</h3>
   <p>From <span class="path">spinme/</span>: <code>make test</code>.
     New shapepack and memory tests:
-    <a href="https://github.com/jovlinger/utils/blob/f2ee7377d4d9a00e1adc53c80898d47311827343/spinme/tests/shapes/py/test_shapepack_mem.py#L28-L96" target="code">test_shapepack_mem.py (L28-L96)</a>.</p>
+    <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-92e9b0bb51f182eac86c6473b6249296c6628186b9bec28bdf89fc9d02b37c76R28-R96" target="code">test_shapepack_mem.py (L28-L96)</a>.</p>
 
 </body>
 </html>
