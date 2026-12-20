@@ -30,8 +30,9 @@
   <h1>Review guide -- spinme Python IR shapes</h1>
   <p class="meta">
     Branch: <code>7a76d309-spinme-python-sot-shape</code> into <code>master</code>.
-    PR: <a href="https://github.com/jovlinger/utils/pull/14" target="code">pr:14</a>.
-    Tip: <code>sha:8fe36f1</code>.
+    PR: <a href="https://github.com/jovlinger/utils/pull/14" target="code">pr:14</a> (merged).
+    Test relocation PR: <a href="https://github.com/jovlinger/utils/pull/15/changes" target="code">pr:15</a>.
+    Tip: <code>sha:a5de6b3</code>.
     Todo: <code>todo:7a76d309</code>.
   </p>
 
@@ -595,38 +596,175 @@ Live product pixels today:
     Spinme tests now live in one tree, <span class="path">spinme/tests/</span>,
     grouped by subject area, with Python and C in separate <span class="path">py/</span>
     and <span class="path">c/</span> directories.
-    pr:14 is already merged, so these paths are on the branch after that PR.
+    These paths are reviewed in <a href="https://github.com/jovlinger/utils/pull/15/changes" target="code">pr:15</a>. pr:14 was merged before this relocation, and its Changes view stays at sha:8fe36f1.
   </p>
   <h3>Affected files</h3>
   <ol>
     <li>
-      <p><a href="https://github.com/jovlinger/utils/blob/7a76d309-spinme-python-sot-shape/spinme/tests/README.md" target="code"><span class="path">spinme/tests/README.md</span></a>
+      <p><a href="https://github.com/jovlinger/utils/pull/15/changes#diff-ddd997b20a0499b64f2383b722f0781df49c44f4ce8a491beec11a0f23f901b0R1-R79" target="code"><span class="path">spinme/tests/README.md</span> (L1-L79)</a>
         -- inventory of the new test tree and how to run it.</p>
     </li>
     <li>
-      <p>Subject directories:
-        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/shapes/py" target="code"><span class="path">spinme/tests/shapes/py/</span></a>,
-        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/shapes/c" target="code"><span class="path">spinme/tests/shapes/c/</span></a>,
-        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/draw/c" target="code"><span class="path">spinme/tests/draw/c/</span></a>,
-        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/ui/py" target="code"><span class="path">spinme/tests/ui/py/</span></a>,
-        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/ui/c" target="code"><span class="path">spinme/tests/ui/c/</span></a>,
-        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/actors/c" target="code"><span class="path">spinme/tests/actors/c/</span></a>,
-        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/events/c" target="code"><span class="path">spinme/tests/events/c/</span></a>,
-        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/kv/c" target="code"><span class="path">spinme/tests/kv/c/</span></a>,
-        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/net/c" target="code"><span class="path">spinme/tests/net/c/</span></a>,
-        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/log/c" target="code"><span class="path">spinme/tests/log/c/</span></a>,
-        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/taskevent/py" target="code"><span class="path">spinme/tests/taskevent/py/</span></a>,
-        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/uimk2/c" target="code"><span class="path">spinme/tests/uimk2/c/</span></a>,
-        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/uimk2/py" target="code"><span class="path">spinme/tests/uimk2/py/</span></a>,
-        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/cli/py" target="code"><span class="path">spinme/tests/cli/py/</span></a>,
-        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/ondevice" target="code"><span class="path">spinme/tests/ondevice/</span></a>.</p>
+      <p><span class="path">spinme/tests/actors/c/</span>:
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-7d3f765e8447e4a9b6cb3a00ed31ac6276db7194afe8aa513f98f85055f40236R1-R44" target="code"><span class="path">test_actor.c</span> (L1-L44)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-e086989f223e7b6edc0bfcb9ca82345dec17b335c2449a0907646e1a2a6de31aR1-R72" target="code"><span class="path">test_all_init.c</span> (L1-L72)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-11d128520aca9e27579311c531db34ee8b6aef7fa7c9411551ec865bf3f4f0c3R1-R159" target="code"><span class="path">test_artwork.c</span> (L1-L159)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-8fd563a2f66b6faf12d4ddf1774a8ea30eebceb05cc12b637afd5fdf944384ecR1-R39" target="code"><span class="path">test_boot.c</span> (L1-L39)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-39f1a250ef7470dec5937be6a9a9168d5fe40d80e9f79ab575a0086b746985b5R1-R103" target="code"><span class="path">test_controller.c</span> (L1-L103)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-99271e05693ef45e0222a999302190c5088d1de8754360836fba07374847de8cR1-R136" target="code"><span class="path">test_debug.c</span> (L1-L136)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-5cb27646a361c2c6346225315165b3bdcb31c1e86b386843fe39833b1f9156e8R1-R107" target="code"><span class="path">test_debug_all.c</span> (L1-L107)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-8380efc71569fd74ddc686dc2899039fae7a07fcbc3b813a9af2a30e172450a8R1-R77" target="code"><span class="path">test_hit_dispatch.c</span> (L1-L77)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-821d9668f94fb5242031638b1c5a712bee7d6ea7163a3ada11300a5f06f63f01R1-R73" target="code"><span class="path">test_registry_logger.c</span> (L1-L73)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-abc448a88f89826f46059bd304a8c16f191fc6f24d116ff506b2416fce77982eR1-R92" target="code"><span class="path">test_router.c</span> (L1-L92)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-b11eac807eed388b98c93b90701204468cc7ec5550001dd3aa4073300a4dfa56R1-R7" target="code"><span class="path">test_smoke.c</span> (L1-L7)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-b3e21a028d802e37db6bedf4da76de7117693e2791b9de3ec0f2f94712ed7280R1-R111" target="code"><span class="path">test_test_actor.c</span> (L1-L111)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-bf791d9ea2cc62ae0a848cbc36b8fbc540377d3b0bcf2336199a47c5f9db5929R1-R83" target="code"><span class="path">test_wire.c</span> (L1-L83)</a>,
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/tests/cli/py/</span>:
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-b356f8aff267b2cad1c8eec1244d2e4e9b87c60016e5eddfc9f7f7c91dbeb5f8R1-R180" target="code"><span class="path">test_spinmecli_route.py</span> (L1-L180)</a>,
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/tests/draw/c/</span>:
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-1912fbc301e0ecc6c0251759523254efb6a236eb811dd616122e82056fd6d541R1-R87" target="code"><span class="path">test_draw_events.c</span> (L1-L87)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-5ed5774ae2d70d0721a6c5ea8a474ef6cc5a485bd2582ea8c354f14f3907537dR1-R94" target="code"><span class="path">test_draw_glass_contract.c</span> (L1-L94)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-92a56ee0878f0c9b905b38c0aac411c21ea8c7da58f9972c001fb8f727dd768aR1-R418" target="code"><span class="path">test_draw_glass_owner.c</span> (L1-L418)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-99f1fbe98085f43508b0a12ba58040ba10b5a23d7c199c4f27d79e423d9e4340R1-R152" target="code"><span class="path">test_draw_phase1.c</span> (L1-L152)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-7d1b95315dc5e8f1d2d10503e8398a82a7754ec2aafd6dc4e1d53372f71ae01aR1-R80" target="code"><span class="path">test_draw_phase2.c</span> (L1-L80)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-949da6b7af995741e0bebaa467e0f920334dbb654b1f24d2c2d0a6a181db574fR1-R163" target="code"><span class="path">test_draw_update.c</span> (L1-L163)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-76a2c3dd517c2a91d5f0bce9d1e383d8e2e6e74b3558c05b1bf93819b695dd53R1-R84" target="code"><span class="path">test_rlc_badness.c</span> (L1-L84)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-acedac9859ef4b113e0dcb2747a25a2336b1a6128ab762b0173f59a93863e513R1-R73" target="code"><span class="path">test_under_image.c</span> (L1-L73)</a>,
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/tests/events/c/</span>:
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-2ec819d984fcf6061a18ea4a6585b932f931cf5589cbe6951b3c9f0646b36c2bR1-R60" target="code"><span class="path">test_event_envelope.c</span> (L1-L60)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-c02a9f42250ff2f27146e2e799bc9784221bf9897f62fcbf8638f9723e19ecd3R1-R59" target="code"><span class="path">test_input_isr.c</span> (L1-L59)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-3ee290cfa5dfc00b6d9268a9e992c2deb5a4452310362f954e82ebe44eebe10bR1-R85" target="code"><span class="path">test_isr_mail.c</span> (L1-L85)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-226918af6d361afdd34dad0530b753ff0bb4b0ebf0259595e76539d0e22ce6beR1-R127" target="code"><span class="path">test_queue.c</span> (L1-L127)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-2dba271aaf2f60b83143d4febf0c604a76cd8f6eaa3c6ebdb366cd840d6d1e45R1-R76" target="code"><span class="path">test_sched_cadence.c</span> (L1-L76)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-dd236b2979b2cba0fef4ccbbadfc34ee7b0cc1e47e040b6f14e8a1316d53044eR1-R72" target="code"><span class="path">test_sched_events.c</span> (L1-L72)</a>,
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/tests/kv/c/</span>:
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-d547dabf4ba05ab55788a60a2e581da87c76018aece68194b7bb2e89ea035dd2R1-R276" target="code"><span class="path">test_kv.c</span> (L1-L276)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-91183af61c4fa4dd7c8aa61f5b0e856650b9b8c87ff3d3cd2a6f058c2fd95020R1-R127" target="code"><span class="path">test_kv_actor.c</span> (L1-L127)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-688f665442efaed47a67e20daf8078f2cec61ca5ccc25684821fbaab0e4d52feR1-R107" target="code"><span class="path">test_kv_editor.c</span> (L1-L107)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-0b13e88114925621cf1a776959e6c6409cba20f7dc21ffd14b5b014be31a536aR1-R46" target="code"><span class="path">test_runtime_cfg.c</span> (L1-L46)</a>,
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/tests/log/c/</span>:
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-80088021b488d6747e58002e02348e5c724bed7bd15e3251139d87fb46dbedebR1-R79" target="code"><span class="path">test_log_accept.c</span> (L1-L79)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-78e963650240a3f070e54c02bca6748da55fe344312b13cdbaa86c639a0afeedR1-R105" target="code"><span class="path">test_log_drain.c</span> (L1-L105)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-396bc924fa551f5a76cc5072c2ee733198403ca6f2b0d86cdde7db4a64078f87R1-R59" target="code"><span class="path">test_log_init.c</span> (L1-L59)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-af62ad312de9b2bd5dbe37dd7e9e88d46db992a3c9edb1cad1384f6fe68d624bR1-R365" target="code"><span class="path">test_log_rings.c</span> (L1-L365)</a>,
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/tests/net/c/</span>:
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-7167f3a7c0143d5dc427664b493dedfc5937f0281664cdb9f2b560da9b2f8e6aR1-R56" target="code"><span class="path">test_http_actor.c</span> (L1-L56)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-b02e7b8f2f5b9d26163de40f6128c23f0a7135c98156b37f97c72763bbb7292dR1-R272" target="code"><span class="path">test_mpd_net.c</span> (L1-L272)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-342aaf2f762ae97d35a81dc6cd6195ce2d3ab32f6af4dbf6a3a2685dcdb7e5b4R1-R169" target="code"><span class="path">test_net_events.c</span> (L1-L169)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-4d7fa9e84e1cd593c70ce0d58d0e7aa25d75868a983f28fc1820e7982f6fed4bR1-R197" target="code"><span class="path">test_net_http_event.c</span> (L1-L197)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-4a1f1da6e23efdfb81ad65f6599cb301a100144e13abbc6af224baaf75a94f98R1-R74" target="code"><span class="path">test_net_kv_http.c</span> (L1-L74)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-b98e0d3360e2260b01d33c19a60e9164e86b1c79010b0c03b4699528607bc601R1-R85" target="code"><span class="path">test_net_mpd.c</span> (L1-L85)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-7c6e7207fce74b1fd1f089144921f1e3266412e8d849bf18b3b4820a313f98d2R1-R33" target="code"><span class="path">test_net_sntp.c</span> (L1-L33)</a>,
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/tests/ondevice/</span>:
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-b1d3cae43a877d3e99062b6ac89fce6983977b18c9e70ce5775089c1916232a0R1-R53" target="code"><span class="path">README.md</span> (L1-L53)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-03800293d2b5208fa9c4c3adb436460ae15e9ee5be1b8f2ec8360f71bc509f67R1-R6" target="code"><span class="path">run_suite.sh</span> (L1-L6)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-c18a96e57bc826a5a04c0e4aa204594068a89f102b4b264468cf5464c4823b17R1-R75" target="code"><span class="path">run_test.sh</span> (L1-L75)</a>,
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/tests/shapes/c/</span>:
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-3616aa579239db550cc37e6ed8936f513b39ecc33bb23c1241693b4e4fb86ba9R1-R194" target="code"><span class="path">test_shape_draw.c</span> (L1-L194)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-7be38867d851e420a49f85daf326c3b979342911e6433cf909846da0b6506335R1-R78" target="code"><span class="path">test_shape_l2r.c</span> (L1-L78)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-5efb2469c85e9dfb44a85c551042f47430921129f62412e0e326d30ff327024dR1-R87" target="code"><span class="path">test_shape_recolor.c</span> (L1-L87)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-37799c6f7dc873e2da3633944d6c0fa676ee980d5c7888bf9f67f19a48f3a689R1-R104" target="code"><span class="path">test_shape_swap.c</span> (L1-L104)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-59ec61be025bf9f607bef9ac33201a37c573dd41e29ebb79d2096d5d163f4172R1-R97" target="code"><span class="path">test_shape_t2b.c</span> (L1-L97)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-e262961f467a1897161bb9bd132b8c956859d76f9de0c8e94653f833e4f1ab53R1-R74" target="code"><span class="path">test_text.c</span> (L1-L74)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-a171a32ea715ecc64ff9db69acd4c49e5d9b0014600c2a5adf89e3ae192e3f8aR1-R81" target="code"><span class="path">test_uilayout.c</span> (L1-L81)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-1ef8486d2b0164224a57b75e2b506f932a5cc56ad15b05c84bd02d2a9117468eR1-R83" target="code"><span class="path">test_viewport.c</span> (L1-L83)</a>,
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/tests/shapes/py/</span>:
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-baf70e08c1ed36b1947144b4a963e93463082a7570911c7e38397a908ef660c0R1-R311" target="code"><span class="path">test_app_follow.py</span> (L1-L311)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-72158c757c651fa061c3b205f92e76ad92a0647cbd89c21c7f81c6727ac02675R1-R167" target="code"><span class="path">test_app_title.py</span> (L1-L167)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-dba9c7af128a6d2e4d261d805ee931074b4cdafbd92fd8e871abd463a5d6b5e9R1-R113" target="code"><span class="path">test_bitmap_shape.py</span> (L1-L113)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-d24b5f49006068617fbaf31bfa769c48a430d71ab98d638ad655755c3cb7ec8eR1-R230" target="code"><span class="path">test_compose.py</span> (L1-L230)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-744c7d7f133cc20d7415d92e7a515c2ea1001317e3b80afa5f0fe59ee2227420R1-R249" target="code"><span class="path">test_dirty.py</span> (L1-L249)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-589e994b5aab7de278ae7f41747dd6c127c336af6b2dcb18f9e162886853366aR1-R165" target="code"><span class="path">test_dispatch_packing.py</span> (L1-L165)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-179093f63d7fed6952eb58daa16fa4eab41e95c2312a976a34085a66f684f999R1-R273" target="code"><span class="path">test_emitters.py</span> (L1-L273)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-1ec9a13fae33958af9a420b9bbe67b2b934b6203ac31746ec4f450fc3c099ac2R1-R205" target="code"><span class="path">test_glyph_bin.py</span> (L1-L205)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-c1e9a1b5f0d6ec3d0f1bca53bc5c89ef9eaef1a412acaf7fb40501049392f49dR1-R208" target="code"><span class="path">test_l2r_shape.py</span> (L1-L208)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-1bbeef8c63b8610e5822b86cce11d08960f9b3206bacdc559570d76bebf2429bR1-R52" target="code"><span class="path">test_pack66.py</span> (L1-L52)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-f3f837b28f175e31ef364c1385382bc391aa8d33a20b6b63dc44950e092580edR1-R321" target="code"><span class="path">test_paint.py</span> (L1-L321)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-36969116b97380bd3e88f12aac20852b6dc24a45f80c70f08eab18489ece2cd6R1-R233" target="code"><span class="path">test_recolor_shape.py</span> (L1-L233)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-9c6421f0cb0bd994b2071043f77d77be221851336cfc0fe7fef19394c34fad40R1-R284" target="code"><span class="path">test_shape_dispatch.py</span> (L1-L284)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-e507988dc8f6e65a83fbf3c387b2449ef015a3778cbc819633436ad31fe54ddaR1-R225" target="code"><span class="path">test_swap_shape.py</span> (L1-L225)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-44f52e4a34bdefec93183e45fe27beb25f01334b9810371ea1199fe3b839fde8R1-R235" target="code"><span class="path">test_t2b_shape.py</span> (L1-L235)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-4e5ab585578b64d4795a8d5efff21baa4a2bd9784d9c48cc01421953128a773aR1-R173" target="code"><span class="path">test_viewport_shape.py</span> (L1-L173)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-d24bebfcc99dd33fc06bb18be2313ebde88ff135b51d37ec5a6e26c30477466eR1-R277" target="code"><span class="path">test_xy_shape.py</span> (L1-L277)</a>,
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/tests/taskevent/py/</span>:
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-a51d037876fc14a10f1b6b276ca54d1517687d9a7c41f7ea8087ea257af83ab7R1-R85" target="code"><span class="path">test_taskevent.py</span> (L1-L85)</a>,
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/tests/ui/c/</span>:
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-4b42fd3bd34b23ef275c6c3f39803933b926819c49bf3b0ce8592a1bef3efd4aR1-R211" target="code"><span class="path">test_badness_music_paint.c</span> (L1-L211)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-312031361cc60dee5cc274d5e88af8465c227b0e958e9b0e2ae0f2942e77651aR1-R279" target="code"><span class="path">test_compose_timed.c</span> (L1-L279)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-d44847d91889b0585fefd5a8a345806eb6c7a2fd65c691371c017d0773c80d7fR1-R442" target="code"><span class="path">test_disi_glyphs_full.c</span> (L1-L442)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-0d0bcc087b888c0b8558b99bebb1522f8b08da4d40d3908b9dfeb3cfa1779d3cR1-R73" target="code"><span class="path">test_follow_chrome.c</span> (L1-L73)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-4dc95a22979b4babf359a4ee169ea5ca247890bcddf4c0c048d1373a89f1c72fR1-R230" target="code"><span class="path">test_screenshots.c</span> (L1-L230)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-a6b40d623a5db6ecedaf3adf9dc97f6ab8d677652055b13b135824c6e4ba2edaR1-R325" target="code"><span class="path">test_xy_timed_redraw.c</span> (L1-L325)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-abc626f04f637fe49e792dc2999b5eb987ef8e42a9e46561fa2a39e7f049cddaR1-R7" target="code"><span class="path">uitest_example.spec</span> (L1-L7)</a>,
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/tests/ui/py/</span>:
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-1e17a0bba381598b3b00326d3bcf7033a2939aa1e1326d0d0024ea1596ed7059" target="code"><span class="path">__init__.py</span></a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-98edd1cb06ffc3029883723dd408b50af5c79e48b78661c60cc9ed0f5de9546fR1-R241" target="code"><span class="path">client_for_test_driver.py</span> (L1-L241)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-b227b08b1e8a5a14a1bf9858f453fb0c1208e28e76ad3470d714c8db74f34884R1-R33" target="code"><span class="path">conftest.py</span> (L1-L33)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-e839c1f6ba720d37ba6ff57d23c1f6df3c1df33396339c9de39248cb6b1350cfR1-R70" target="code"><span class="path">test_compose_timed.py</span> (L1-L70)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-43f338a6ad973c522b7427a38513c078f1aeb692be9b14b925ec28e1ec7ea864R1-R44" target="code"><span class="path">test_title_clock_update.py</span> (L1-L44)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-bc0fa543cd7e9940b62f0bcd1657a1faf426061f3bbb34111ace7e84d811cd21R1-R51" target="code"><span class="path">test_xy_timed_redraw.py</span> (L1-L51)</a>,
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/tests/uimk2/c/</span>:
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-33b18416f4c553726a32b8768fc92ecb69c4857a6d0cd0226d0a6a61c13fd579R1-R327" target="code"><span class="path">test_arena.c</span> (L1-L327)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-8fe07c77db0addc8670280f8c368c8cca6cab4081f4b86fd270487f378e396f7R1-R1324" target="code"><span class="path">test_bitmap.c</span> (L1-L1324)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-8c23cfd1952619eeb3525a24a3df59d59b3e8dc353b9fd8cc55066635c2680ddR1-R165" target="code"><span class="path">test_blit.c</span> (L1-L165)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-c6cd9c3ebcf709027f6c1d3565264e03fdf850a36462d1db506950107565c8f4R1-R441" target="code"><span class="path">test_event.c</span> (L1-L441)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-3dbf56a7d8241d3654cd1c5a0dd6384fe980f79e674eb53243ae9cbc23c5a298R1-R623" target="code"><span class="path">test_host.c</span> (L1-L623)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-5e88c90231ec5b94dd9e600b6f44817171af9f5be884e43543c0d4ff520a6270R1-R21" target="code"><span class="path">test_integ.c</span> (L1-L21)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-ed2c648361f596a320c21db5f9a81d8491a1bd3f179ff538ea4ef0ea0bd0d5deR1-R402" target="code"><span class="path">test_line.c</span> (L1-L402)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-6d81ad6cb89dffc8f392bb68ba2e25763a8fdf81a95598a1da583f03bced3984R1-R222" target="code"><span class="path">test_measure.c</span> (L1-L222)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-7c6fa0b23e9b2050f98adb548d0932b1c064402b0af69a49a00cd63e8f3bf923R1-R523" target="code"><span class="path">test_zlist.c</span> (L1-L523)</a>,
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/tests/uimk2/py/</span>:
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-e7f2de9e3ad5279688a38b645f94ee11bddc5009a02f98a587c604438b867970R1-R147" target="code"><span class="path">test_gen_glyphs.py</span> (L1-L147)</a>,
+      </p>
     </li>
     <li>
       <p>Build wiring:
-        <a href="https://github.com/jovlinger/utils/blob/7a76d309-spinme-python-sot-shape/spinme/Makefile" target="code"><span class="path">spinme/Makefile</span></a>,
-        <a href="https://github.com/jovlinger/utils/blob/7a76d309-spinme-python-sot-shape/spinme/host/Makefile" target="code"><span class="path">spinme/host/Makefile</span></a>,
-        <a href="https://github.com/jovlinger/utils/blob/7a76d309-spinme-python-sot-shape/spinme/host/pytest.ini" target="code"><span class="path">spinme/host/pytest.ini</span></a>,
-        <a href="https://github.com/jovlinger/utils/blob/7a76d309-spinme-python-sot-shape/spinme/uimk2/Makefile" target="code"><span class="path">spinme/uimk2/Makefile</span></a>.
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-ab43288f3bc1df11afabb33f58a4fb2cfaddf7c79619bdd35cc31cfe051e5aceR1-R148" target="code"><span class="path">spinme/Makefile</span> (L1-L148)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-f64a0253913bc1181fe9392c48c81a81eb66473cf2d6d5cb69e8905ceaf0089eR1-R443" target="code"><span class="path">spinme/host/Makefile</span> (L1-L443)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-97f54fcb1ee37b64aa6156ec8caa3af7c5f1e44416983be4f3bcc038160472dcR1-R6" target="code"><span class="path">spinme/host/pytest.ini</span> (L1-L6)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/15/changes#diff-8b5aad4978d223f0212578286b31331e0c6757c0d5758a6facf200494c2afc2bR1-R113" target="code"><span class="path">spinme/uimk2/Makefile</span> (L1-L113)</a>,
         Pytest uses <code>--import-mode=importlib</code> because a directory named
         <span class="path">py</span> collides with the installed <code>py</code> module.</p>
     </li>
