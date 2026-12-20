@@ -23,7 +23,7 @@ from shapes.pack66 import TA_PACK66_TRANSPARENT, pack66_a2_from_u8, pack66_rgba,
 from shapes.shape import Shape
 
 _FW_GLYPHS: Path = (
-    Path(__file__).resolve().parents[1]
+    Path(__file__).resolve().parents[3]
     / "firmware"
     / "waveshare-knob-touch-lcd-1.8"
     / "glyphs.bin"

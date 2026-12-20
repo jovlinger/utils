@@ -94,7 +94,7 @@ class BitMapShapeExemplarTests(unittest.TestCase):
 
     def test_generated_c_matches_emitters(self) -> None:
         gen_path = (
-            Path(__file__).resolve().parent / "generated" / "bitmap_methods.gen.c"
+            Path(__file__).resolve().parents[3] / "shapes" / "generated" / "bitmap_methods.gen.c"
         )
         text = gen_path.read_text(encoding="ascii")
         self.assertEqual(text, render_bitmap_methods())
@@ -102,7 +102,7 @@ class BitMapShapeExemplarTests(unittest.TestCase):
         self.assertIn(self.bm.draw_c().rstrip(), text)
 
     def test_makefile_regen_depends_on_emitters(self) -> None:
-        mk = (Path(__file__).resolve().parents[1] / "Makefile").read_text(
+        mk = (Path(__file__).resolve().parents[3] / "Makefile").read_text(
             encoding="ascii"
         )
         self.assertIn("shapes/emitters_c.py", mk)

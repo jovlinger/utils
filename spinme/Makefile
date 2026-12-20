@@ -68,7 +68,7 @@ test: test-taskevent test-shapes
 	$(MAKE) -C host test
 
 test-taskevent:
-	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest taskevent/test_taskevent.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/taskevent/py/test_taskevent.py
 	cd "$(ROOT)" && PYTHONPATH=. ./taskevent/gen_c_header.py --check
 
 shapes-c-methods:
@@ -78,23 +78,23 @@ $(SHAPES_GEN): $(SHAPES_GEN_DEPS)
 	$(MAKE) -C "$(ROOT)/shapes" regen
 
 test-shapes: $(SHAPES_GEN)
-	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_shape_dispatch.py
-	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_dispatch_packing.py
-	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_emitters.py
-	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_compose.py
-	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_viewport_shape.py
-	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_bitmap_shape.py
-	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_l2r_shape.py
-	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_recolor_shape.py
-	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_swap_shape.py
-	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_t2b_shape.py
-	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_xy_shape.py
-	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_dirty.py
-	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_paint.py
-	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_glyph_bin.py
-	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_pack66.py
-	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_app_title.py
-	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest shapes/test_app_follow.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_shape_dispatch.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_dispatch_packing.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_emitters.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_compose.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_viewport_shape.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_bitmap_shape.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_l2r_shape.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_recolor_shape.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_swap_shape.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_t2b_shape.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_xy_shape.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_dirty.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_paint.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_glyph_bin.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_pack66.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_app_title.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_app_follow.py
 	cd "$(ROOT)" && PYTHONPATH=. python3 ./shapes/gen_c_methods.py --check
 
 all-tests: test

@@ -25,7 +25,7 @@ from shapes.recolor import RecolorShape
 from shapes.viewport import ViewportShape
 
 
-_SHAPES_DIR: Path = Path(__file__).resolve().parent
+_SHAPES_DIR: Path = Path(__file__).resolve().parents[3] / "shapes"
 _SPINME_DIR: Path = _SHAPES_DIR.parent
 
 

@@ -1,5 +1,5 @@
 /*
- * SUPERSEDED: runner is tests/ui/test_xy_timed_redraw.py + build/test_driver.
+ * SUPERSEDED: runner is tests/ui/py/test_xy_timed_redraw.py + build/test_driver.
  * Kept as reference only; not built by make test.
  *
  * Demo + test: timed redraw via PRODUCT glass only (ta_glass_paint).

@@ -1,5 +1,5 @@
 /*
- * SUPERSEDED: runner is tests/ui/test_compose_timed.py + build/test_driver.
+ * SUPERSEDED: runner is tests/ui/py/test_compose_timed.py + build/test_driver.
  * Kept as reference only; not built by make test.
  *
  * Demo + test: harder timed compose via PRODUCT glass only (ta_glass_paint).

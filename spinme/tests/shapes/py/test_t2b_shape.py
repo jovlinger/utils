@@ -37,7 +37,7 @@ class _Child:
 
 
 def _c_test_children() -> Dict[int, _Child]:
-    """1:1 host/tests/local/test_shape_t2b.c bitmaps a/b/c at idxs 1/2/3."""
+    """1:1 tests/shapes/c/test_shape_t2b.c bitmaps a/b/c at idxs 1/2/3."""
     return {
         1: _Child(tag=TA_SHAPE_TAG_BITMAP, w=10, h=8),
         2: _Child(tag=TA_SHAPE_TAG_BITMAP, w=5, h=12),
@@ -157,7 +157,7 @@ class T2BShapeExemplarTests(unittest.TestCase):
 
     def test_generated_c_matches_emitters(self) -> None:
         gen_path = (
-            Path(__file__).resolve().parent / "generated" / "t2b_methods.gen.c"
+            Path(__file__).resolve().parents[3] / "shapes" / "generated" / "t2b_methods.gen.c"
         )
         text = gen_path.read_text(encoding="ascii")
         self.assertEqual(text, render_t2b_methods())
@@ -165,7 +165,7 @@ class T2BShapeExemplarTests(unittest.TestCase):
         self.assertIn(self.t2b.draw_c().rstrip(), text)
 
     def test_makefile_regen_depends_on_emitters(self) -> None:
-        mk = (Path(__file__).resolve().parents[1] / "Makefile").read_text(
+        mk = (Path(__file__).resolve().parents[3] / "Makefile").read_text(
             encoding="ascii"
         )
         self.assertIn("shapes/emitters_c.py", mk)
@@ -174,7 +174,7 @@ class T2BShapeExemplarTests(unittest.TestCase):
 
 
 class T2BSizeOxMirrorTests(unittest.TestCase):
-    """1:1 with host/tests/local/test_shape_t2b.c CHECKs (Python only)."""
+    """1:1 with tests/shapes/c/test_shape_t2b.c CHECKs (Python only)."""
 
     def test_isqrt(self) -> None:
         self.assertEqual(t2b_isqrt(0), 0)

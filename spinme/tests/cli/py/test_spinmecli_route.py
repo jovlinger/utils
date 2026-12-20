@@ -13,7 +13,7 @@ from unittest import mock
 
 
 def _load():
-    path = Path(__file__).resolve().parent / "spinmecli"
+    path = Path(__file__).resolve().parents[3] / "host" / "scripts" / "spinmecli"
     return SourceFileLoader("spinmecli_under_test", str(path)).load_module()
 
 

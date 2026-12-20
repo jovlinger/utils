@@ -42,7 +42,7 @@ from shapes.l2r import TA_PACK_TAG_3x10, shapepack_encode
 from shapes.pack66 import pack66_rgba
 
 
-_SHAPES_DIR: Path = Path(__file__).resolve().parent
+_SHAPES_DIR: Path = Path(__file__).resolve().parents[3] / "shapes"
 _SPINME_DIR: Path = _SHAPES_DIR.parent
 
 

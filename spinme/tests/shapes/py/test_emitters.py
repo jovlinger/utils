@@ -46,9 +46,9 @@ from shapes.gen_c_methods import (
 )
 
 
-_SHAPES_DIR: Path = Path(__file__).resolve().parent
+_SHAPES_DIR: Path = Path(__file__).resolve().parents[3] / "shapes"
 _SPINME_DIR: Path = _SHAPES_DIR.parent
-_HOST_TESTS: Path = _SPINME_DIR / "host" / "tests"
+_TESTS_DIR: Path = _SPINME_DIR / "tests"
 
 # (class, fixture, render_methods, generated basename, expected baked snippets)
 _FIXTURES: Sequence[
@@ -108,10 +108,11 @@ _FIXTURES: Sequence[
 
 class EmitterLayerTests(unittest.TestCase):
     def test_does_not_live_under_host_tests(self) -> None:
-        self.assertTrue(_HOST_TESTS.is_dir())
+        self.assertTrue((_TESTS_DIR / "shapes" / "c").is_dir())
+        self.assertTrue((_TESTS_DIR / "shapes" / "py").is_dir())
         here: str = str(Path(__file__).resolve())
         self.assertNotIn("/host/tests/", here)
-        self.assertTrue(here.endswith("/shapes/test_emitters.py"))
+        self.assertTrue(here.endswith("/tests/shapes/py/test_emitters.py"))
 
     def test_emitters_module_is_not_cython(self) -> None:
         emitters: Path = _SHAPES_DIR / "emitters_c.py"

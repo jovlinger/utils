@@ -26,7 +26,7 @@ from shapes.emitters_c import (
 from shapes.gen_c_methods import body_fixture, render_dispatch
 
 
-_SHAPES_DIR: Path = Path(__file__).resolve().parent
+_SHAPES_DIR: Path = Path(__file__).resolve().parents[3] / "shapes"
 _SPINME_DIR: Path = _SHAPES_DIR.parent
 
 

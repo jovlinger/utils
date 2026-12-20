@@ -24,7 +24,7 @@ test: $(TESTS) test-glyphs
 
 # The generator's table checks, then the generated table compiles as C99.
 test-glyphs: $(BUILD)/glyphs_12.o
-	$(PYTHON) test_gen_glyphs.py
+	$(PYTHON) ../tests/uimk2/py/test_gen_glyphs.py
 
 $(BUILD)/glyphs_12.c: gen_glyphs.py | $(BUILD)
 	$(PYTHON) gen_glyphs.py $(FONT) 12 $@
@@ -32,44 +32,44 @@ $(BUILD)/glyphs_12.c: gen_glyphs.py | $(BUILD)
 $(BUILD)/glyphs_12.o: $(BUILD)/glyphs_12.c uimk2_glyphs.h
 	$(CC) $(WARN) $(CFLAGS) -I. -c -o $@ $<
 
-$(BUILD)/test_arena: test_arena.c uimk2_arena.c uimk2_arena.h | $(BUILD)
-	$(CC) $(WARN) $(CFLAGS) -o $@ test_arena.c uimk2_arena.c
+$(BUILD)/test_arena: ../tests/uimk2/c/test_arena.c uimk2_arena.c uimk2_arena.h | $(BUILD)
+	$(CC) $(WARN) $(CFLAGS) -I. -o $@ ../tests/uimk2/c/test_arena.c uimk2_arena.c
 
-$(BUILD)/test_event: test_event.c uimk2_event.c uimk2_event.h uimk2_config.h \
+$(BUILD)/test_event: ../tests/uimk2/c/test_event.c uimk2_event.c uimk2_event.h uimk2_config.h \
 		| $(BUILD)
-	$(CC) $(WARN) $(CFLAGS) -o $@ test_event.c uimk2_event.c
+	$(CC) $(WARN) $(CFLAGS) -I. -o $@ ../tests/uimk2/c/test_event.c uimk2_event.c
 
-$(BUILD)/test_measure: test_measure.c uimk2_bitmap.c uimk2_blit.c \
+$(BUILD)/test_measure: ../tests/uimk2/c/test_measure.c uimk2_bitmap.c uimk2_blit.c \
 		uimk2_bitmap.h uimk2_blit.h | $(BUILD)
-	$(CC) $(WARN) $(CFLAGS) -o $@ test_measure.c uimk2_bitmap.c uimk2_blit.c
+	$(CC) $(WARN) $(CFLAGS) -I. -o $@ ../tests/uimk2/c/test_measure.c uimk2_bitmap.c uimk2_blit.c
 
-$(BUILD)/test_bitmap: test_bitmap.c uimk2_bitmap.c uimk2_blit.c \
+$(BUILD)/test_bitmap: ../tests/uimk2/c/test_bitmap.c uimk2_bitmap.c uimk2_blit.c \
 		uimk2_bitmap.h uimk2_blit.h | $(BUILD)
-	$(CC) $(WARN) $(CFLAGS) -o $@ test_bitmap.c uimk2_bitmap.c uimk2_blit.c
+	$(CC) $(WARN) $(CFLAGS) -I. -o $@ ../tests/uimk2/c/test_bitmap.c uimk2_bitmap.c uimk2_blit.c
 
-LINE_SRC := test_line.c uimk2_line.c uimk2_bitmap.c uimk2_blit.c uimk2_arena.c
+LINE_SRC := ../tests/uimk2/c/test_line.c uimk2_line.c uimk2_bitmap.c uimk2_blit.c uimk2_arena.c
 LINE_HDR := uimk2_line.h uimk2_bitmap.h uimk2_blit.h uimk2_arena.h \
 	uimk2_glyphs.h
 
 $(BUILD)/test_line: $(LINE_SRC) $(LINE_HDR) $(BUILD)/glyphs_12.c | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) -I. -o $@ $(LINE_SRC) $(BUILD)/glyphs_12.c
 
-$(BUILD)/test_zlist: test_zlist.c uimk2_zlist.c uimk2_zlist.h \
+$(BUILD)/test_zlist: ../tests/uimk2/c/test_zlist.c uimk2_zlist.c uimk2_zlist.h \
 		uimk2_blit.c uimk2_blit.h uimk2_event.c uimk2_event.h \
 		uimk2_config.h | $(BUILD)
-	$(CC) $(WARN) $(CFLAGS) -o $@ test_zlist.c uimk2_zlist.c uimk2_blit.c \
+	$(CC) $(WARN) $(CFLAGS) -I. -o $@ ../tests/uimk2/c/test_zlist.c uimk2_zlist.c uimk2_blit.c \
 		uimk2_event.c
 
-$(BUILD)/test_blit: test_blit.c uimk2_blit.c uimk2_blit.h uimk2_config.h \
+$(BUILD)/test_blit: ../tests/uimk2/c/test_blit.c uimk2_blit.c uimk2_blit.h uimk2_config.h \
 		| $(BUILD)
-	$(CC) $(WARN) $(CFLAGS) -o $@ test_blit.c uimk2_blit.c
+	$(CC) $(WARN) $(CFLAGS) -I. -o $@ ../tests/uimk2/c/test_blit.c uimk2_blit.c
 
-HOST_SRC := test_host.c uimk2_host.c uimk2_zlist.c uimk2_blit.c uimk2_event.c
+HOST_SRC := ../tests/uimk2/c/test_host.c uimk2_host.c uimk2_zlist.c uimk2_blit.c uimk2_event.c
 HOST_HDR := uimk2_host.h uimk2_zlist.h uimk2_blit.h uimk2_event.h \
 	uimk2_config.h
 
 $(BUILD)/test_host: $(HOST_SRC) $(HOST_HDR) | $(BUILD)
-	$(CC) $(WARN) $(CFLAGS) -o $@ $(HOST_SRC)
+	$(CC) $(WARN) $(CFLAGS) -I. -o $@ $(HOST_SRC)
 
 BENCH_SRC := bench_ui.c uimk2_host.c uimk2_zlist.c uimk2_blit.c uimk2_event.c
 BENCH_HDR := uimk2_host.h uimk2_zlist.h uimk2_blit.h uimk2_event.h \
@@ -96,8 +96,8 @@ INTEG_SRC := integ_script.c uimk2_host.c uimk2_zlist.c uimk2_blit.c \
 INTEG_HDR := integ_script.h uimk2_host.h uimk2_zlist.h uimk2_blit.h \
 	uimk2_event.h uimk2_config.h
 
-$(BUILD)/test_integ: test_integ.c $(INTEG_SRC) $(INTEG_HDR) | $(BUILD)
-	$(CC) $(WARN) $(CFLAGS) -o $@ test_integ.c $(INTEG_SRC)
+$(BUILD)/test_integ: ../tests/uimk2/c/test_integ.c $(INTEG_SRC) $(INTEG_HDR) | $(BUILD)
+	$(CC) $(WARN) $(CFLAGS) -I. -o $@ ../tests/uimk2/c/test_integ.c $(INTEG_SRC)
 
 $(BUILD)/integ_bench: integ_bench.c $(INTEG_SRC) $(INTEG_HDR) bench_time.h \
 		| $(BUILD)

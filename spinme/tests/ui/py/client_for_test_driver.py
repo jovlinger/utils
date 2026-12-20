@@ -237,5 +237,5 @@ def ensure_test_driver_built(host_dir: Path) -> Path:
 
 
 def host_root_from_here() -> Path:
-    """spinme/host -- this file lives in tests/ui/."""
-    return Path(__file__).resolve().parents[2]
+    """spinme/host -- this file lives in tests/ui/py/."""
+    return Path(__file__).resolve().parents[3] / "host"

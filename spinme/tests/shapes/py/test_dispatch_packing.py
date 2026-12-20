@@ -117,7 +117,7 @@ class DispatchPackingTests(unittest.TestCase):
 
     def test_generated_file_matches_emitters_and_packs_all_seven(self) -> None:
         gen_path: Path = (
-            Path(__file__).resolve().parent / "generated" / "dispatch.gen.c"
+            Path(__file__).resolve().parents[3] / "shapes" / "generated" / "dispatch.gen.c"
         )
         text: str = gen_path.read_text(encoding="ascii")
         self.assertEqual(text, render_dispatch())
@@ -155,7 +155,7 @@ class DispatchPackingTests(unittest.TestCase):
 
     def test_makefile_runs_packing_tests(self) -> None:
         mk: str = (
-            Path(__file__).resolve().parents[1] / "Makefile"
+            Path(__file__).resolve().parents[3] / "Makefile"
         ).read_text(encoding="ascii")
         self.assertIn("test_dispatch_packing.py", mk)
         self.assertIn("dispatch.gen.c", mk)

@@ -42,7 +42,7 @@ from shapes.pack66 import pack66_rgba
 from shapes.paint import paint, paint_one
 
 
-_SHAPES_DIR: Path = Path(__file__).resolve().parent
+_SHAPES_DIR: Path = Path(__file__).resolve().parents[3] / "shapes"
 _SPINME_DIR: Path = _SHAPES_DIR.parent
 
 

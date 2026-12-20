@@ -31,7 +31,7 @@ class _Child:
 
 
 def _c_test_children() -> Dict[int, _Child]:
-    """1:1 host/tests/local/test_shape_swap.c bitmaps a/b at idxs 1/2."""
+    """1:1 tests/shapes/c/test_shape_swap.c bitmaps a/b at idxs 1/2."""
     px_a: List[int] = [pack66_rgba(1, 0, 0, 3), 0, 0, 0]
     px_b: List[int] = [pack66_rgba(0, 1, 0, 3), 0, 0, 0]
     return {
@@ -150,7 +150,7 @@ class SwapShapeExemplarTests(unittest.TestCase):
 
     def test_generated_c_matches_emitters(self) -> None:
         gen_path = (
-            Path(__file__).resolve().parent / "generated" / "swap_methods.gen.c"
+            Path(__file__).resolve().parents[3] / "shapes" / "generated" / "swap_methods.gen.c"
         )
         text = gen_path.read_text(encoding="ascii")
         self.assertEqual(text, render_swap_methods())
@@ -158,7 +158,7 @@ class SwapShapeExemplarTests(unittest.TestCase):
         self.assertIn(self.sw.draw_c().rstrip(), text)
 
     def test_makefile_regen_depends_on_emitters(self) -> None:
-        mk = (Path(__file__).resolve().parents[1] / "Makefile").read_text(
+        mk = (Path(__file__).resolve().parents[3] / "Makefile").read_text(
             encoding="ascii"
         )
         self.assertIn("shapes/emitters_c.py", mk)
@@ -167,7 +167,7 @@ class SwapShapeExemplarTests(unittest.TestCase):
 
 
 class SwapBindMirrorTests(unittest.TestCase):
-    """1:1 with host/tests/local/test_shape_swap.c CHECKs (Python only)."""
+    """1:1 with tests/shapes/c/test_shape_swap.c CHECKs (Python only)."""
 
     def test_bind_aliases_active_child_pixels(self) -> None:
         sw = swap_body_fixture()

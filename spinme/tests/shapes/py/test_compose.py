@@ -33,7 +33,7 @@ from shapes.t2b import TA_T2B_JUSTIFY_LEFT
 from shapes.viewport import ViewportMotion
 
 
-_SHAPES_DIR: Path = Path(__file__).resolve().parent
+_SHAPES_DIR: Path = Path(__file__).resolve().parents[3] / "shapes"
 _SPINME_DIR: Path = _SHAPES_DIR.parent
 
 # Product analog idxs live in the 900s (ta_draw_glass.h). Tests use the same

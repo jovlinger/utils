@@ -30,7 +30,7 @@ class _Child:
 
 
 def _c_test_child() -> _Child:
-    """1:1 host/tests/local/test_shape_recolor.c child_px[4]."""
+    """1:1 tests/shapes/c/test_shape_recolor.c child_px[4]."""
     return _Child(
         w=2,
         h=2,
@@ -164,7 +164,7 @@ class RecolorShapeExemplarTests(unittest.TestCase):
 
     def test_generated_c_matches_emitters(self) -> None:
         gen_path = (
-            Path(__file__).resolve().parent / "generated" / "recolor_methods.gen.c"
+            Path(__file__).resolve().parents[3] / "shapes" / "generated" / "recolor_methods.gen.c"
         )
         text = gen_path.read_text(encoding="ascii")
         self.assertEqual(text, render_recolor_methods())
@@ -172,7 +172,7 @@ class RecolorShapeExemplarTests(unittest.TestCase):
         self.assertIn(self.rc.draw_c().rstrip(), text)
 
     def test_makefile_regen_depends_on_emitters(self) -> None:
-        mk = (Path(__file__).resolve().parents[1] / "Makefile").read_text(
+        mk = (Path(__file__).resolve().parents[3] / "Makefile").read_text(
             encoding="ascii"
         )
         self.assertIn("shapes/emitters_c.py", mk)
@@ -181,7 +181,7 @@ class RecolorShapeExemplarTests(unittest.TestCase):
 
 
 class RecolorBakeMirrorTests(unittest.TestCase):
-    """1:1 with host/tests/local/test_shape_recolor.c CHECKs (Python only)."""
+    """1:1 with tests/shapes/c/test_shape_recolor.c CHECKs (Python only)."""
 
     def test_bake_white_to_red_preserves_a2(self) -> None:
         rc = recolor_body_fixture()

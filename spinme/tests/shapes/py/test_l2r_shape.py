@@ -126,7 +126,7 @@ class L2RShapeExemplarTests(unittest.TestCase):
 
     def test_generated_c_matches_emitters(self) -> None:
         gen_path = (
-            Path(__file__).resolve().parent / "generated" / "l2r_methods.gen.c"
+            Path(__file__).resolve().parents[3] / "shapes" / "generated" / "l2r_methods.gen.c"
         )
         text = gen_path.read_text(encoding="ascii")
         self.assertEqual(text, render_l2r_methods())
@@ -134,7 +134,7 @@ class L2RShapeExemplarTests(unittest.TestCase):
         self.assertIn(self.l2r.draw_c().rstrip(), text)
 
     def test_makefile_regen_depends_on_emitters(self) -> None:
-        mk = (Path(__file__).resolve().parents[1] / "Makefile").read_text(
+        mk = (Path(__file__).resolve().parents[3] / "Makefile").read_text(
             encoding="ascii"
         )
         self.assertIn("shapes/emitters_c.py", mk)
@@ -143,7 +143,7 @@ class L2RShapeExemplarTests(unittest.TestCase):
 
 
 class ShapepackMirrorTests(unittest.TestCase):
-    """1:1 with host/tests/local/test_shape_l2r.c packing CHECKs (Python only)."""
+    """1:1 with tests/shapes/c/test_shape_l2r.c packing CHECKs (Python only)."""
 
     def test_encode_3x10_roundtrip(self) -> None:
         words: Optional[List[int]] = shapepack_encode(

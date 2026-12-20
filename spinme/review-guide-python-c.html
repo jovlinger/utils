@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review guide -- spinme Python IR shapes (pr:14)</title>
+  <style>
+    :root { --fg:#1a1a1a; --muted:#555; --border:#ccc; --bg:#fafafa; --code-bg:#f0f0f0; }
+    body { font-family: Georgia, "Times New Roman", serif; line-height:1.45; color:var(--fg);
+      background:var(--bg); max-width:46rem; margin:1.5rem auto; padding:0 1rem 3rem; }
+    h1,h2,h3 { font-family: Helvetica, Arial, sans-serif; line-height:1.2; }
+    h1 { font-size:1.6rem; }
+    h2 { font-size:1.25rem; margin-top:2rem; border-bottom:1px solid var(--border); padding-bottom:0.25rem; }
+    h3 { font-size:1.05rem; margin-top:1.25rem; }
+    .meta { color:var(--muted); font-size:0.95rem; }
+    .howto { border:1px solid var(--border); padding:0.75rem 1rem; margin:1rem 0 1.5rem; background:#fff; }
+    ol.fc-index > li { margin:0.35rem 0; }
+    a { color:#0645ad; } a:visited { color:#6b4ea3; }
+    code, .path { font-family: Menlo, Consolas, monospace; font-size:0.9em;
+      background:var(--code-bg); padding:0.05em 0.25em; }
+    .tier-must { border-left:4px solid #b00020; padding-left:0.75rem; }
+    .tier-skim { border-left:4px solid #c47d00; padding-left:0.75rem; }
+    .tier-skip { border-left:4px solid #888; padding-left:0.75rem; }
+    nav.toc ul { padding-left:1.25rem; }
+    pre.flow { background:#fff; border:1px solid var(--border); padding:0.75rem 1rem;
+      overflow-x:auto; font-family: Menlo, Consolas, monospace; font-size:0.82rem; }
+  </style>
+</head>
+<body>
+  <h1>Review guide -- spinme Python IR shapes</h1>
+  <p class="meta">
+    Branch: <code>7a76d309-spinme-python-sot-shape</code> into <code>master</code>.
+    PR: <a href="https://github.com/jovlinger/utils/pull/14" target="code">pr:14</a>.
+    Tip: <code>sha:8fe36f1</code>.
+    Todo: <code>todo:7a76d309</code>.
+  </p>
+
+  <div class="howto">
+    <strong>How to read.</strong> Keep this page in one window. The first code
+    link opens a second window; put it beside this one. All code links reuse
+    <code>target=&quot;code&quot;</code>. Section links stay here.
+    Committed PR files open in the Changes view. A blob link means the file is
+    context outside the PR files list.
+  </div>
+
+  <nav class="toc" aria-label="Contents">
+    <h2>Contents</h2>
+    <ul>
+      <li><a href="#overview">1. Overview</a></li>
+      <li><a href="#functional-changes">2. Functional changes</a></li>
+      <li><a href="#operational">3. Operational requirements</a></li>
+      <li><a href="#fc-1">4. FC 1 -- Python IR library and ContentShape vs XYShape</a></li>
+      <li><a href="#fc-2">5. FC 2 -- Recursive dirty query</a></li>
+      <li><a href="#fc-3">6. FC 3 -- Paint 2a/2b assembly</a></li>
+      <li><a href="#fc-4">7. FC 4 -- Dispatch, regen, generated C</a></li>
+      <li><a href="#fc-5">8. FC 5 -- Host DRAW_CORE and firmware static link</a></li>
+      <li><a href="#fc-6">9. FC 6 -- App TITLE and FollowChrome</a></li>
+      <li><a href="#fc-7">10. FC 7 -- Tests</a></li>
+      <li><a href="#fc-9">12. FC 9 -- Test tree under spinme/tests</a></li>
+      <li><a href="#fc-8">11. FC 8 -- Docs and as-built delta</a></li>
+    </ul>
+  </nav>
+
+  <h2 id="overview">1. High-level overview</h2>
+  <p>
+    This PR makes spinme shapes a <strong>Python-as-IR</strong> twin:
+    classes are the source of definition; emitters write C; make regenerates
+    <span class="path">spinme/shapes/generated/*.gen.c</span>.
+    <strong>Zero Python on device. No Cython.</strong>
+  </p>
+  <p>
+    The type tree is split so nesting is illegal by construction:
+    <strong>ContentShape</strong> (tags 1..6) bakes local pixmaps;
+    <strong>XYShape</strong> (tag 7) is the only screen root.
+    Paint is update, then recursive dirty, then 2a local bake (stay dirty),
+    then 2b XY-only screen, then clear dirty.
+  </p>
+  <p>
+    Host <code>DRAW_CORE</code> and firmware <code>ta_host</code> now
+    <strong>static-link</strong> those generated units.
+    <code>ta_glass_paint</code> calls <code>ta_ir_glass_paint</code>.
+    Product panel pixels still come from phase1/phase2 until a later cutover.
+    Device USB smoke compiled the nucleus (including FollowChrome units) but
+    upload did not connect.
+  </p>
+  <p>
+    <strong>Out of scope:</strong> swapping product pixels onto IR 2b;
+    editing frozen <span class="path">spinme/host/tests/</span>;
+    Sonos/Net/OTA; confirming Python-authored UI on glass.
+  </p>
+  <pre class="flow">Python ContentShape / XYShape / app FollowChrome  (SoT)
+  -&gt; emitters_c.py update_c/draw_c/dirty_c/paint_*_c
+  -&gt; gen_c_methods.py -&gt; shapes/generated/*.gen.c
+  -&gt; ContentShape_paint_local_dispatch (2a) | XYShape_paint_screen_dispatch (2b)
+  -&gt; host DRAW_CORE + firmware ta_host  (static link via ta_ir_glass)
+  -&gt; ir_shapes remains a smoke binary
+
+Live product pixels today:
+  phase1/phase2 + UILayout exteriors  (cutover still later)</pre>
+
+  <h2 id="functional-changes">2. Functional changes</h2>
+  <ol class="fc-index">
+    <li><a href="#fc-1">Python IR library and ContentShape vs XYShape</a> -- SoT classes, nest ban.</li>
+    <li><a href="#fc-2">Recursive dirty query</a> -- any_dirty / dirty_c.</li>
+    <li><a href="#fc-3">Paint 2a/2b assembly</a> -- local bake, XY screen, clear.</li>
+    <li><a href="#fc-4">Dispatch, regen, generated C</a> -- switches + make.</li>
+    <li><a href="#fc-5">Host DRAW_CORE and firmware static link</a> -- ta_ir_glass.</li>
+    <li><a href="#fc-6">App TITLE and FollowChrome</a> -- layer-3 compose, not library tags.</li>
+    <li><a href="#fc-7">Tests</a> -- Python suites; host/tests frozen.</li>
+    <li><a href="#fc-9">Test tree under spinme/tests</a> -- follow-on move, by subject, with py and c.</li>
+    <li><a href="#fc-8">Docs and as-built delta</a> -- target org vs product glass.</li>
+  </ol>
+
+  <h2 id="operational">3. Operational requirements observed</h2>
+  <ul>
+    <li>From <span class="path">spinme/</span>: <code>make test-shapes</code>
+      (regen + unittest + <code>gen_c_methods.py --check</code>).</li>
+    <li>From <span class="path">spinme/host/</span>: <code>make test</code>
+      builds frozen C tests, <code>./build/ir_shapes</code>, and DRAW_CORE
+      with IR_LINK.</li>
+    <li>Do not hand-edit <span class="path">spinme/shapes/generated/</span>
+      or the firmware copies of those units.</li>
+    <li>IR tag <code>TA_SHAPE_TAG_XY=7</code> is <strong>not</strong>
+      <code>TA_SD_TAG_XY=3</code>.</li>
+    <li>USB nucleus flash is the device path for this link; base bin stays
+      USB-wired only. This PR records a failed USB upload, not a glass demo.</li>
+    <li>Do not edit <span class="path">spinme/host/tests/</span> on this PR.</li>
+  </ul>
+
+  <h2 id="fc-1">4. FC 1 -- Python IR library and ContentShape vs XYShape</h2>
+  <h3>Intent</h3>
+  <p>
+    Reviewers should treat Python classes as the definition of each shape.
+    Content composites may nest ContentShape children only. XYShape places
+    one content child on the panel and cannot sit inside L2R / Viewport /
+    T2B / Recolor / Swap.
+  </p>
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p><span class="path">spinme/shapes/shape.py</span> (new) -- Shape base,
+        ContentShape vs XYShapeBase, slot table, require_content_child, and
+        the dispatch_* methods emitters turn into C switches.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-b0bb4c383714e45cd99941f9c2eadce485bc4f3bf02417f16ce19735b7ab22b2R57-R85" target="code">Shape registry (L57-L85)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-b0bb4c383714e45cd99941f9c2eadce485bc4f3bf02417f16ce19735b7ab22b2R247-R274" target="code">any_dirty / paint defaults (L247-L274)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-b0bb4c383714e45cd99941f9c2eadce485bc4f3bf02417f16ce19735b7ab22b2R417-R473" target="code">ContentShape / XYShapeBase / require_content_child (L417-L473)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/viewport.py</span> (new) -- exemplar
+        ContentShape: dirty-field update, child type check, recursive dirty
+        and 2a bake.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-44203d7c24dc03b51e0ecb1771d509578467d586b02d2aa94c367e79a132bf13R58-R88" target="code">ViewportShape fields (L58-L88)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-44203d7c24dc03b51e0ecb1771d509578467d586b02d2aa94c367e79a132bf13R125-R170" target="code">child check, update, dirty, paint_local (L125-L170)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/xy.py</span> (new) -- XYShape tag 7,
+        one ContentShape child, 2b screen write.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-1444076fbe821d5b997f32ced222d5149867550d74a64112a5ab8dfa4a5a0505R45-R152" target="code">XYShape (L45-L152)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/l2r.py</span> (new) -- packed
+        ContentShape children; XY idx is a TypeError.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-0db3145112f038c9df3cefcf379fb419284dd8b93e2ea6f79e26c45e8bde8345R133-R220" target="code">L2RShape + content child checks (L133-L220)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/constants.py</span> (new) -- IR tags
+        1..7 vs SD XY tag 3.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-e66a89b66c32eacbf3986b3a4f2c2219266ea5b94d0cc10368bf1fc33f490296R19-R28" target="code">tag constants (L19-L28)</a>.
+      </p>
+    </li>
+    <li>
+      <p>Also new library leaves, same ContentShape contract:
+        <span class="path">spinme/shapes/bitmap.py</span>,
+        <span class="path">spinme/shapes/recolor.py</span>,
+        <span class="path">spinme/shapes/swap.py</span>,
+        <span class="path">spinme/shapes/t2b.py</span>,
+        <span class="path">spinme/shapes/pack66.py</span>,
+        <span class="path">spinme/shapes/glyph_bin.py</span>,
+        <span class="path">spinme/shapes/__init__.py</span>.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-99dbbd319c14f016dd39a615a5b3470797fd621b968f4a8ae1d44c2b67577686R1-R40" target="code">bitmap.py header (L1-L40)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-a090706999ce799ab7504d391c6db7bd7b12a151f3d32e1e469dd609e967d309R1-R40" target="code">recolor.py header (L1-L40)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-f934bc6400f88fb44c10ae634aafef67ac7176d24a30d47ddb473a968040051eR1-R40" target="code">swap.py header (L1-L40)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-5806caf6e2dc876f0b3637e18106e351b69dd34da10de6e32091b8a5bb9a4f50R1-R40" target="code">t2b.py header (L1-L40)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-59efb136f4abba9e3e992327f5d2d87f1a928c138827f45f8b5c10f8b60420b2R1-R30" target="code">glyph_bin.py header (L1-L30)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-1338966a4b1c5340d8a7e21748e28c522dda70e9126054ec629a6c301dc3e8b3R1-R30" target="code">pack66.py header (L1-L30)</a>.
+      </p>
+    </li>
+  </ol>
+  <div class="tier-must">
+    <h3>Must review</h3>
+    <ul>
+      <li><a href="https://github.com/jovlinger/utils/pull/14/changes#diff-b0bb4c383714e45cd99941f9c2eadce485bc4f3bf02417f16ce19735b7ab22b2R454-R473" target="code">require_content_child (L454-L473)</a> -- XY child must raise.</li>
+      <li><a href="https://github.com/jovlinger/utils/pull/14/changes#diff-0db3145112f038c9df3cefcf379fb419284dd8b93e2ea6f79e26c45e8bde8345R200-R208" target="code">L2R reject XY (L200-L208)</a> -- packed idx type wall.</li>
+      <li><a href="https://github.com/jovlinger/utils/pull/14/changes#diff-1444076fbe821d5b997f32ced222d5149867550d74a64112a5ab8dfa4a5a0505R103-R110" target="code">XY set_content_child (L103-L110)</a> -- one ContentShape child.</li>
+      <li><a href="https://github.com/jovlinger/utils/pull/14/changes#diff-e66a89b66c32eacbf3986b3a4f2c2219266ea5b94d0cc10368bf1fc33f490296R19-R28" target="code">TA_SHAPE_TAG_XY=7 (L19-L28)</a> -- not SD tag 3.</li>
+    </ul>
+  </div>
+  <div class="tier-skim">
+    <h3>Should skim</h3>
+    <p>Viewport/T2B/Recolor/Swap require_content_child call sites; pack66 and GlyphBin over BitMap.</p>
+  </div>
+  <div class="tier-skip">
+    <h3>Can skip</h3>
+    <p><span class="path">spinme/shapes/__init__.py</span> package marker.</p>
+  </div>
+  <h3>Tests</h3>
+  <p>Happy path:
+    <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-d9212a1b500721f76daebae69d2dde3306f63e6eb6c7181f2626df5007dd43c2R54-R140" target="code">ContentVsXYHierarchyTests (L54-L140)</a>
+    -- L2R rejects XY; XY accepts ContentShape.
+  </p>
+
+  <h2 id="fc-2">5. FC 2 -- Recursive dirty query</h2>
+  <h3>Intent</h3>
+  <p>
+    Dirty is a field, not a bool return from update. The Target 1.5 query is
+    <code>any_dirty</code> in Python and <code>*_dirty</code> / 
+    <code>Shape_dirty_dispatch</code> in C. Composites recurse; Swap follows
+    only the selected child; XY ors its place bit with the content child.
+  </p>
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p><span class="path">spinme/shapes/shape.py</span> -- default leaf
+        query and content-child helpers.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-b0bb4c383714e45cd99941f9c2eadce485bc4f3bf02417f16ce19735b7ab22b2R188-R202" target="code">dispatch_dirty (L188-L202)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-b0bb4c383714e45cd99941f9c2eadce485bc4f3bf02417f16ce19735b7ab22b2R247-R253" target="code">any_dirty (L247-L253)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-b0bb4c383714e45cd99941f9c2eadce485bc4f3bf02417f16ce19735b7ab22b2R394-R416" target="code">dirty_c default (L394-L416)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-b0bb4c383714e45cd99941f9c2eadce485bc4f3bf02417f16ce19735b7ab22b2R439-R447" target="code">content_child_any_dirty (L439-L447)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/emitters_c.py</span> -- dirty_c
+        helpers and dirty dispatch emit.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-28b45543dc5054d74e3d470bff003310af5f5148f12e3de15961ef89902e3e2aR127-R132" target="code">viewport_dirty_c (L127-L132)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-28b45543dc5054d74e3d470bff003310af5f5148f12e3de15961ef89902e3e2aR707-R800" target="code">leaf / child / pack dirty_c (L707-L800)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-28b45543dc5054d74e3d470bff003310af5f5148f12e3de15961ef89902e3e2aR1285-R1390" target="code">emit_dirty_dispatch_c (L1285-L1390)</a>.
+      </p>
+    </li>
+    <li>
+      <p>Per-class overrides:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-44203d7c24dc03b51e0ecb1771d509578467d586b02d2aa94c367e79a132bf13R155-R159" target="code">Viewport any_dirty (L155-L159)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-0db3145112f038c9df3cefcf379fb419284dd8b93e2ea6f79e26c45e8bde8345R259-R268" target="code">L2R any_dirty (L259-L268)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-1444076fbe821d5b997f32ced222d5149867550d74a64112a5ab8dfa4a5a0505R121-R125" target="code">XY any_dirty (L121-L125)</a>.</p>
+    </li>
+  </ol>
+  <div class="tier-must">
+    <h3>Must review</h3>
+    <p>Swap dirty follows the selected child only. Content dispatch must not
+      treat XY as a content child. Generated
+      <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-ada53c4dc79778b8dce08aeabc7f7ad785615ef3ed1f8e2f4f7f9d6cf5a2178eR244-R282" target="code">Shape_dirty_dispatch (L244-L282)</a>.</p>
+  </div>
+  <div class="tier-skim"><h3>Should skim</h3><p>walk_for_dirty split registries on Shape.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Forward decls at the top of dispatch.gen.c.</p></div>
+  <h3>Tests</h3>
+  <p>Happy path:
+    <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-b4f1a9943ef07fc5f13a1a09929bb378951291bcea9704af919556bc044bde6cR82-R99" target="code">test_l2r_recursive_any (L82-L99)</a>.
+    Also
+    <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-b4f1a9943ef07fc5f13a1a09929bb378951291bcea9704af919556bc044bde6cR132-R153" target="code">Swap selected child (L132-L153)</a>.
+  </p>
+
+  <h2 id="fc-3">6. FC 3 -- Paint 2a/2b assembly</h2>
+  <h3>Intent</h3>
+  <p>
+    <code>paint()</code> is the glass-path name. 2a bakes dirty local pixmaps
+    and leaves dirty set. 2b writes the screen only for XYShape. Then
+    clear_dirty. ContentShape.paint_screen is a no-op. Legacy per-class
+    <code>draw</code> still clears dirty in one step for older tests.
+  </p>
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p><span class="path">spinme/shapes/paint.py</span> (new) -- Python SoT
+        for 2a, 2b, then clear. Roots must be XYShape.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-e465a4d2be8e4fda8185523111ae5172bba5f7052dd3ba1238f27e330e86f8f7R24-R53" target="code">paint / paint_one (L24-L53)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/shape.py</span> -- default 2a/2b/clear
+        and dispatch helpers.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-b0bb4c383714e45cd99941f9c2eadce485bc4f3bf02417f16ce19735b7ab22b2R204-R245" target="code">dispatch_paint_* / clear (L204-L245)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-b0bb4c383714e45cd99941f9c2eadce485bc4f3bf02417f16ce19735b7ab22b2R255-R274" target="code">paint_local / paint_screen / clear_dirty (L255-L274)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/xy.py</span> -- only XY writes the
+        Python screen sink.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-1444076fbe821d5b997f32ced222d5149867550d74a64112a5ab8dfa4a5a0505R127-R146" target="code">XY paint_local / paint_screen / clear (L127-L146)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/emitters_c.py</span> -- paint_local /
+        paint_screen / clear_dirty emitters.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-28b45543dc5054d74e3d470bff003310af5f5148f12e3de15961ef89902e3e2aR802-R990" target="code">paint_local / paint_screen emitters (L802-L990)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-28b45543dc5054d74e3d470bff003310af5f5148f12e3de15961ef89902e3e2aR1442-R1500" target="code">paint dispatch emit (L1442-L1500)</a>.
+      </p>
+    </li>
+  </ol>
+  <div class="tier-must">
+    <h3>Must review</h3>
+    <ul>
+      <li><a href="https://github.com/jovlinger/utils/pull/14/changes#diff-e465a4d2be8e4fda8185523111ae5172bba5f7052dd3ba1238f27e330e86f8f7R39-R44" target="code">2a then 2b then clear (L39-L44)</a> -- order is the contract.</li>
+      <li><a href="https://github.com/jovlinger/utils/pull/14/changes#diff-b0bb4c383714e45cd99941f9c2eadce485bc4f3bf02417f16ce19735b7ab22b2R265-R270" target="code">Content paint_screen no-op (L265-L270)</a>.</li>
+      <li><a href="https://github.com/jovlinger/utils/pull/14/changes#diff-ada53c4dc79778b8dce08aeabc7f7ad785615ef3ed1f8e2f4f7f9d6cf5a2178eR752-R771" target="code">XYShape_paint_screen_dispatch (L752-L771)</a>.</li>
+    </ul>
+  </div>
+  <div class="tier-skim"><h3>Should skim</h3><p>Swap 2a follows selected child; quiet XY skips bake and screen.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>generated per-leaf paint bodies once emitters are trusted.</p></div>
+  <h3>Tests</h3>
+  <p>Happy path:
+    <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-f2deec8f8205807c308a4431a641bdae437396d71fb91fe8a24db7838a77d586R172-R190" target="code">test_xy_2b_only_writes_screen_then_clear (L172-L190)</a>.
+  </p>
+
+  <h2 id="fc-4">7. FC 4 -- Dispatch, regen, generated C</h2>
+  <h3>Intent</h3>
+  <p>
+    Emitters live apart from the classes. Make regenerates every
+    <code>*.gen.c</code>. Dispatch is split: content bake vs XY paint 2b,
+    plus union Shape switches. C reject helper blocks XY tags in content
+    composites.
+  </p>
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p><span class="path">spinme/shapes/emitters_c.py</span> -- all library
+        update/draw/dirty/paint emitters and dispatch emit.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-28b45543dc5054d74e3d470bff003310af5f5148f12e3de15961ef89902e3e2aR34-R126" target="code">Viewport update/draw emitters (L34-L126)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-28b45543dc5054d74e3d470bff003310af5f5148f12e3de15961ef89902e3e2aR1146-R1195" target="code">emit_content_reject_c (L1146-L1195)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-28b45543dc5054d74e3d470bff003310af5f5148f12e3de15961ef89902e3e2aR1555-R1633" target="code">emit_dispatch_c (L1555-L1633)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/gen_c_methods.py</span> -- write and
+        <code>--check</code> generated C.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-5d72cea60283519fd68e78a3ea8cd622b797e9b1dc220fa1c813e94553c53560R1-R40" target="code">gen_c_methods.py header (L1-L40)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/Makefile</span> and
+        <span class="path">spinme/Makefile</span> -- regen deps and
+        <code>test-shapes</code>.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-d573992af5d4ac35f67052f1863d2f341b71dcfb779d72e1a2bd1d7233fafd79R1-R48" target="code">shapes Makefile (L1-L48)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-ab43288f3bc1df11afabb33f58a4fb2cfaddf7c79619bdd35cc31cfe051e5aceR26-R56" target="code">top SHAPES_GEN deps (L26-L56)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-ab43288f3bc1df11afabb33f58a4fb2cfaddf7c79619bdd35cc31cfe051e5aceR80-R98" target="code">test-shapes (L80-L98)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/lib/ta_shape_dispatch.h</span>,
+        <span class="path">spinme/shapes/lib/ta_shape_dispatch.c</span>,
+        <span class="path">spinme/shapes/lib/ir_pack66.h</span>,
+        <span class="path">spinme/shapes/lib/ir_host_main.c</span> -- C
+        wrappers and ir_shapes smoke main.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-9d2324c0b93f9969557772e64c917b3aa2b9076a17ee6750f88491f78d05cc16R1-R35" target="code">dispatch.h docs (L1-L35)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-cc285479069d03d4d37ac3fe8e4eb5310ac0a44d40b35632aa13a84b71296447R1-R30" target="code">ir_host_main.c (L1-L30)</a>.
+      </p>
+    </li>
+    <li>
+      <p>Generated evidence:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-ada53c4dc79778b8dce08aeabc7f7ad785615ef3ed1f8e2f4f7f9d6cf5a2178eR1-R10" target="code">dispatch banner (L1-L10)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-ada53c4dc79778b8dce08aeabc7f7ad785615ef3ed1f8e2f4f7f9d6cf5a2178eR109-R150" target="code">ir_content_reject_xy_tag (L109-L150)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-d7be3751625cdfd1691a0fae326282afdfb9e82b4965d74c65da309085c3ed6bR1-R20" target="code">viewport_methods.gen.c (L1-L20)</a>.</p>
+      <p>Also generated:
+        <span class="path">spinme/shapes/generated/bitmap_methods.gen.c</span>,
+        <span class="path">spinme/shapes/generated/l2r_methods.gen.c</span>,
+        <span class="path">spinme/shapes/generated/recolor_methods.gen.c</span>,
+        <span class="path">spinme/shapes/generated/swap_methods.gen.c</span>,
+        <span class="path">spinme/shapes/generated/t2b_methods.gen.c</span>,
+        <span class="path">spinme/shapes/generated/xy_methods.gen.c</span>.</p>
+    </li>
+  </ol>
+  <div class="tier-must">
+    <h3>Must review</h3>
+    <p>Reject helper present; content vs XY dispatch split; <code>--check</code>
+      is the bit-identical gate.</p>
+  </div>
+  <div class="tier-skim"><h3>Should skim</h3><p>test_shape_dispatch.py / test_dispatch_packing.py / test_emitters.py.</p></div>
+  <div class="tier-skip">
+    <h3>Can skip</h3>
+    <p>Full generated method bodies after the emitter and --check pass:
+      viewport/bitmap/l2r/recolor/swap/t2b/xy <code>*_methods.gen.c</code>.</p>
+  </div>
+  <h3>Tests</h3>
+  <p><code>make test-shapes</code>;
+    <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-d9212a1b500721f76daebae69d2dde3306f63e6eb6c7181f2626df5007dd43c2R196-R217" target="code">generated reject + split dispatch (L196-L217)</a>.
+  </p>
+
+  <h2 id="fc-5">8. FC 5 -- Host DRAW_CORE and firmware static link</h2>
+  <h3>Intent</h3>
+  <p>
+    Generated IR is no longer an ir_shapes-only compile check. Host
+    <code>DRAW_CORE</code> appends <code>IR_LINK</code>. Firmware
+    <code>ta_host</code> static-links the same units.
+    <code>ta_glass_paint</code> calls <code>ta_ir_glass_paint</code> every
+    lit frame. IR 2b is still a stub glass write; phase1/phase2 own pixels.
+  </p>
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p><span class="path">spinme/host/Makefile</span> -- IR_GEN list,
+        IR_LINK, DRAW_CORE append, ir_shapes smoke.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-f64a0253913bc1181fe9392c48c81a81eb66473cf2d6d5cb69e8905ceaf0089eR65-R98" target="code">IR_LINK into DRAW_CORE (L65-L98)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/host/shape/ta_ir_glass.c</span> and
+        <span class="path">spinme/host/shape/ta_ir_glass.h</span> (new) --
+        bind XY roots; unbound still enters generated dispatch with NULL.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-b3eef9dcd1b8f6253e1100b77fa6d6bb8ce3827ea80d8fd745c5dd14a3b26de6R1-R27" target="code">ta_ir_glass.h (L1-L27)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-a4b1d4c86222713c24a6418ceec11683b5140dab6e35569e142593333ec29e4fR33-R50" target="code">ta_ir_glass_paint (L33-L50)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/host/shape/ta_draw_glass.c</span> -- product
+        paint now calls the IR hook before phase1/phase2.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-8a10527b00e3e5079bd6ef73f4cb9f308985bdd362df65da373aca096402b97bR955-R971" target="code">ta_glass_paint IR call (L955-L971)</a>.
+      </p>
+    </li>
+    <li>
+      <p>Firmware:
+        <span class="path">spinme/firmware/waveshare-knob-touch-lcd-1.8/platformio.ini</span>
+        adds <code>-DSPINME_IR_HOST</code>;
+        <span class="path">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/README.md</span>
+        documents the new symlinks; generated copies and dispatch wrappers
+        land under <span class="path">src/ta_host/</span>.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-99d9ec6a6fcb47ff423e131a6112f2ea33b824a43f078db4e282460b4dc7cb48R16-R21" target="code">SPINME_IR_HOST (L16-L21)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-0fe5fa2772522d9f28e71b90f354c933d8fc89a71148557b1017bd3a8f97307fR40-R55" target="code">IR symlink block (L40-L55)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-a4b1d4c86222713c24a6418ceec11683b5140dab6e35569e142593333ec29e4fR1-R20" target="code">firmware ta_ir_glass.c (L1-L20)</a>.
+      </p>
+      <p>Firmware copies (same bytes as host/shapes):
+        <span class="path">.../ta_host/ta_ir_glass.h</span>,
+        <span class="path">.../ta_host/ta_shape_dispatch.c</span>,
+        <span class="path">.../ta_host/ta_shape_dispatch.h</span>,
+        <span class="path">.../ta_host/ir_pack66.h</span>,
+        <span class="path">.../ta_host/dispatch.gen.c</span>,
+        <span class="path">.../ta_host/bitmap_methods.gen.c</span>,
+        <span class="path">.../ta_host/l2r_methods.gen.c</span>,
+        <span class="path">.../ta_host/viewport_methods.gen.c</span>,
+        <span class="path">.../ta_host/swap_methods.gen.c</span>,
+        <span class="path">.../ta_host/t2b_methods.gen.c</span>,
+        <span class="path">.../ta_host/recolor_methods.gen.c</span>,
+        <span class="path">.../ta_host/xy_methods.gen.c</span>,
+        <span class="path">.../ta_host/app_title_methods.gen.c</span>,
+        <span class="path">.../ta_host/app_follow_methods.gen.c</span>.</p>
+    </li>
+    <li>
+      <p>Context outside the PR files list:
+        <span class="path">spinme/host/shape/ta_draw_glass.h</span>
+        (unchanged glass owner header).</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/blob/8fe36f173402482201945a1cfb82e743a9f15d9e/spinme/host/shape/ta_draw_glass.h#L1-L20" target="code">ta_draw_glass.h (L1-L20)</a>.
+      </p>
+    </li>
+  </ol>
+  <div class="tier-must">
+    <h3>Must review</h3>
+    <ul>
+      <li><a href="https://github.com/jovlinger/utils/pull/14/changes#diff-f64a0253913bc1181fe9392c48c81a81eb66473cf2d6d5cb69e8905ceaf0089eR84-R86" target="code">DRAW_CORE += IR_LINK (L84-L86)</a>.</li>
+      <li><a href="https://github.com/jovlinger/utils/pull/14/changes#diff-8a10527b00e3e5079bd6ef73f4cb9f308985bdd362df65da373aca096402b97bR967-R970" target="code">ta_ir_glass_paint call (L967-L970)</a> -- IR runs, pixels still phase1/phase2.</li>
+      <li><a href="https://github.com/jovlinger/utils/pull/14/changes#diff-a4b1d4c86222713c24a6418ceec11683b5140dab6e35569e142593333ec29e4fR37-R43" target="code">unbound NULL dispatch (L37-L43)</a> -- link is live even with no XY roots.</li>
+    </ul>
+  </div>
+  <div class="tier-skim"><h3>Should skim</h3><p>Firmware symlink list vs host IR_GEN names; platformio -I src/ta_host.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Firmware generated copies once shapes/generated is reviewed; ir_shapes smoke main.</p></div>
+  <h3>Tests</h3>
+  <p>
+    <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-d9212a1b500721f76daebae69d2dde3306f63e6eb6c7181f2626df5007dd43c2R265-R269" target="code">host Makefile now splices IR into DRAW_CORE (L265-L269)</a>.
+    Host <code>make test</code> still runs frozen <span class="path">host/tests</span>.
+  </p>
+
+  <h2 id="fc-6">9. FC 6 -- App TITLE and FollowChrome</h2>
+  <h3>Intent</h3>
+  <p>
+    Application UI lives under <span class="path">spinme/shapes/app/</span>.
+    TitleCompose is the TITLE Recolor nest. FollowChrome is 10 XYShape roots
+    over ContentShape children. Neither is a library tag.
+  </p>
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p><span class="path">spinme/shapes/app/title.py</span> -- TITLE nest
+        idxs 904/905/914.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-bd41bb95c405363744128dfada133a8c1b8cc949ef820b055dcf096d5294e53aR1-R36" target="code">TitleCompose header (L1-L36)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/app/follow.py</span> (new) --
+        FollowChrome place, XY roots, paint 2b z-order.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-ed0d7bdf8e06ef607d653c7690eb83892fd8c16760b9d3d8a865cc1516b93c45R225-R276" target="code">FollowChrome slots (L225-L276)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-ed0d7bdf8e06ef607d653c7690eb83892fd8c16760b9d3d8a865cc1516b93c45R475-R504" target="code">xy_roots / update / paint (L475-L504)</a>.
+      </p>
+    </li>
+    <li>
+      <p><span class="path">spinme/shapes/app/emitters_c.py</span> and
+        <span class="path">spinme/shapes/app/__init__.py</span> -- app
+        emitters, separate from library tags.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-f800d0a4bb0151a9f84c12af86fdd5bbe9cc9b879c5a26f7ec4757336a29e4ffR1-R30" target="code">app emitters header (L1-L30)</a>.
+      </p>
+    </li>
+    <li>
+      <p>Generated:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-8d27416c65495caf8149d8ed879153641a40b0b372d45b835ecf77e32ce2a594R1-R15" target="code">app_title_methods.gen.c (L1-L15)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-20a384938f1a96facedf7712992c4ebac7ebd798d59ae9be6e3802f7eedde723R1-R15" target="code">app_follow_methods.gen.c (L1-L15)</a>.</p>
+    </li>
+  </ol>
+  <div class="tier-must">
+    <h3>Must review</h3>
+    <p>FollowChrome XY roots wrap ContentShape children; TITLE nest is
+      Recolor outside / Viewport otherwise; app types are not registered as
+      library tags 1..7.</p>
+  </div>
+  <div class="tier-skim"><h3>Should skim</h3><p>product_place holes and high-z slots.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Generated app method bodies after emitters.</p></div>
+  <h3>Tests</h3>
+  <p>Happy path:
+    <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-5a49feda2073d5e0b1d989b90780f80ef98ebd2501b961a60c60fa1e04e8c364R154-R166" target="code">test_xy_roots_are_xyshape_over_content (L154-L166)</a>.
+    Also
+    <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-ef6930a0fb777ae42f3a9e574f375dca4242c096c60f142bfad68fe4d34d80a0R1-R40" target="code">test_app_title.py (L1-L40)</a>.
+  </p>
+
+  <h2 id="fc-7">10. FC 7 -- Tests</h2>
+  <h3>Intent</h3>
+  <p>
+    New coverage lives under <span class="path">spinme/shapes/test_*.py</span>.
+    The PR must not edit <span class="path">spinme/host/tests/</span>.
+  </p>
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p>Python suites:
+        <span class="path">spinme/shapes/test_viewport_shape.py</span>,
+        <span class="path">spinme/shapes/test_bitmap_shape.py</span>,
+        <span class="path">spinme/shapes/test_l2r_shape.py</span>,
+        <span class="path">spinme/shapes/test_recolor_shape.py</span>,
+        <span class="path">spinme/shapes/test_swap_shape.py</span>,
+        <span class="path">spinme/shapes/test_t2b_shape.py</span>,
+        <span class="path">spinme/shapes/test_xy_shape.py</span>,
+        <span class="path">spinme/shapes/test_dirty.py</span>,
+        <span class="path">spinme/shapes/test_paint.py</span>,
+        <span class="path">spinme/shapes/test_shape_dispatch.py</span>,
+        <span class="path">spinme/shapes/test_dispatch_packing.py</span>,
+        <span class="path">spinme/shapes/test_emitters.py</span>,
+        <span class="path">spinme/shapes/test_compose.py</span>,
+        <span class="path">spinme/shapes/test_glyph_bin.py</span>,
+        <span class="path">spinme/shapes/test_pack66.py</span>,
+        <span class="path">spinme/shapes/test_app_title.py</span>,
+        <span class="path">spinme/shapes/test_app_follow.py</span>.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-45a8f8e8f6b317360bb47c146d49f7438155e68375fe2d9562c394e24b7a229aR1-R30" target="code">test_viewport_shape.py (L1-L30)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-b4f1a9943ef07fc5f13a1a09929bb378951291bcea9704af919556bc044bde6cR54-R80" target="code">DirtyQueryTests start (L54-L80)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-f2deec8f8205807c308a4431a641bdae437396d71fb91fe8a24db7838a77d586R62-R90" target="code">PaintAssemblyTests start (L62-L90)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-88d192f0f9529a32507b52a5a6ebd8e54f3584a0b5c76c2e0883c338736cb56cR1-R30" target="code">test_compose.py (L1-L30)</a>.
+      </p>
+    </li>
+  </ol>
+  <div class="tier-must">
+    <h3>Must review</h3>
+    <p>No <span class="path">spinme/host/tests/</span> path in the PR files list.
+      Happy-path paint and hierarchy tests above must stay green.</p>
+  </div>
+  <div class="tier-skim"><h3>Should skim</h3><p>test_compose.py idx-table fixtures; packing tests.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Repeated per-shape unittest boilerplate.</p></div>
+  <h3>Tests</h3>
+  <p><code>make test-shapes</code>; host <code>make test</code> still green.</p>
+
+  <h2 id="fc-9">12. FC 9 -- Test tree under spinme/tests</h2>
+  <h3>Intent</h3>
+  <p>
+    Follow-on relocation on branch <code>7a76d309-spinme-python-sot-shape</code>.
+    Spinme tests now live in one tree, <span class="path">spinme/tests/</span>,
+    grouped by subject area, with Python and C in separate <span class="path">py/</span>
+    and <span class="path">c/</span> directories.
+    pr:14 is already merged, so these paths are on the branch after that PR.
+  </p>
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p><a href="https://github.com/jovlinger/utils/blob/7a76d309-spinme-python-sot-shape/spinme/tests/README.md" target="code"><span class="path">spinme/tests/README.md</span></a>
+        -- inventory of the new test tree and how to run it.</p>
+    </li>
+    <li>
+      <p>Subject directories:
+        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/shapes/py" target="code"><span class="path">spinme/tests/shapes/py/</span></a>,
+        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/shapes/c" target="code"><span class="path">spinme/tests/shapes/c/</span></a>,
+        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/draw/c" target="code"><span class="path">spinme/tests/draw/c/</span></a>,
+        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/ui/py" target="code"><span class="path">spinme/tests/ui/py/</span></a>,
+        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/ui/c" target="code"><span class="path">spinme/tests/ui/c/</span></a>,
+        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/actors/c" target="code"><span class="path">spinme/tests/actors/c/</span></a>,
+        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/events/c" target="code"><span class="path">spinme/tests/events/c/</span></a>,
+        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/kv/c" target="code"><span class="path">spinme/tests/kv/c/</span></a>,
+        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/net/c" target="code"><span class="path">spinme/tests/net/c/</span></a>,
+        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/log/c" target="code"><span class="path">spinme/tests/log/c/</span></a>,
+        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/taskevent/py" target="code"><span class="path">spinme/tests/taskevent/py/</span></a>,
+        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/uimk2/c" target="code"><span class="path">spinme/tests/uimk2/c/</span></a>,
+        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/uimk2/py" target="code"><span class="path">spinme/tests/uimk2/py/</span></a>,
+        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/cli/py" target="code"><span class="path">spinme/tests/cli/py/</span></a>,
+        <a href="https://github.com/jovlinger/utils/tree/7a76d309-spinme-python-sot-shape/spinme/tests/ondevice" target="code"><span class="path">spinme/tests/ondevice/</span></a>.</p>
+    </li>
+    <li>
+      <p>Build wiring:
+        <a href="https://github.com/jovlinger/utils/blob/7a76d309-spinme-python-sot-shape/spinme/Makefile" target="code"><span class="path">spinme/Makefile</span></a>,
+        <a href="https://github.com/jovlinger/utils/blob/7a76d309-spinme-python-sot-shape/spinme/host/Makefile" target="code"><span class="path">spinme/host/Makefile</span></a>,
+        <a href="https://github.com/jovlinger/utils/blob/7a76d309-spinme-python-sot-shape/spinme/host/pytest.ini" target="code"><span class="path">spinme/host/pytest.ini</span></a>,
+        <a href="https://github.com/jovlinger/utils/blob/7a76d309-spinme-python-sot-shape/spinme/uimk2/Makefile" target="code"><span class="path">spinme/uimk2/Makefile</span></a>.
+        Pytest uses <code>--import-mode=importlib</code> because a directory named
+        <span class="path">py</span> collides with the installed <code>py</code> module.</p>
+    </li>
+  </ol>
+  <div class="tier-must">
+    <h3>Must review</h3>
+    <p>Moved tests keep their checks. Path calculations inside moved Python tests
+      point back at <span class="path">spinme/shapes</span>, <span class="path">spinme/host</span>,
+      and <span class="path">spinme/uimk2</span>. Host C tests are found through VPATH.</p>
+  </div>
+  <div class="tier-skim"><h3>Should skim</h3><p>Documentation references updated to <span class="path">spinme/tests/</span>.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Pure renames whose file contents are unchanged.</p></div>
+  <h3>Tests</h3>
+  <p>From <span class="path">spinme/</span>: <code>make test</code>.
+    UI pytest: <code>.venv/bin/pytest -q -c pytest.ini ../tests/ui/py</code> from <span class="path">spinme/host/</span>.</p>
+
+  <h2 id="fc-8">11. FC 8 -- Docs and as-built delta</h2>
+  <h3>Intent</h3>
+  <p>
+    The doc keeps the target org sharp: only XYShapes reach the screen.
+    The delta table says what IR landed vs what product glass still does.
+  </p>
+  <h3>Affected files</h3>
+  <ol>
+    <li>
+      <p><span class="path">spinme/docs/shapes-and-drawing.md</span> --
+        target paint assembly, ContentShape vs XYShape, FollowChrome, and
+        as-built delta including the USB smoke note.</p>
+      <p>Regions:
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-38049e99239c39d0e2dc1b0b517a004a9f97283d5fc2dcd94a2221c943376067R740-R802" target="code">Target paint assembly (L740-L802)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-38049e99239c39d0e2dc1b0b517a004a9f97283d5fc2dcd94a2221c943376067R810-R819" target="code">delta vs as-built (L810-L819)</a>,
+        <a href="https://github.com/jovlinger/utils/pull/14/changes#diff-38049e99239c39d0e2dc1b0b517a004a9f97283d5fc2dcd94a2221c943376067R839" target="code">IR link + USB smoke row (L839)</a>.
+      </p>
+    </li>
+  </ol>
+  <div class="tier-must">
+    <h3>Must review</h3>
+    <p>Do not blur target XY-only screen with as-built UILayout exteriors.
+      USB smoke did not confirm Python UI on glass.</p>
+  </div>
+  <div class="tier-skim"><h3>Should skim</h3><p>FollowChrome paragraph in the target section.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Older PLAN table rows below the target section.</p></div>
+  <h3>Tests</h3>
+  <p>None for prose; FC 1/3/6 tests lock the IR half of the story.</p>
+
+</body>
+</html>

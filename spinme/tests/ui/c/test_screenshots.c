@@ -1,4 +1,4 @@
-/* local/: pixel-perfect glass UI vs PNG goldens in ../../screenshots/
+/* tests/ui/c/: pixel-perfect glass UI vs PNG goldens in ../../screenshots/
  * (paths assume cwd spinme/host). Compares RGB via ta_pack66_png_pixel_equal.
  * Refresh: SPINME_UI_UPDATE_GOLDEN=1 ./build/test_screenshots
  */

@@ -14,7 +14,7 @@ import unittest
 
 from PIL import ImageFont
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "uimk2"))
 GEN = os.path.join(HERE, "gen_glyphs.py")
 FONT = "/System/Library/Fonts/Helvetica.ttc"
 SIZES = (12, 24)
