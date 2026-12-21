@@ -35,9 +35,9 @@
 <body>
   <h1>Review guide -- spinme, all subsystems</h1>
   <p class="meta">
-    Branch: <code>7a76d309-spinme-python-sot-shape</code> into <code>spinme-python-ir-review-base</code>.
+    Branch: <code>7a76d309-spinme-python-sot-shape</code> into <code>dev</code>.
     PR: <a href="https://github.com/jovlinger/utils/pull/16" target="code">pr:16</a>.
-    Head: <code>sha:d8095b0</code>.
+    Head: <code>sha:0da4402</code>.
     Todo: <code>todo:7a76d309</code>.
     Template citations use the constant form <code>code:REPO_PATH:START-END</code>.
   </p>
@@ -138,16 +138,15 @@ NTP: after Wi-Fi connects, SNTP sets the clock used by the clock digits.
 KV: one image holds settings and actor images; HTTP PUT writes keys.
 Log: lines go into rings and are drained to a syslog receiver.</pre>
   <p>
-    <strong id="file-count">Why the PR lists 282 files.</strong> GitHub counts 39 added,
-    164 modified, 1 removed, and 78 renamed files against
-    <code>spinme-python-ir-review-base</code>. The 78 renames are the move of
-    existing tests into <span class="path">spinme/tests/&lt;subject&gt;/{py,c}/</span>.
-    Most of the modified files changed because the review asked that every C
-    function in the project have a docstring listing its arguments, whether
-    each argument is in, out, or inout, and its return value. Those comment
-    additions touch firmware, actors, UI, uimk2, and tests. The firmware
-    directory <span class="path">src/ta_host/</span> contains symlinks, and a
-    change to a linked source appears again under the symlink path.
+    <strong id="file-count">Why the PR lists 50 files.</strong> GitHub counts 37 added
+    and 13 modified files against <code>dev</code>. The move of existing tests
+    into <span class="path">spinme/tests/&lt;subject&gt;/{py,c}/</span> and the
+    docstring updates that list each C function's arguments and return value
+    are committed on <code>dev</code> at <code>sha:3e85ec5</code>, and that
+    branch is merged into this PR. Because <code>dev</code> is the base of
+    pr:16, those renames and docstring updates are outside this Changes view.
+    Files that only carry those changes are linked here as blob pages at the
+    PR head, and the catalog still describes every tracked spinme file.
   </p>
 
   <h2 id="functional-changes">2. Functional changes</h2>
@@ -192,7 +191,7 @@ Log: lines go into rings and are drained to a syslog receiver.</pre>
       <a href="code:review-guide.html:1-20" target="code">review-guide.html</a>, and
       <a href="code:spinme/review-guide-python-c.html:1-20" target="code">spinme/review-guide-python-c.html</a>.
       The removed file
-      <a href="https://github.com/jovlinger/utils/pull/16/changes#diff-02cb952c472495f3e84d1627e4de3e7f68ce9dc04a3f5539cb66cfa8b10ec57bL1-L63" target="code">spinme/host/tests/README.md, removed, left side L1-L63</a>
+      <a href="https://github.com/jovlinger/utils/blob/a85749a08714d47f9d0d08074a53f81946eef4d4/spinme/host/tests/README.md#L1-L63" target="code">spinme/host/tests/README.md, removed, left side L1-L63</a>
       was replaced by <a href="code:spinme/tests/README.md:1-79" target="code">spinme/tests/README.md</a>.</li>
   </ul>
 
@@ -890,7 +889,7 @@ pack66_a2_from_u8(alpha8):
 <li><a href="code:spinme/tests/ui/c/test_screenshots.c:1-257" target="code">spinme/tests/ui/c/test_screenshots.c</a> <span class='meta'>[renamed]</span> -- tests/ui/c/: pixel-perfect glass UI vs PNG goldens in ../../screenshots/ (paths assume cwd spinme/host). Compares RGB via ta_pack66_png_pixel_equal. Refresh: SPINME_UI_UPDATE_GOLDEN=1 ./build/test_screenshots Defines: fake_alloc, fake_push, fb_clear_from_base, copy_file, check_png, main. Renamed from <span class='path'>spinme/host/tests/local/test_screenshots.c</span>.</li>
 <li><a href="code:spinme/tests/ui/c/test_xy_timed_redraw.c:1-370" target="code">spinme/tests/ui/c/test_xy_timed_redraw.c</a> <span class='meta'>[renamed]</span> -- SUPERSEDED: runner is tests/ui/py/test_xy_timed_redraw.py + build/test_driver. Kept as reference only; not built by make test. Demo + test: timed redraw via PRODUCT glass only (ta_glass_paint). No XY/RLC DIY paint. Same seam as uitest / test_compose_timed / Defines: fake_alloc, fake_push, mkdir_p, files_bit_identical, copy_file, count_diff, count_nonzero_band, apply_frame, main. Renamed from <span class='path'>spinme/host/tests/local/test_xy_timed_redraw.c</span>.</li>
 <li><a href="code:spinme/tests/ui/c/uitest_example.spec:1-7" target="code">spinme/tests/ui/c/uitest_example.spec</a> <span class='meta'>[renamed]</span> -- Example uitest spec (paths relative to this file&#x27;s directory). Renamed from <span class='path'>spinme/host/tests/local/uitest_example.spec</span>.</li>
-<li><a href="https://github.com/jovlinger/utils/pull/16/changes#diff-1e17a0bba381598b3b00326d3bcf7033a2939aa1e1326d0d0024ea1596ed7059" target="code">spinme/tests/ui/py/__init__.py</a> <span class='meta'>[renamed]</span> -- Empty package marker for the Python UI tests. Renamed from <span class='path'>spinme/host/tests/ui/__init__.py</span>.</li>
+<li><a href="https://github.com/jovlinger/utils/blob/0da4402e385a3a9dd67086785ae0ebc32b72f808/spinme/tests/ui/py/__init__.py" target="code">spinme/tests/ui/py/__init__.py</a> <span class='meta'>[renamed]</span> -- Empty package marker for the Python UI tests. Renamed from <span class='path'>spinme/host/tests/ui/__init__.py</span>.</li>
 <li><a href="code:spinme/tests/ui/py/client_for_test_driver.py:1-241" target="code">spinme/tests/ui/py/client_for_test_driver.py</a> <span class='meta'>[renamed]</span> -- Drive host/build/test_driver: stdin commands, stdout PNG paths. Defines: UiDriverError, UiDriver, files_bit_identical, ensure_test_driver_built, host_root_from_here. Renamed from <span class='path'>spinme/host/tests/ui/client_for_test_driver.py</span>.</li>
 <li><a href="code:spinme/tests/ui/py/conftest.py:1-33" target="code">spinme/tests/ui/py/conftest.py</a> <span class='meta'>[renamed]</span> -- Pytest fixtures for test_driver-driven host UI tests. Defines: host_dir, test_driver_bin, test_driver. Renamed from <span class='path'>spinme/host/tests/ui/conftest.py</span>.</li>
 <li><a href="code:spinme/tests/ui/py/test_compose_timed.py:1-70" target="code">spinme/tests/ui/py/test_compose_timed.py</a> <span class='meta'>[renamed]</span> -- Product-glass compose demo: title Recolor OUTSIDE/INSIDE + clock-driven ox. Python owns asserts (nest, strong channel, frame diffs). C test_driver paints. Title Viewport.ox is recalculated from injected clock ms on each update. Defines: test_compose_timed_nests. Renamed from <span class='path'>spinme/host/tests/ui/test_compose_timed.py</span>.</li>
@@ -933,7 +932,7 @@ pack66_a2_from_u8(alpha8):
 <li><a href="code:spinme/hardware/waveshare-knob-touch-lcd-1.8/frameworks-ota.md:1-45" target="code">spinme/hardware/waveshare-knob-touch-lcd-1.8/frameworks-ota.md</a> <span class='meta'>[outside PR diff]</span> -- # Live probe (2026-09-07) ## U4WDH orientation</li>
 <li><a href="code:spinme/hardware/waveshare-knob-touch-lcd-1.8/hardware-identity.md:1-33" target="code">spinme/hardware/waveshare-knob-touch-lcd-1.8/hardware-identity.md</a> <span class='meta'>[outside PR diff]</span> -- # Live USB evidence (2026-09-07)</li>
 <li><a href="code:spinme/hardware/waveshare-knob-touch-lcd-1.8/usb-enumerate-2026-09-07.md:1-72" target="code">spinme/hardware/waveshare-knob-touch-lcd-1.8/usb-enumerate-2026-09-07.md</a> <span class='meta'>[outside PR diff]</span> -- ## S3 partition table (OTA-ready)</li>
-<li><a href="code:spinme/review-guide-python-c.html:1-2092" target="code">spinme/review-guide-python-c.html</a> <span class='meta'>[added]</span> -- Committed copy of this review guide, kept at the constant path spinme/review-guide-python-c.html.</li>
+<li><a href="code:spinme/review-guide-python-c.html:1-1066" target="code">spinme/review-guide-python-c.html</a> <span class='meta'>[added]</span> -- Committed copy of this review guide, kept at the constant path spinme/review-guide-python-c.html.</li>
 </ul>
 <h3 id="catalog-build">Build files and scripts (16 files)</h3>
 <ul class="files">
