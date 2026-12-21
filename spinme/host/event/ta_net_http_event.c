@@ -34,6 +34,9 @@ static int g_have_blob;
 static char g_mdns_name[TA_NAME_MAX];
 static unsigned g_mdns_count;
 
+/* clear_blob -- Clear blob.
+ * Arguments: none.
+ * Returns: nothing. */
 static void clear_blob(void) {
     free(g_blob);
     g_blob = NULL;
@@ -43,6 +46,9 @@ static void clear_blob(void) {
     g_have_blob = 0;
 }
 
+/* ta_net_http_reset -- Ta net http reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_net_http_reset(void) {
     g_wait = NULL;
     g_want_sid = 0;
@@ -51,10 +57,18 @@ void ta_net_http_reset(void) {
     clear_blob();
 }
 
+/* ta_net_http_set_wait -- Ta net http set wait.
+ * Arguments:
+ *   fn: in, ta_net_http_wait_fn fn
+ * Returns: nothing. */
 void ta_net_http_set_wait(ta_net_http_wait_fn fn) {
     g_wait = fn;
 }
 
+/* ta_net_http_offer_reply -- Ta net http offer reply.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: nothing. */
 void ta_net_http_offer_reply(const ta_event_envelope_t *env) {
     if (env == NULL) {
         return;
@@ -70,6 +84,13 @@ void ta_net_http_offer_reply(const ta_event_envelope_t *env) {
     g_have_offer = 1;
 }
 
+/* ta_net_http_offer_blob_take -- Ta net http offer blob take.
+ * Arguments:
+ *   session_id: in, ta_session_id_t session_id
+ *   http_status: in, unsigned http_status
+ *   bytes: inout, uint8_t *bytes
+ *   n: in, size_t n
+ * Returns: int. */
 int ta_net_http_offer_blob_take(ta_session_id_t session_id,
                                 unsigned http_status, uint8_t *bytes,
                                 size_t n) {
@@ -89,6 +110,13 @@ int ta_net_http_offer_blob_take(ta_session_id_t session_id,
     return 0;
 }
 
+/* ta_net_http_offer_blob -- Ta net http offer blob.
+ * Arguments:
+ *   session_id: in, ta_session_id_t session_id
+ *   http_status: in, unsigned http_status
+ *   bytes: in, const void *bytes
+ *   n: in, size_t n
+ * Returns: int. */
 int ta_net_http_offer_blob(ta_session_id_t session_id, unsigned http_status,
                            const void *bytes, size_t n) {
     uint8_t *copy;
@@ -119,6 +147,11 @@ int ta_net_http_offer_blob(ta_session_id_t session_id, unsigned http_status,
     return 0;
 }
 
+/* ta_list_events_offer -- Ta list events offer.
+ * Arguments:
+ *   req: in, const ta_event_envelope_t *req
+ *   csv: in, const char *csv
+ * Returns: int. */
 int ta_list_events_offer(const ta_event_envelope_t *req, const char *csv) {
     ta_event_envelope_t reply;
     size_t n;
@@ -148,6 +181,12 @@ int ta_list_events_offer(const ta_event_envelope_t *req, const char *csv) {
     return 0;
 }
 
+/* default_wait -- Default wait.
+ * Arguments:
+ *   session_id: in, ta_session_id_t session_id
+ *   out: out, ta_event_envelope_t *out
+ *   timeout_ms: in, uint32_t timeout_ms
+ * Returns: int. */
 static int default_wait(ta_session_id_t session_id, ta_event_envelope_t *out,
                         uint32_t timeout_ms) {
     (void)timeout_ms;
@@ -171,6 +210,10 @@ static int default_wait(ta_session_id_t session_id, ta_event_envelope_t *out,
     return 0;
 }
 
+/* hex_nibble -- Hex nibble.
+ * Arguments:
+ *   c: in, char c
+ * Returns: int. */
 static int hex_nibble(char c) {
     if (c >= '0' && c <= '9') {
         return c - '0';
@@ -184,6 +227,13 @@ static int hex_nibble(char c) {
     return -1;
 }
 
+/* url_decode -- Url decode.
+ * Arguments:
+ *   dst: inout, char *dst
+ *   cap: in, size_t cap
+ *   src: in, const char *src
+ *   n: in, size_t n
+ * Returns: size_t. */
 static size_t url_decode(char *dst, size_t cap, const char *src, size_t n) {
     size_t di;
     size_t si;
@@ -214,6 +264,13 @@ static size_t url_decode(char *dst, size_t cap, const char *src, size_t n) {
     return di;
 }
 
+/* form_set -- Form set.
+ * Arguments:
+ *   flat: inout, ta_net_http_kv_t *flat
+ *   nflat: inout, size_t *nflat
+ *   key: in, const char *key
+ *   val: in, const char *val
+ * Returns: int. */
 static int form_set(ta_net_http_kv_t *flat, size_t *nflat, const char *key,
                     const char *val) {
     size_t i;
@@ -233,6 +290,13 @@ static int form_set(ta_net_http_kv_t *flat, size_t *nflat, const char *key,
     return 0;
 }
 
+/* parse_form -- Parse form.
+ * Arguments:
+ *   flat: inout, ta_net_http_kv_t *flat
+ *   nflat: inout, size_t *nflat
+ *   s: in, const char *s
+ *   n: in, size_t n
+ * Returns: int. */
 static int parse_form(ta_net_http_kv_t *flat, size_t *nflat, const char *s,
                       size_t n) {
     size_t i;
@@ -285,6 +349,10 @@ static int parse_form(ta_net_http_kv_t *flat, size_t *nflat, const char *s,
     return 0;
 }
 
+/* ascii_downcase -- Ascii downcase.
+ * Arguments:
+ *   s: inout, char *s
+ * Returns: nothing. */
 static void ascii_downcase(char *s) {
     size_t i;
 
@@ -298,6 +366,12 @@ static void ascii_downcase(char *s) {
     }
 }
 
+/* form_get -- Form get.
+ * Arguments:
+ *   flat: in, const ta_net_http_kv_t *flat
+ *   nflat: in, size_t nflat
+ *   key: in, const char *key
+ * Returns: const char *. */
 static const char *form_get(const ta_net_http_kv_t *flat, size_t nflat,
                             const char *key) {
     size_t i;
@@ -310,6 +384,13 @@ static const char *form_get(const ta_net_http_kv_t *flat, size_t nflat,
     return NULL;
 }
 
+/* build_event_from_form -- Build event from form.
+ * Arguments:
+ *   event_name: in, const char *event_name
+ *   flat: in, const ta_net_http_kv_t *flat
+ *   nflat: in, size_t nflat
+ *   ev: inout, ta_event_t *ev
+ * Returns: int. */
 static int build_event_from_form(const char *event_name,
                                  const ta_net_http_kv_t *flat, size_t nflat,
                                  ta_event_t *ev) {
@@ -438,6 +519,13 @@ static int build_event_from_form(const char *event_name,
     return -1;
 }
 
+/* fill_response -- Fill response.
+ * Arguments:
+ *   out: out, ta_net_http_response_t *out
+ *   status: in, int status
+ *   body: in, const void *body
+ *   body_len: in, size_t body_len
+ * Returns: nothing. */
 static void fill_response(ta_net_http_response_t *out, int status,
                           const void *body, size_t body_len) {
     out->http_status = status;
@@ -456,6 +544,13 @@ static void fill_response(ta_net_http_response_t *out, int status,
     }
 }
 
+/* fill_response_blob -- Fill response blob.
+ * Arguments:
+ *   out: out, ta_net_http_response_t *out
+ *   status: in, int status
+ *   blob: inout, uint8_t *blob
+ *   blob_len: in, size_t blob_len
+ * Returns: nothing. */
 static void fill_response_blob(ta_net_http_response_t *out, int status,
                                uint8_t *blob, size_t blob_len) {
     size_t prefix;
@@ -475,6 +570,12 @@ static void fill_response_blob(ta_net_http_response_t *out, int status,
     out->body_len = prefix;
 }
 
+/* ta_net_http_handle_request -- Ta net http handle request.
+ * Arguments:
+ *   req: in, const uint8_t *req
+ *   len: in, size_t len
+ *   out: out, ta_net_http_response_t *out
+ * Returns: int. */
 int ta_net_http_handle_request(const uint8_t *req, size_t len,
                                ta_net_http_response_t *out) {
     const char *text;
@@ -674,11 +775,18 @@ int ta_net_http_handle_request(const uint8_t *req, size_t len,
     return 0;
 }
 
+/* ta_net_mdns_reset -- Ta net mdns reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_net_mdns_reset(void) {
     g_mdns_count = 0;
     snprintf(g_mdns_name, sizeof(g_mdns_name), "%s", "spinme");
 }
 
+/* ta_net_mdns_set_name -- Ta net mdns set name.
+ * Arguments:
+ *   name: in, const char *name
+ * Returns: nothing. */
 void ta_net_mdns_set_name(const char *name) {
     if (name == NULL || name[0] == '\0') {
         return;
@@ -687,10 +795,16 @@ void ta_net_mdns_set_name(const char *name) {
 }
 
 #ifdef SPINME_TA_DEVICE
-/* Provided by firmware C++ shim (ESPmDNS). */
+/* Provided by firmware C++ shim (ESPmDNS).
+ * Arguments:
+ *   hostname: in, const char *hostname
+ * Returns: int. */
 extern int ta_net_mdns_advertise_device(const char *hostname);
 #endif
 
+/* ta_net_mdns_advertise -- Ta net mdns advertise.
+ * Arguments: none.
+ * Returns: int. */
 int ta_net_mdns_advertise(void) {
     const char *name;
 
@@ -706,6 +820,9 @@ int ta_net_mdns_advertise(void) {
     return 0;
 }
 
+/* ta_net_mdns_advertise_count -- Ta net mdns advertise count.
+ * Arguments: none.
+ * Returns: unsigned. */
 unsigned ta_net_mdns_advertise_count(void) {
     return g_mdns_count;
 }

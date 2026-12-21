@@ -41,14 +41,28 @@ typedef struct ta_draw_scene {
 typedef int (*ta_draw_update_fn)(ta_draw_scene_t *scene, ta_draw_node_t *node,
                                 void *ctx);
 
-/* Mark shape + matching UILayouts dirty; then shadow_higher. */
+/* Mark shape + matching UILayouts dirty; then shadow_higher.
+ * Arguments:
+ *   scene: inout, ta_draw_scene_t *scene
+ *   shape_idx: in, unsigned shape_idx
+ * Returns: nothing. */
 void ta_draw_mark_dirty(ta_draw_scene_t *scene, unsigned shape_idx);
+/* ta_draw_propagate_shadow -- Ta draw propagate shadow.
+ * Arguments:
+ *   scene: inout, ta_draw_scene_t *scene
+ *   n: in, const ta_draw_node_t *n
+ * Returns: nothing. */
 void ta_draw_propagate_shadow(ta_draw_scene_t *scene, const ta_draw_node_t *n);
 
 /*
  * Walk nodes farthest->nearest; call fn for each (incl. NOOP -- app decides).
  * Never touches *pixels. Returns 0 ok, -1 if fn fails or args bad.
- */
+
+ * Arguments:
+ *   scene: inout, ta_draw_scene_t *scene
+ *   fn: in, ta_draw_update_fn fn
+ *   ctx: inout, void *ctx
+ * Returns: int. */
 int ta_draw_update(ta_draw_scene_t *scene, ta_draw_update_fn fn, void *ctx);
 
 #ifdef __cplusplus

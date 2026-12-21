@@ -23,6 +23,14 @@ struct RomJpegInfo {
 
 /* Decode jpeg into dst (dst_w * dst_h * 4). Pre-clears dst to opaque black.
  * Picks the coarsest ROM scale with out >= dst on both axes when possible
- * (else 1/1). MCU RGB888 blocks are NN-mapped into dst. */
+ * (else 1/1). MCU RGB888 blocks are NN-mapped into dst.
+ * Arguments:
+ *   jpeg: in, const uint8_t *jpeg
+ *   len: in, size_t len
+ *   dst: inout, uint8_t *dst
+ *   dst_w: in, uint16_t dst_w
+ *   dst_h: in, uint16_t dst_h
+ *   info: inout, RomJpegInfo *info
+ * Returns: bool. */
 bool rom_jpeg_decode_nn_rgba(const uint8_t *jpeg, size_t len, uint8_t *dst,
                              uint16_t dst_w, uint16_t dst_h, RomJpegInfo *info);

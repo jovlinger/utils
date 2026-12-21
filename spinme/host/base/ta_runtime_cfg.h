@@ -37,13 +37,20 @@ typedef struct ta_runtime_cfg {
     unsigned scroll_ms;
 } ta_runtime_cfg_t;
 
-/* Seed well-known config keys into the live KV image (idempotent puts). */
+/* Seed well-known config keys into the live KV image (idempotent puts).
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_runtime_cfg_put_factory(void);
 
-/* Read KV into out (and into the process cache). Missing keys use defaults. */
+/* Read KV into out (and into the process cache). Missing keys use defaults.
+ * Arguments:
+ *   out: out, ta_runtime_cfg_t *out
+ * Returns: int. */
 int ta_runtime_cfg_load(ta_runtime_cfg_t *out);
 
-/* Last successful load (defaults if never loaded). */
+/* Last successful load (defaults if never loaded).
+ * Arguments: none.
+ * Returns: const ta_runtime_cfg_t *. */
 const ta_runtime_cfg_t *ta_runtime_cfg(void);
 
 #ifdef __cplusplus

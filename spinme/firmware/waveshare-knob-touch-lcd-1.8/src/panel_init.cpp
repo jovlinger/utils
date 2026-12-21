@@ -204,6 +204,9 @@ static const PanelInitCmd kPanelInit[] = {
     {0x36, 1, 0, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
 };
 
+/* panel_apply_waveshare_init -- Panel apply waveshare init.
+ * Arguments: none.
+ * Returns: nothing. */
 void panel_apply_waveshare_init(void) {
   pinMode(PIN_LCD_RST, OUTPUT);
   digitalWrite(PIN_LCD_RST, LOW);

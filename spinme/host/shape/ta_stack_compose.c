@@ -4,6 +4,17 @@
 
 #include <string.h>
 
+/* blit_base_crop -- Blit base crop.
+ * Arguments:
+ *   dst: inout, ta_pack66_t *dst
+ *   ew: in, uint16_t ew
+ *   eh: in, uint16_t eh
+ *   ex: in, int ex
+ *   ey: in, int ey
+ *   base: in, const ta_shape_bitmap_t *base
+ *   base_x: in, int base_x
+ *   base_y: in, int base_y
+ * Returns: nothing. */
 static void blit_base_crop(ta_pack66_t *dst, uint16_t ew, uint16_t eh, int ex,
                            int ey, const ta_shape_bitmap_t *base, int base_x,
                            int base_y) {
@@ -32,12 +43,33 @@ static void blit_base_crop(ta_pack66_t *dst, uint16_t ew, uint16_t eh, int ex,
 
                 ta_unpack66(p, &r, &g, &b, &a);
                 (void)a;
+                /* ta_pack66_rgba -- Ta pack66 rgba.
+                 * Arguments:
+                 *   r: in, r
+                 *   g: in, g
+                 *   b: in, b
+                 * Returns: dst[(size_t)y * ew + x] =. */
                 dst[(size_t)y * ew + x] = ta_pack66_rgba(r, g, b, 3);
             }
         }
     }
 }
 
+/* ta_stack_compose_exterior -- Ta stack compose exterior.
+ * Arguments:
+ *   dst: inout, ta_pack66_t *dst
+ *   ew: in, uint16_t ew
+ *   eh: in, uint16_t eh
+ *   ex: in, int ex
+ *   ey: in, int ey
+ *   base: in, const ta_shape_bitmap_t *base
+ *   base_x: in, int base_x
+ *   base_y: in, int base_y
+ *   uilo: in, const ta_uilayout_t *uilo
+ *   n_uilo: in, size_t n_uilo
+ *   top_slot: in, size_t top_slot
+ *   top: in, const ta_shape_bitmap_t *top
+ * Returns: int. */
 int ta_stack_compose_exterior(ta_pack66_t *dst, uint16_t ew, uint16_t eh,
                               int ex, int ey, const ta_shape_bitmap_t *base,
                               int base_x, int base_y, const ta_uilayout_t *uilo,

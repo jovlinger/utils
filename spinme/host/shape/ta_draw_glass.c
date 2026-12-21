@@ -100,14 +100,31 @@ typedef struct glass_state {
 
 static glass_state_t g;
 
+/* mark_all_dirty -- Mark all dirty.
+ * Arguments: none.
+ * Returns: nothing. */
 static void mark_all_dirty(void);
+/* meta_t2b_sync -- Meta t2b sync.
+ * Arguments: none.
+ * Returns: int. */
 static int meta_t2b_sync(void);
+/* title_wire_graph -- Title wire graph.
+ * Arguments: none.
+ * Returns: int. */
 static int title_wire_graph(void);
 
+/* wire_nav_glyph -- Wire nav glyph.
+ * Arguments:
+ *   down: in, int down
+ * Returns: nothing. */
 static void wire_nav_glyph(int down) {
     ta_glass_set_nav_down(down);
 }
 
+/* wire_selecting -- Wire selecting.
+ * Arguments:
+ *   on: in, int on
+ * Returns: nothing. */
 static void wire_selecting(int on) {
     g.selecting_overlay = on ? 1 : 0;
     if (g.installed) {
@@ -115,6 +132,9 @@ static void wire_selecting(int on) {
     }
 }
 
+/* ta_glass_reset -- Ta glass reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_glass_reset(void) {
     memset(&g, 0, sizeof(g));
     g.lit = 1;
@@ -130,10 +150,18 @@ void ta_glass_reset(void) {
     ta_hit_set_wire(NULL);
 }
 
+/* ta_glass_set_backend -- Ta glass set backend.
+ * Arguments:
+ *   b: in, const ta_glass_backend_t *b
+ * Returns: nothing. */
 void ta_glass_set_backend(const ta_glass_backend_t *b) {
     g.be = b;
 }
 
+/* ta_glass_set_cfg -- Ta glass set cfg.
+ * Arguments:
+ *   c: in, const ta_glass_cfg_t *c
+ * Returns: nothing. */
 void ta_glass_set_cfg(const ta_glass_cfg_t *c) {
     if (c == NULL) {
         g.have_cfg = 0;
@@ -143,14 +171,23 @@ void ta_glass_set_cfg(const ta_glass_cfg_t *c) {
     g.have_cfg = 1;
 }
 
+/* ta_glass_stats -- Ta glass stats.
+ * Arguments: none.
+ * Returns: const ta_glass_stats_t *. */
 const ta_glass_stats_t *ta_glass_stats(void) {
     return &g.st;
 }
 
+/* ta_glass_installed -- Ta glass installed.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_installed(void) {
     return g.installed;
 }
 
+/* ta_glass_base_pixels -- Ta glass base pixels.
+ * Arguments: none.
+ * Returns: const ta_pack66_t *. */
 const ta_pack66_t *ta_glass_base_pixels(void) {
     if (!g.have_cfg) {
         return NULL;
@@ -158,6 +195,11 @@ const ta_pack66_t *ta_glass_base_pixels(void) {
     return g.cfg.base_pixels;
 }
 
+/* ta_glass_panel_size -- Ta glass panel size.
+ * Arguments:
+ *   out_w: out, uint16_t *out_w
+ *   out_h: out, uint16_t *out_h
+ * Returns: nothing. */
 void ta_glass_panel_size(uint16_t *out_w, uint16_t *out_h) {
     if (out_w != NULL) {
         *out_w = g.have_cfg ? g.cfg.panel_w : 0;
@@ -167,26 +209,45 @@ void ta_glass_panel_size(uint16_t *out_w, uint16_t *out_h) {
     }
 }
 
+/* ta_glass_backlight -- Ta glass backlight.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_backlight(void) {
     return g.lit;
 }
 
+/* ta_glass_polled -- Ta glass polled.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_polled(void) {
     return g.polled == TA_GLASS_UNKNOWN ? -1 : (int)g.polled;
 }
 
+/* ta_glass_desired -- Ta glass desired.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_desired(void) {
     return g.desired == TA_GLASS_UNKNOWN ? -1 : (int)g.desired;
 }
 
+/* ta_glass_playing -- Ta glass playing.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_playing(void) {
     return g.playing == TA_GLASS_UNKNOWN ? -1 : (int)g.playing;
 }
 
+/* ta_glass_chrome -- Ta glass chrome.
+ * Arguments: none.
+ * Returns: const ta_follow_chrome_t *. */
 const ta_follow_chrome_t *ta_glass_chrome(void) {
     return &g.chrome;
 }
 
+/* ta_glass_text -- Ta glass text.
+ * Arguments:
+ *   field: in, uint8_t field
+ * Returns: const char *. */
 const char *ta_glass_text(uint8_t field) {
     switch (field) {
     case TA_DRAW_TEXT_ZONE:
@@ -202,7 +263,10 @@ const char *ta_glass_text(uint8_t field) {
     }
 }
 
-/* ---- dirty bookkeeping ------------------------------------------------- */
+/* ---- dirty bookkeeping -------------------------------------------------
+ * Arguments:
+ *   follow_slot: in, unsigned follow_slot
+ * Returns: nothing. */
 
 static void mark_follow_dirty(unsigned follow_slot) {
     ta_shape_bitmap_t *hdr;
@@ -217,6 +281,9 @@ static void mark_follow_dirty(unsigned follow_slot) {
     g.chrome.uilo[follow_slot] = ta_uilo_set_dirty(g.chrome.uilo[follow_slot], 1);
 }
 
+/* mark_all_dirty -- Mark all dirty.
+ * Arguments: none.
+ * Returns: nothing. */
 static void mark_all_dirty(void) {
     size_t i;
 
@@ -228,7 +295,9 @@ static void mark_all_dirty(void) {
 }
 
 /* Pack zone/artist/album L2Rs into the meta T2B; size h from children, w =
- * panel when radius is on so circle-edge ox fits in the exterior. */
+ * panel when radius is on so circle-edge ox fits in the exterior.
+ * Arguments: none.
+ * Returns: int. */
 static int meta_t2b_sync(void) {
     unsigned idxs[3];
     size_t nw = 0;
@@ -289,6 +358,9 @@ static int meta_t2b_sync(void) {
                               (ta_shape_bitmap_t *)(void *)&g.meta_t2b);
 }
 
+/* ta_glass_base_dirty -- Ta glass base dirty.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_glass_base_dirty(void) {
     if (!g.installed) {
         return;
@@ -297,7 +369,10 @@ void ta_glass_base_dirty(void) {
     mark_all_dirty();
 }
 
-/* ---- text construction ------------------------------------------------- */
+/* ---- text construction -------------------------------------------------
+ * Arguments:
+ *   ch: in, char ch
+ * Returns: int. */
 
 static int glyph_ok(char ch) {
     if (g.cfg.glyphs == NULL || ch < 32 || ch > 126) {
@@ -306,7 +381,10 @@ static int glyph_ok(char ch) {
     return g.cfg.glyphs->idx[(unsigned)(ch - 32)] != 0;
 }
 
-/* Keep pixels; install an empty definition of width 1. */
+/* Keep pixels; install an empty definition of width 1.
+ * Arguments:
+ *   s: inout, text_slot_t *s
+ * Returns: nothing. */
 static void set_empty_def(text_slot_t *s) {
     ta_pack66_t *px = s->l2r.pixels;
 
@@ -321,7 +399,11 @@ static void set_empty_def(text_slot_t *s) {
     s->l2r.dirty = 1;
 }
 
-/* Sanitize + clip ascii into the slot's L2R; pixels pointer preserved. */
+/* Sanitize + clip ascii into the slot's L2R; pixels pointer preserved.
+ * Arguments:
+ *   s: inout, text_slot_t *s
+ *   ascii: in, const char *ascii
+ * Returns: int. */
 static int build_text(text_slot_t *s, const char *ascii) {
     char buf[TA_GLASS_TEXT_MAX + 1];
     size_t n = 0;
@@ -362,6 +444,11 @@ static int build_text(text_slot_t *s, const char *ascii) {
     }
 }
 
+/* slot_set_text -- Slot set text.
+ * Arguments:
+ *   ts: in, int ts
+ *   ascii: in, const char *ascii
+ * Returns: int. */
 static int slot_set_text(int ts, const char *ascii) {
     text_slot_t *s = &g.ts[ts];
     size_t len;
@@ -401,6 +488,11 @@ static int slot_set_text(int ts, const char *ascii) {
     return 0;
 }
 
+/* ta_glass_set_text -- Ta glass set text.
+ * Arguments:
+ *   field: in, uint8_t field
+ *   ascii: in, const char *ascii
+ * Returns: int. */
 int ta_glass_set_text(uint8_t field, const char *ascii) {
     int rc;
 
@@ -426,6 +518,9 @@ int ta_glass_set_text(uint8_t field, const char *ascii) {
     return rc;
 }
 
+/* transport_ink_a2 -- Transport ink a2.
+ * Arguments: none.
+ * Returns: uint8_t. */
 static uint8_t transport_ink_a2(void) {
     /* Same idea as volume desired-vs-polled: faint until the player agrees. */
     if (g.playing == TA_GLASS_UNKNOWN || g.playing_polled == TA_GLASS_UNKNOWN) {
@@ -437,10 +532,17 @@ static uint8_t transport_ink_a2(void) {
     return TA_CHROME_A2_SETTLED;
 }
 
+/* transport_draw_key -- Transport draw key.
+ * Arguments: none.
+ * Returns: int. */
 static int transport_draw_key(void) {
     return ((int)g.playing & 0xff) | ((int)transport_ink_a2() << 8);
 }
 
+/* represent_transport_icon -- Represent transport icon.
+ * Arguments:
+ *   force: in, int force
+ * Returns: nothing. */
 static void represent_transport_icon(int force) {
     uint8_t ink;
     int key = transport_draw_key();
@@ -464,6 +566,9 @@ static void represent_transport_icon(int force) {
     }
 }
 
+/* represent_nav_icon -- Represent nav icon.
+ * Arguments: none.
+ * Returns: nothing. */
 static void represent_nav_icon(void) {
     if (g.nav_down) {
         ta_chrome_icon_down_solid(g.nav_px, TA_CHROME_NAV_PX);
@@ -476,6 +581,9 @@ static void represent_nav_icon(void) {
     mark_follow_dirty(TA_FOLLOW_NAV);
 }
 
+/* represent_status -- Represent status.
+ * Arguments: none.
+ * Returns: nothing. */
 static void represent_status(void) {
     char vol[8];
     uint8_t shown = g.polled;
@@ -492,6 +600,13 @@ static void represent_status(void) {
     represent_transport_icon(0);
 }
 
+/* ta_glass_set_status -- Ta glass set status.
+ * Arguments:
+ *   polled: in, uint8_t polled
+ *   desired: in, uint8_t desired
+ *   playing: in, uint8_t playing
+ *   playing_polled: in, uint8_t playing_polled
+ * Returns: nothing. */
 void ta_glass_set_status(uint8_t polled, uint8_t desired, uint8_t playing,
                          uint8_t playing_polled) {
     if (polled != TA_GLASS_UNKNOWN) {
@@ -510,7 +625,11 @@ void ta_glass_set_status(uint8_t polled, uint8_t desired, uint8_t playing,
     represent_status();
 }
 
-/* ---- install ----------------------------------------------------------- */
+/* ---- install -----------------------------------------------------------
+ * Arguments:
+ *   s: inout, text_slot_t *s
+ *   cap_w: in, uint16_t cap_w
+ * Returns: int. */
 
 static int alloc_slot(text_slot_t *s, uint16_t cap_w) {
     s->cap_w = cap_w;
@@ -526,6 +645,9 @@ static int alloc_slot(text_slot_t *s, uint16_t cap_w) {
     return 0;
 }
 
+/* ta_glass_install_stack -- Ta glass install stack.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_install_stack(void) {
     unsigned shape_idx[TA_FOLLOW_N];
     ta_follow_metrics_t m;
@@ -775,7 +897,10 @@ int ta_glass_install_stack(void) {
     return 0;
 }
 
-/* ---- update / paint ---------------------------------------------------- */
+/* ---- update / paint ----------------------------------------------------
+ * Arguments:
+ *   on: in, int on
+ * Returns: nothing. */
 
 static void backlight(int on) {
     if (g.lit == on) {
@@ -792,6 +917,9 @@ static void backlight(int on) {
     }
 }
 
+/* read_now_ms -- Read now ms.
+ * Arguments: none.
+ * Returns: uint64_t. */
 static uint64_t read_now_ms(void) {
     if (g.be != NULL && g.be->now_ms != NULL) {
         g.now_ms = g.be->now_ms();
@@ -799,6 +927,11 @@ static uint64_t read_now_ms(void) {
     return g.now_ms;
 }
 
+/* clock_string -- Clock string.
+ * Arguments:
+ *   out: out, char out[9]
+ *   ms: in, uint64_t ms
+ * Returns: nothing. */
 static void clock_string(char out[9], uint64_t ms) {
     unsigned s;
 
@@ -817,22 +950,38 @@ static void clock_string(char out[9], uint64_t ms) {
              s % 60u);
 }
 
+/* ta_glass_set_now_ms -- Ta glass set now ms.
+ * Arguments:
+ *   ms: in, uint64_t ms
+ * Returns: nothing. */
 void ta_glass_set_now_ms(uint64_t ms) {
     g.now_ms = ms;
 }
 
+/* ta_glass_now_ms -- Ta glass now ms.
+ * Arguments: none.
+ * Returns: uint64_t. */
 uint64_t ta_glass_now_ms(void) {
     return g.now_ms;
 }
 
+/* ta_glass_last_did_title -- Ta glass last did title.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_last_did_title(void) {
     return g.last_did_title;
 }
 
+/* ta_glass_last_did_clock -- Ta glass last did clock.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_last_did_clock(void) {
     return g.last_did_clock;
 }
 
+/* ta_glass_update -- Ta glass update.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_update(void) {
     char hhmmss[9];
     ta_ws_update_ctx_t ws;
@@ -876,10 +1025,17 @@ int ta_glass_update(void) {
     return 0;
 }
 
+/* ta_glass_page -- Ta glass page.
+ * Arguments: none.
+ * Returns: unsigned. */
 unsigned ta_glass_page(void) {
     return g.swap.active;
 }
 
+/* ta_glass_set_page -- Ta glass set page.
+ * Arguments:
+ *   page: in, unsigned page
+ * Returns: int. */
 int ta_glass_set_page(unsigned page) {
     if (!g.installed) {
         return -1;
@@ -894,6 +1050,10 @@ int ta_glass_set_page(unsigned page) {
     return 0;
 }
 
+/* ta_glass_set_nav_down -- Ta glass set nav down.
+ * Arguments:
+ *   down: in, int down
+ * Returns: nothing. */
 void ta_glass_set_nav_down(int down) {
     int want = down ? 1 : 0;
 
@@ -904,14 +1064,24 @@ void ta_glass_set_nav_down(int down) {
     represent_nav_icon();
 }
 
+/* ta_glass_nav_down -- Ta glass nav down.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_nav_down(void) {
     return g.nav_down;
 }
 
+/* ta_glass_selecting -- Ta glass selecting.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_selecting(void) {
     return g.wire.selecting;
 }
 
+/* ta_glass_add_page -- Ta glass add page.
+ * Arguments:
+ *   shape_idx: in, unsigned shape_idx
+ * Returns: int. */
 int ta_glass_add_page(unsigned shape_idx) {
     ta_shape_bitmap_t *ch;
 
@@ -938,7 +1108,15 @@ int ta_glass_add_page(unsigned shape_idx) {
  * Update marks dirty; bake fills local bitmaps; paint does not use per-row
  * RLC (mark_full was a no-op band). Granular RLC remains in ta_shape_draw for
  * tests / todo:15ee6723 research -- not the follow glass path.
- */
+
+ * Arguments:
+ *   ex: in, int ex
+ *   ey: in, int ey
+ *   ew: in, int ew
+ *   eh: in, int eh
+ *   px: in, const ta_pack66_t *px
+ *   stride_px: in, int stride_px
+ * Returns: int. */
 static int glass_push_xy(int ex, int ey, int ew, int eh, const ta_pack66_t *px,
                          int stride_px) {
     if (px == NULL || ew <= 0 || eh <= 0) {
@@ -951,6 +1129,9 @@ static int glass_push_xy(int ex, int ey, int ew, int eh, const ta_pack66_t *px,
     return 0;
 }
 
+/* ta_glass_paint -- Ta glass paint.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_paint(void) {
     ta_phase1_opts_t opts;
     ta_phase2_push_t pushes[TA_FOLLOW_N * 2];
@@ -1107,6 +1288,10 @@ int ta_glass_paint(void) {
     return n;
 }
 
+/* ta_glass_scroll_ox -- Ta glass scroll ox.
+ * Arguments:
+ *   ox: in, int16_t ox
+ * Returns: int. */
 int ta_glass_scroll_ox(int16_t ox) {
     if (!g.installed) {
         return 0;
@@ -1127,7 +1312,9 @@ int ta_glass_scroll_ox(int16_t ox) {
  *   OFF:     follow TITLE -> VP -> L2R
  *   OUTSIDE: follow TITLE -> Recolor -> VP -> L2R
  *   INSIDE:  follow TITLE -> VP -> Recolor -> L2R
- */
+
+ * Arguments: none.
+ * Returns: int. */
 static int title_wire_graph(void) {
     unsigned title_root = TA_GLASS_IDX_TITLE_VP;
 
@@ -1163,6 +1350,16 @@ static int title_wire_graph(void) {
     return 0;
 }
 
+/* ta_glass_set_title_recolor -- Ta glass set title recolor.
+ * Arguments:
+ *   nest: in, uint8_t nest
+ *   from_r6: in, uint8_t from_r6
+ *   from_g6: in, uint8_t from_g6
+ *   from_b6: in, uint8_t from_b6
+ *   to_r6: in, uint8_t to_r6
+ *   to_g6: in, uint8_t to_g6
+ *   to_b6: in, uint8_t to_b6
+ * Returns: int. */
 int ta_glass_set_title_recolor(uint8_t nest, uint8_t from_r6, uint8_t from_g6,
                                uint8_t from_b6, uint8_t to_r6, uint8_t to_g6,
                                uint8_t to_b6) {
@@ -1183,8 +1380,14 @@ int ta_glass_set_title_recolor(uint8_t nest, uint8_t from_r6, uint8_t from_g6,
     return title_wire_graph();
 }
 
+/* ta_glass_title_recolor_nest -- Ta glass title recolor nest.
+ * Arguments: none.
+ * Returns: uint8_t. */
 uint8_t ta_glass_title_recolor_nest(void) { return g.title_rc_nest; }
 
+/* ta_glass_scroll_step -- Ta glass scroll step.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_scroll_step(void) {
     int before;
 
@@ -1203,7 +1406,11 @@ int ta_glass_scroll_step(void) {
     return g.last_did_title && (int)g.title_vp.ox != before ? 1 : g.last_did_title;
 }
 
-/* ---- input ------------------------------------------------------------- */
+/* ---- input -------------------------------------------------------------
+ * Arguments:
+ *   w: inout, uint16_t w[TA_FOLLOW_N]
+ *   h: inout, uint16_t h[TA_FOLLOW_N]
+ * Returns: nothing. */
 
 void ta_glass_hit_boxes(uint16_t w[TA_FOLLOW_N], uint16_t h[TA_FOLLOW_N]) {
     size_t i;
@@ -1224,7 +1431,9 @@ void ta_glass_hit_boxes(uint16_t w[TA_FOLLOW_N], uint16_t h[TA_FOLLOW_N]) {
     }
 }
 
-/* Any input is activity; a dark glass lights first. Returns 1 if it woke. */
+/* Any input is activity; a dark glass lights first. Returns 1 if it woke.
+ * Arguments: none.
+ * Returns: int. */
 static int activity(void) {
     g.idle_s = 0;
     if (!g.lit) {
@@ -1235,6 +1444,12 @@ static int activity(void) {
     return 0;
 }
 
+/* ta_glass_touch -- Ta glass touch.
+ * Arguments:
+ *   x: in, uint16_t x
+ *   y: in, uint16_t y
+ *   session: in, ta_session_id_t session
+ * Returns: int. */
 int ta_glass_touch(uint16_t x, uint16_t y, ta_session_id_t session) {
     uint16_t w[TA_FOLLOW_N];
     uint16_t h[TA_FOLLOW_N];
@@ -1261,6 +1476,11 @@ int ta_glass_touch(uint16_t x, uint16_t y, ta_session_id_t session) {
     return rc;
 }
 
+/* ta_glass_rotate -- Ta glass rotate.
+ * Arguments:
+ *   steps: in, int8_t steps
+ *   session: in, ta_session_id_t session
+ * Returns: int. */
 int ta_glass_rotate(int8_t steps, ta_session_id_t session) {
     (void)activity();
     if (steps == 0) {

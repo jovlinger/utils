@@ -8,10 +8,22 @@
  */
 static uint8_t g_body_a2 = TA_CHROME_A2_SETTLED;
 
+/* ink_a -- Ink a.
+ * Arguments:
+ *   a2: in, uint8_t a2
+ * Returns: ta_pack66_t. */
 static ta_pack66_t ink_a(uint8_t a2) {
     return ta_pack66_rgba(0x3f, 0x3f, 0x3f, (uint8_t)(a2 & 3u));
 }
 
+/* put_max -- Put max.
+ * Arguments:
+ *   px: inout, ta_pack66_t *px
+ *   w: in, uint16_t w
+ *   x: in, int x
+ *   y: in, int y
+ *   a2: in, uint8_t a2
+ * Returns: nothing. */
 static void put_max(ta_pack66_t *px, uint16_t w, int x, int y, uint8_t a2) {
     size_t i;
     uint8_t r6, g6, b6, cur;
@@ -29,6 +41,10 @@ static void put_max(ta_pack66_t *px, uint16_t w, int x, int y, uint8_t a2) {
     }
 }
 
+/* set_body_a2 -- Set body a2.
+ * Arguments:
+ *   body_a2: in, uint8_t body_a2
+ * Returns: nothing. */
 static void set_body_a2(uint8_t body_a2) {
     if (body_a2 < 1u) {
         g_body_a2 = 1u;
@@ -39,7 +55,10 @@ static void set_body_a2(uint8_t body_a2) {
     }
 }
 
-/* Map coverage (0..256) to a2 using g_body_a2 for solid fill. */
+/* Map coverage (0..256) to a2 using g_body_a2 for solid fill.
+ * Arguments:
+ *   cov256: in, int cov256
+ * Returns: uint8_t. */
 static uint8_t a2_cov(int cov256) {
     if (cov256 <= 0) {
         return 0;
@@ -53,7 +72,14 @@ static uint8_t a2_cov(int cov256) {
 /*
  * Coverage for a disk of radius r_q8 (radius in 8.8 fixed) centered at
  * (cx_q8, cy_q8). Pixel centers are at i+0.5 -> (i<<8)+128.
- */
+
+ * Arguments:
+ *   px: in, int px
+ *   py: in, int py
+ *   cx_q8: in, int cx_q8
+ *   cy_q8: in, int cy_q8
+ *   r_q8: in, int r_q8
+ * Returns: int. */
 static int disk_cov256(int px, int py, int cx_q8, int cy_q8, int r_q8) {
     int dx = ((px << 8) + 128) - cx_q8;
     int dy = ((py << 8) + 128) - cy_q8;
@@ -85,7 +111,16 @@ static int disk_cov256(int px, int py, int cx_q8, int cy_q8, int r_q8) {
     return t;
 }
 
-/* Capsule (thick segment) coverage: dist to segment vs half-width. */
+/* Capsule (thick segment) coverage: dist to segment vs half-width.
+ * Arguments:
+ *   px: in, int px
+ *   py: in, int py
+ *   x0: in, int x0
+ *   y0: in, int y0
+ *   x1: in, int x1
+ *   y1: in, int y1
+ *   half_q8: in, int half_q8
+ * Returns: int. */
 static int seg_cov256(int px, int py, int x0, int y0, int x1, int y1,
                       int half_q8) {
     int qx = (px << 8) + 128;
@@ -149,6 +184,16 @@ static int seg_cov256(int px, int py, int x0, int y0, int x1, int y1,
     return cov;
 }
 
+/* stroke_seg -- Stroke seg.
+ * Arguments:
+ *   px: inout, ta_pack66_t *px
+ *   w: in, uint16_t w
+ *   x0: in, int x0
+ *   y0: in, int y0
+ *   x1: in, int x1
+ *   y1: in, int y1
+ *   half_px: in, int half_px
+ * Returns: nothing. */
 static void stroke_seg(ta_pack66_t *px, uint16_t w, int x0, int y0, int x1,
                        int y1, int half_px) {
     int minx;
@@ -188,7 +233,17 @@ static void stroke_seg(ta_pack66_t *px, uint16_t w, int x0, int y0, int x1,
     }
 }
 
-/* Filled triangle with AA fringe (barycentric; edge fade ~1px). */
+/* Filled triangle with AA fringe (barycentric; edge fade ~1px).
+ * Arguments:
+ *   px: inout, ta_pack66_t *px
+ *   w: in, uint16_t w
+ *   x0: in, int x0
+ *   y0: in, int y0
+ *   x1: in, int x1
+ *   y1: in, int y1
+ *   x2: in, int x2
+ *   y2: in, int y2
+ * Returns: nothing. */
 static void fill_tri_aa(ta_pack66_t *px, uint16_t w, int x0, int y0, int x1,
                         int y1, int x2, int y2) {
     int minx = x0;
@@ -323,6 +378,11 @@ static void fill_tri_aa(ta_pack66_t *px, uint16_t w, int x0, int y0, int x1,
     }
 }
 
+/* ta_chrome_icon_clear -- Ta chrome icon clear.
+ * Arguments:
+ *   px: inout, ta_pack66_t *px
+ *   w: in, uint16_t w
+ * Returns: nothing. */
 void ta_chrome_icon_clear(ta_pack66_t *px, uint16_t w) {
     size_t n;
     size_t i;
@@ -336,6 +396,12 @@ void ta_chrome_icon_clear(ta_pack66_t *px, uint16_t w) {
     }
 }
 
+/* ta_chrome_icon_play_outline -- Ta chrome icon play outline.
+ * Arguments:
+ *   px: inout, ta_pack66_t *px
+ *   w: in, uint16_t w
+ *   body_a2: in, uint8_t body_a2
+ * Returns: nothing. */
 void ta_chrome_icon_play_outline(ta_pack66_t *px, uint16_t w, uint8_t body_a2) {
     int m = (int)w / 2;
     int left = (int)w / 6;
@@ -356,6 +422,12 @@ void ta_chrome_icon_play_outline(ta_pack66_t *px, uint16_t w, uint8_t body_a2) {
     g_body_a2 = save;
 }
 
+/* ta_chrome_icon_pause_outline -- Ta chrome icon pause outline.
+ * Arguments:
+ *   px: inout, ta_pack66_t *px
+ *   w: in, uint16_t w
+ *   body_a2: in, uint8_t body_a2
+ * Returns: nothing. */
 void ta_chrome_icon_pause_outline(ta_pack66_t *px, uint16_t w, uint8_t body_a2) {
     int bar_w = (int)w / 7;
     int gap = (int)w / 6;
@@ -389,6 +461,11 @@ void ta_chrome_icon_pause_outline(ta_pack66_t *px, uint16_t w, uint8_t body_a2) 
     g_body_a2 = save;
 }
 
+/* ta_chrome_icon_up_solid -- Ta chrome icon up solid.
+ * Arguments:
+ *   px: inout, ta_pack66_t *px
+ *   w: in, uint16_t w
+ * Returns: nothing. */
 void ta_chrome_icon_up_solid(ta_pack66_t *px, uint16_t w) {
     int m = (int)w / 2;
     int top = (int)w / 8;
@@ -408,6 +485,11 @@ void ta_chrome_icon_up_solid(ta_pack66_t *px, uint16_t w) {
     g_body_a2 = save;
 }
 
+/* ta_chrome_icon_down_solid -- Ta chrome icon down solid.
+ * Arguments:
+ *   px: inout, ta_pack66_t *px
+ *   w: in, uint16_t w
+ * Returns: nothing. */
 void ta_chrome_icon_down_solid(ta_pack66_t *px, uint16_t w) {
     int m = (int)w / 2;
     int top = (int)w / 8;

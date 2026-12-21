@@ -7,6 +7,10 @@
 
 #define TA_ALL_NAME_CAP 32
 
+/* ta_all_broadcast_perform_init -- Ta all broadcast perform init.
+ * Arguments:
+ *   src: in, const char *src
+ * Returns: int. */
 int ta_all_broadcast_perform_init(const char *src) {
     char names[TA_ALL_NAME_CAP][TA_NAME_MAX];
     size_t n;

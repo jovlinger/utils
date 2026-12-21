@@ -24,20 +24,32 @@ static ta_sched_slot_t g_slots[TA_SCHED_SLOTS];
 static ta_sched_stats_t g_stats;
 static uint32_t g_now_ms;
 
+/* ta_sched_reset -- Ta sched reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_sched_reset(void) {
     memset(g_slots, 0, sizeof(g_slots));
     memset(&g_stats, 0, sizeof(g_stats));
     g_now_ms = 0;
 }
 
+/* ta_sched_now_ms -- Ta sched now ms.
+ * Arguments: none.
+ * Returns: uint32_t. */
 uint32_t ta_sched_now_ms(void) {
     return g_now_ms;
 }
 
+/* ta_sched_stats -- Ta sched stats.
+ * Arguments: none.
+ * Returns: const ta_sched_stats_t *. */
 const ta_sched_stats_t *ta_sched_stats(void) {
     return &g_stats;
 }
 
+/* alloc_slot -- Alloc slot.
+ * Arguments: none.
+ * Returns: int. */
 static int alloc_slot(void) {
     size_t i;
 
@@ -50,6 +62,10 @@ static int alloc_slot(void) {
     return -1;
 }
 
+/* start_timer -- Start timer.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int start_timer(const ta_event_envelope_t *env) {
     int idx;
     ta_sched_slot_t *s;
@@ -75,6 +91,9 @@ static int start_timer(const ta_event_envelope_t *env) {
     return 0;
 }
 
+/* stop_all -- Stop all.
+ * Arguments: none.
+ * Returns: int. */
 static int stop_all(void) {
     size_t i;
     int n = 0;
@@ -89,6 +108,10 @@ static int stop_all(void) {
     return 0;
 }
 
+/* fire_slot -- Fire slot.
+ * Arguments:
+ *   s: inout, ta_sched_slot_t *s
+ * Returns: nothing. */
 static void fire_slot(ta_sched_slot_t *s) {
     ta_event_envelope_t fire;
 
@@ -117,6 +140,10 @@ static void fire_slot(ta_sched_slot_t *s) {
     }
 }
 
+/* ta_sched_advance_ms -- Ta sched advance ms.
+ * Arguments:
+ *   ms: in, uint32_t ms
+ * Returns: nothing. */
 void ta_sched_advance_ms(uint32_t ms) {
     size_t i;
 
@@ -138,6 +165,10 @@ void ta_sched_advance_ms(uint32_t ms) {
     }
 }
 
+/* ta_sched_handle -- Ta sched handle.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_sched_handle(const ta_event_envelope_t *env) {
     if (env == NULL) {
         return -1;
@@ -164,14 +195,29 @@ int ta_sched_handle(const ta_event_envelope_t *env) {
     }
 }
 
+/* ta_sched_enqueue -- Ta sched enqueue.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_sched_enqueue(const ta_event_envelope_t *env) {
     return ta_sched_handle(env);
 }
 
+/* ta_sched_start -- Ta sched start.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_sched_start(void) {
     (void)ta_registry_register(TA_SCHED_NAME, ta_sched_enqueue);
 }
 
+/* post_start -- Post start.
+ * Arguments:
+ *   dst: in, const char *dst
+ *   session: in, ta_session_id_t session
+ *   period: in, uint32_t period
+ *   flags: in, uint8_t flags
+ *   fire_type: in, ta_event_type_t fire_type
+ * Returns: int. */
 static int post_start(const char *dst, ta_session_id_t session, uint32_t period,
                       uint8_t flags, ta_event_type_t fire_type) {
     ta_event_envelope_t env;
@@ -187,20 +233,45 @@ static int post_start(const char *dst, ta_session_id_t session, uint32_t period,
     return ta_registry_post(TA_SCHED_NAME, &env);
 }
 
+/* ta_sched_arm_clock_1hz -- Ta sched arm clock 1hz.
+ * Arguments:
+ *   dst: in, const char *dst
+ *   session: in, ta_session_id_t session
+ * Returns: int. */
 int ta_sched_arm_clock_1hz(const char *dst, ta_session_id_t session) {
     return post_start(dst, session, 1000, 0, TA_EV_DRAW_UPDATE);
 }
 
+/* ta_sched_arm_scroll -- Ta sched arm scroll.
+ * Arguments:
+ *   dst: in, const char *dst
+ *   session: in, ta_session_id_t session
+ *   every_ms: in, uint32_t every_ms
+ * Returns: int. */
 int ta_sched_arm_scroll(const char *dst, ta_session_id_t session,
                         uint32_t every_ms) {
     return post_start(dst, session, every_ms, 0, TA_EV_DRAW_SCROLL_OX);
 }
 
+/* ta_sched_arm_oneshot -- Ta sched arm oneshot.
+ * Arguments:
+ *   dst: in, const char *dst
+ *   session: in, ta_session_id_t session
+ *   delay_ms: in, uint32_t delay_ms
+ *   fire_type: in, ta_event_type_t fire_type
+ * Returns: int. */
 int ta_sched_arm_oneshot(const char *dst, ta_session_id_t session,
                          uint32_t delay_ms, ta_event_type_t fire_type) {
     return post_start(dst, session, delay_ms, TA_SCHED_FLAG_ONESHOT, fire_type);
 }
 
+/* ta_sched_arm_periodic -- Ta sched arm periodic.
+ * Arguments:
+ *   dst: in, const char *dst
+ *   session: in, ta_session_id_t session
+ *   every_ms: in, uint32_t every_ms
+ *   fire_type: in, ta_event_type_t fire_type
+ * Returns: int. */
 int ta_sched_arm_periodic(const char *dst, ta_session_id_t session,
                           uint32_t every_ms, ta_event_type_t fire_type) {
     return post_start(dst, session, every_ms, 0, fire_type);

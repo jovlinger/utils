@@ -7,10 +7,26 @@
 #include <string.h>
 #include <zlib.h>
 
+/* expand6 -- Expand6.
+ * Arguments:
+ *   v6: in, uint8_t v6
+ * Returns: uint8_t. */
 static uint8_t expand6(uint8_t v6) {
     return (uint8_t)((v6 * 255u) / 63u);
 }
 
+/* ta_pack66_blit_fb -- Ta pack66 blit fb.
+ * Arguments:
+ *   fb: inout, ta_pack66_t *fb
+ *   panel_w: in, uint16_t panel_w
+ *   panel_h: in, uint16_t panel_h
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   src: in, const ta_pack66_t *src
+ *   stride_px: in, int stride_px
+ * Returns: nothing. */
 void ta_pack66_blit_fb(ta_pack66_t *fb, uint16_t panel_w, uint16_t panel_h,
                        int x, int y, int w, int h, const ta_pack66_t *src,
                        int stride_px) {
@@ -43,6 +59,10 @@ void ta_pack66_blit_fb(ta_pack66_t *fb, uint16_t panel_w, uint16_t panel_h,
     }
 }
 
+/* crc_table_init -- Crc table init.
+ * Arguments:
+ *   table: inout, uint32_t *table
+ * Returns: nothing. */
 static void crc_table_init(uint32_t *table) {
     uint32_t n;
     uint32_t c;
@@ -61,6 +81,13 @@ static void crc_table_init(uint32_t *table) {
     }
 }
 
+/* crc_update -- Crc update.
+ * Arguments:
+ *   crc: in, uint32_t crc
+ *   buf: in, const uint8_t *buf
+ *   len: in, size_t len
+ *   table: in, const uint32_t *table
+ * Returns: uint32_t. */
 static uint32_t crc_update(uint32_t crc, const uint8_t *buf, size_t len,
                            const uint32_t *table) {
     size_t i;
@@ -71,6 +98,13 @@ static uint32_t crc_update(uint32_t crc, const uint8_t *buf, size_t len,
     return crc;
 }
 
+/* crc_chunk -- Crc chunk.
+ * Arguments:
+ *   typeb: in, const uint8_t *typeb
+ *   data: in, const uint8_t *data
+ *   len: in, size_t len
+ *   table: in, const uint32_t *table
+ * Returns: uint32_t. */
 static uint32_t crc_chunk(const uint8_t *typeb, const uint8_t *data, size_t len,
                           const uint32_t *table) {
     uint32_t crc = 0xffffffffu;
@@ -82,6 +116,11 @@ static uint32_t crc_chunk(const uint8_t *typeb, const uint8_t *data, size_t len,
     return crc ^ 0xffffffffu;
 }
 
+/* be32 -- Be32.
+ * Arguments:
+ *   out: out, uint8_t *out
+ *   v: in, uint32_t v
+ * Returns: nothing. */
 static void be32(uint8_t *out, uint32_t v) {
     out[0] = (uint8_t)(v >> 24);
     out[1] = (uint8_t)(v >> 16);
@@ -89,6 +128,14 @@ static void be32(uint8_t *out, uint32_t v) {
     out[3] = (uint8_t)v;
 }
 
+/* write_chunk -- Write chunk.
+ * Arguments:
+ *   fp: inout, FILE *fp
+ *   type: in, const char *type
+ *   data: in, const uint8_t *data
+ *   len: in, size_t len
+ *   table: in, const uint32_t *table
+ * Returns: int. */
 static int write_chunk(FILE *fp, const char *type, const uint8_t *data,
                        size_t len, const uint32_t *table) {
     uint8_t lenb[4];
@@ -115,6 +162,14 @@ static int write_chunk(FILE *fp, const char *type, const uint8_t *data,
     return 0;
 }
 
+/* ta_pack66_write_png_scaled -- Ta pack66 write png scaled.
+ * Arguments:
+ *   path: in, const char *path
+ *   w: in, uint16_t w
+ *   h: in, uint16_t h
+ *   px: in, const ta_pack66_t *px
+ *   scale: in, unsigned scale
+ * Returns: int. */
 int ta_pack66_write_png_scaled(const char *path, uint16_t w, uint16_t h,
                                const ta_pack66_t *px, unsigned scale) {
     ta_pack66_t *big = NULL;
@@ -156,6 +211,13 @@ int ta_pack66_write_png_scaled(const char *path, uint16_t w, uint16_t h,
     return rc;
 }
 
+/* ta_pack66_write_png -- Ta pack66 write png.
+ * Arguments:
+ *   path: in, const char *path
+ *   w: in, uint16_t w
+ *   h: in, uint16_t h
+ *   px: in, const ta_pack66_t *px
+ * Returns: int. */
 int ta_pack66_write_png(const char *path, uint16_t w, uint16_t h,
                         const ta_pack66_t *px) {
     FILE *fp;
@@ -245,11 +307,22 @@ done:
     return rc;
 }
 
+/* rd_be32 -- Rd be32.
+ * Arguments:
+ *   p: in, const uint8_t *p
+ * Returns: uint32_t. */
 static uint32_t rd_be32(const uint8_t *p) {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
            ((uint32_t)p[2] << 8) | (uint32_t)p[3];
 }
 
+/* ta_pack66_read_png_rgb -- Ta pack66 read png rgb.
+ * Arguments:
+ *   path: in, const char *path
+ *   out_w: out, uint16_t *out_w
+ *   out_h: out, uint16_t *out_h
+ *   out_rgb: out, uint8_t **out_rgb
+ * Returns: int. */
 int ta_pack66_read_png_rgb(const char *path, uint16_t *out_w, uint16_t *out_h,
                            uint8_t **out_rgb) {
     FILE *fp;
@@ -374,6 +447,11 @@ fail:
     return -1;
 }
 
+/* ta_pack66_png_pixel_equal -- Ta pack66 png pixel equal.
+ * Arguments:
+ *   path_a: in, const char *path_a
+ *   path_b: in, const char *path_b
+ * Returns: int. */
 int ta_pack66_png_pixel_equal(const char *path_a, const char *path_b) {
     uint16_t wa, ha, wb, hb;
     uint8_t *ra = NULL;

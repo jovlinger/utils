@@ -12,6 +12,15 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+/* parse_url -- Parse url.
+ * Arguments:
+ *   url: in, const char *url
+ *   udp: inout, int *udp
+ *   host: inout, char *host
+ *   host_cap: in, size_t host_cap
+ *   port: inout, char *port
+ *   port_cap: in, size_t port_cap
+ * Returns: int. */
 static int parse_url(const char *url, int *udp, char *host, size_t host_cap,
                      char *port, size_t port_cap) {
     const char *p;
@@ -52,6 +61,12 @@ static int parse_url(const char *url, int *udp, char *host, size_t host_cap,
     return 0;
 }
 
+/* ta_syslog_send_bytes -- Ta syslog send bytes.
+ * Arguments:
+ *   url: in, const char *url
+ *   data: in, const void *data
+ *   n: in, size_t n
+ * Returns: int. */
 int ta_syslog_send_bytes(const char *url, const void *data, size_t n) {
     char host[128];
     char port[16];
@@ -109,6 +124,13 @@ int ta_syslog_send_bytes(const char *url, const void *data, size_t n) {
     return rc;
 }
 
+/* ta_syslog_log_send -- Ta syslog log send.
+ * Arguments:
+ *   url: in, const char *url
+ *   rows: in, const ta_log_accept_event_t *rows
+ *   n: in, size_t n
+ *   ud: inout, void *ud
+ * Returns: int. */
 int ta_syslog_log_send(const char *url, const ta_log_accept_event_t *rows,
                        size_t n, void *ud) {
     size_t i;
@@ -138,6 +160,9 @@ int ta_syslog_log_send(const char *url, const ta_log_accept_event_t *rows,
     return any_ok ? 0 : -1;
 }
 
+/* ta_syslog_install_default_sender -- Ta syslog install default sender.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_syslog_install_default_sender(void) {
     ta_log_set_sender(ta_syslog_log_send, NULL);
 }

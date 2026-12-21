@@ -7,6 +7,9 @@
 /* Heap table: 1024 slots is too large for ESP32 DRAM BSS. */
 static ta_sd_shape_t *g_tab;
 
+/* ensure_tab -- Ensure tab.
+ * Arguments: none.
+ * Returns: int. */
 static int ensure_tab(void) {
     if (g_tab != NULL) {
         return 0;
@@ -15,6 +18,9 @@ static int ensure_tab(void) {
     return g_tab == NULL ? -1 : 0;
 }
 
+/* ta_sd_reset -- Ta sd reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_sd_reset(void) {
     unsigned i;
 
@@ -29,6 +35,10 @@ void ta_sd_reset(void) {
     }
 }
 
+/* ta_sd_get -- Ta sd get.
+ * Arguments:
+ *   idx: in, unsigned idx
+ * Returns: ta_sd_shape_t *. */
 ta_sd_shape_t *ta_sd_get(unsigned idx) {
     if (ensure_tab() != 0 || idx >= TA_SD_SLOTS) {
         return NULL;
@@ -36,11 +46,24 @@ ta_sd_shape_t *ta_sd_get(unsigned idx) {
     return &g_tab[idx];
 }
 
+/* ta_sd_pack3 -- Ta sd pack3.
+ * Arguments:
+ *   a: in, unsigned a
+ *   b: in, unsigned b
+ *   c: in, unsigned c
+ * Returns: uint32_t. */
 uint32_t ta_sd_pack3(unsigned a, unsigned b, unsigned c) {
     return (3u << 30) | ((a & TA_SD_REF_MASK) << 20) |
            ((b & TA_SD_REF_MASK) << 10) | (c & TA_SD_REF_MASK);
 }
 
+/* ta_sd_unpack3 -- Ta sd unpack3.
+ * Arguments:
+ *   word: in, uint32_t word
+ *   a: inout, unsigned *a
+ *   b: inout, unsigned *b
+ *   c: inout, unsigned *c
+ * Returns: nothing. */
 void ta_sd_unpack3(uint32_t word, unsigned *a, unsigned *b, unsigned *c) {
     if (a) {
         *a = (word >> 20) & TA_SD_REF_MASK;
@@ -53,6 +76,10 @@ void ta_sd_unpack3(uint32_t word, unsigned *a, unsigned *b, unsigned *c) {
     }
 }
 
+/* ta_sd_rlc_n -- Ta sd rlc n.
+ * Arguments:
+ *   s: in, const ta_sd_shape_t *s
+ * Returns: unsigned. */
 unsigned ta_sd_rlc_n(const ta_sd_shape_t *s) {
     unsigned n;
 
@@ -69,10 +96,21 @@ unsigned ta_sd_rlc_n(const ta_sd_shape_t *s) {
     return n;
 }
 
+/* ta_sd_rlc_max_ranges -- Ta sd rlc max ranges.
+ * Arguments:
+ *   s: in, const ta_sd_shape_t *s
+ * Returns: unsigned. */
 unsigned ta_sd_rlc_max_ranges(const ta_sd_shape_t *s) {
     return ta_sd_rlc_n(s) * TA_SD_RLC_RANGES_PER_WORD;
 }
 
+/* px_words -- Px words.
+ * Arguments:
+ *   tag: in, uint8_t tag
+ *   w: in, uint16_t w
+ *   h: in, uint16_t h
+ *   rlc_n: in, unsigned rlc_n
+ * Returns: size_t. */
 static size_t px_words(uint8_t tag, uint16_t w, uint16_t h, unsigned rlc_n) {
     size_t n = (size_t)w * (size_t)h;
     if (tag == TA_SD_TAG_XY) {
@@ -81,6 +119,14 @@ static size_t px_words(uint8_t tag, uint16_t w, uint16_t h, unsigned rlc_n) {
     return n;
 }
 
+/* ta_sd_alloc_bitmap_rlc -- Ta sd alloc bitmap rlc.
+ * Arguments:
+ *   idx: in, unsigned idx
+ *   tag: in, uint8_t tag
+ *   w: in, uint16_t w
+ *   h: in, uint16_t h
+ *   rlc_n_words: in, uint8_t rlc_n_words
+ * Returns: int. */
 int ta_sd_alloc_bitmap_rlc(unsigned idx, uint8_t tag, uint16_t w, uint16_t h,
                            uint8_t rlc_n_words) {
     ta_sd_shape_t *s;
@@ -129,10 +175,21 @@ int ta_sd_alloc_bitmap_rlc(unsigned idx, uint8_t tag, uint16_t w, uint16_t h,
     return 0;
 }
 
+/* ta_sd_alloc_bitmap -- Ta sd alloc bitmap.
+ * Arguments:
+ *   idx: in, unsigned idx
+ *   tag: in, uint8_t tag
+ *   w: in, uint16_t w
+ *   h: in, uint16_t h
+ * Returns: int. */
 int ta_sd_alloc_bitmap(unsigned idx, uint8_t tag, uint16_t w, uint16_t h) {
     return ta_sd_alloc_bitmap_rlc(idx, tag, w, h, 0);
 }
 
+/* ta_sd_free -- Ta sd free.
+ * Arguments:
+ *   idx: in, unsigned idx
+ * Returns: nothing. */
 void ta_sd_free(unsigned idx) {
     ta_sd_shape_t *s;
 
@@ -145,6 +202,11 @@ void ta_sd_free(unsigned idx) {
     s->tag = TA_SD_TAG_NONE;
 }
 
+/* ta_sd_rlc_clear_row -- Ta sd rlc clear row.
+ * Arguments:
+ *   row_words: inout, ta_sd_rlc_word_t *row_words
+ *   n_words: in, unsigned n_words
+ * Returns: nothing. */
 void ta_sd_rlc_clear_row(ta_sd_rlc_word_t *row_words, unsigned n_words) {
     unsigned i;
 
@@ -159,11 +221,25 @@ void ta_sd_rlc_clear_row(ta_sd_rlc_word_t *row_words, unsigned n_words) {
     }
 }
 
+/* encode_pair -- Encode pair.
+ * Arguments:
+ *   bytes: inout, uint8_t *bytes
+ *   off_u: in, uint8_t off_u
+ *   len_u: in, uint8_t len_u
+ * Returns: nothing. */
 static void encode_pair(uint8_t *bytes, uint8_t off_u, uint8_t len_u) {
     bytes[0] = off_u;
     bytes[1] = len_u;
 }
 
+/* ta_sd_rlc_set_ranges -- Ta sd rlc set ranges.
+ * Arguments:
+ *   row_words: inout, ta_sd_rlc_word_t *row_words
+ *   n_words: in, unsigned n_words
+ *   off_u: in, const uint8_t *off_u
+ *   len_u: in, const uint8_t *len_u
+ *   n_in: in, int n_in
+ * Returns: int. */
 int ta_sd_rlc_set_ranges(ta_sd_rlc_word_t *row_words, unsigned n_words,
                          const uint8_t *off_u, const uint8_t *len_u, int n_in) {
     uint8_t bytes[TA_SD_RLC_N_MAX * 4];
@@ -186,6 +262,13 @@ int ta_sd_rlc_set_ranges(ta_sd_rlc_word_t *row_words, unsigned n_words,
     return 0;
 }
 
+/* ta_sd_rlc_merge_to_n -- Ta sd rlc merge to n.
+ * Arguments:
+ *   off_u: inout, uint8_t *off_u
+ *   len_u: inout, uint8_t *len_u
+ *   n_in: in, int n_in
+ *   max_out: in, int max_out
+ * Returns: int. */
 int ta_sd_rlc_merge_to_n(uint8_t *off_u, uint8_t *len_u, int n_in, int max_out) {
     int n = n_in;
 
@@ -237,6 +320,10 @@ int ta_sd_rlc_merge_to_n(uint8_t *off_u, uint8_t *len_u, int n_in, int max_out) 
     return n;
 }
 
+/* ta_sd_xy_rlc -- Ta sd xy rlc.
+ * Arguments:
+ *   xy: inout, ta_sd_shape_t *xy
+ * Returns: ta_sd_rlc_word_t *. */
 ta_sd_rlc_word_t *ta_sd_xy_rlc(ta_sd_shape_t *xy) {
     if (xy == NULL || xy->tag != TA_SD_TAG_XY || xy->pixels == NULL) {
         return NULL;
@@ -244,22 +331,45 @@ ta_sd_rlc_word_t *ta_sd_xy_rlc(ta_sd_shape_t *xy) {
     return (ta_sd_rlc_word_t *)(xy->pixels + (size_t)xy->w * (size_t)xy->h);
 }
 
+/* ta_sd_word -- Ta sd word.
+ * Arguments:
+ *   r6: in, uint8_t r6
+ *   g6: in, uint8_t g6
+ *   b6: in, uint8_t b6
+ *   a2: in, uint8_t a2
+ * Returns: ta_pack66_t. */
 ta_pack66_t ta_sd_word(uint8_t r6, uint8_t g6, uint8_t b6, uint8_t a2) {
     return ((ta_pack66_t)(r6 & 0x3f)) | ((ta_pack66_t)(g6 & 0x3f) << 8) |
            ((ta_pack66_t)(b6 & 0x3f) << 16) |
            ((ta_pack66_t)(a2 & 3u) << TA_PACK66_A2_SHIFT);
 }
 
+/* raw_rgb -- Raw rgb.
+ * Arguments:
+ *   px: in, ta_pack66_t px
+ *   r: inout, uint8_t *r
+ *   g: inout, uint8_t *g
+ *   b: inout, uint8_t *b
+ * Returns: nothing. */
 static void raw_rgb(ta_pack66_t px, uint8_t *r, uint8_t *g, uint8_t *b) {
     *r = (uint8_t)(px & 0x3fu);
     *g = (uint8_t)((px >> 8) & 0x3fu);
     *b = (uint8_t)((px >> 16) & 0x3fu);
 }
 
+/* clamp6 -- Clamp6.
+ * Arguments:
+ *   v: in, unsigned v
+ * Returns: uint8_t. */
 static uint8_t clamp6(unsigned v) {
     return (uint8_t)(v > 63u ? 63u : v);
 }
 
+/* ta_sd_blend -- Ta sd blend.
+ * Arguments:
+ *   dst: in, ta_pack66_t dst
+ *   src: in, ta_pack66_t src
+ * Returns: ta_pack66_t. */
 ta_pack66_t ta_sd_blend(ta_pack66_t dst, ta_pack66_t src) {
     uint8_t sr, sg, sb, sa;
     uint8_t dr, dg, db, da;
@@ -312,6 +422,17 @@ ta_pack66_t ta_sd_blend(ta_pack66_t dst, ta_pack66_t src) {
                       ta_pack66_a2_from_weight(out_w));
 }
 
+/* ta_sd_blit -- Ta sd blit.
+ * Arguments:
+ *   dst: inout, ta_pack66_t *dst
+ *   dw: in, uint16_t dw
+ *   dh: in, uint16_t dh
+ *   ox: in, int ox
+ *   oy: in, int oy
+ *   src: in, const ta_pack66_t *src
+ *   sw: in, uint16_t sw
+ *   sh: in, uint16_t sh
+ * Returns: nothing. */
 void ta_sd_blit(ta_pack66_t *dst, uint16_t dw, uint16_t dh, int ox, int oy,
                 const ta_pack66_t *src, uint16_t sw, uint16_t sh) {
     uint16_t y;
@@ -340,6 +461,14 @@ void ta_sd_blit(ta_pack66_t *dst, uint16_t dw, uint16_t dh, int ox, int oy,
     }
 }
 
+/* decode_rlc_row -- Decode rlc row.
+ * Arguments:
+ *   row_words: in, const ta_sd_rlc_word_t *row_words
+ *   n_words: in, unsigned n_words
+ *   off_u: inout, uint8_t *off_u
+ *   len_u: inout, uint8_t *len_u
+ *   n_out: out, int *n_out
+ * Returns: nothing. */
 static void decode_rlc_row(const ta_sd_rlc_word_t *row_words, unsigned n_words,
                            uint8_t *off_u, uint8_t *len_u, int *n_out) {
     uint8_t bytes[TA_SD_RLC_N_MAX * 4];
@@ -366,6 +495,14 @@ static void decode_rlc_row(const ta_sd_rlc_word_t *row_words, unsigned n_words,
     *n_out = n;
 }
 
+/* count_transparent_in_spans -- Count transparent in spans.
+ * Arguments:
+ *   row: in, const ta_pack66_t *row
+ *   w: in, uint16_t w
+ *   off_u: in, const uint8_t *off_u
+ *   len_u: in, const uint8_t *len_u
+ *   nr: in, int nr
+ * Returns: uint32_t. */
 static uint32_t count_transparent_in_spans(const ta_pack66_t *row, uint16_t w,
                                            const uint8_t *off_u,
                                            const uint8_t *len_u, int nr) {
@@ -389,6 +526,10 @@ static uint32_t count_transparent_in_spans(const ta_pack66_t *row, uint16_t w,
     return n;
 }
 
+/* ta_sd_xy_sample_badness -- Ta sd xy sample badness.
+ * Arguments:
+ *   xy: inout, ta_sd_shape_t *xy
+ * Returns: nothing. */
 void ta_sd_xy_sample_badness(ta_sd_shape_t *xy) {
     ta_sd_rlc_word_t *rlc;
     unsigned rlc_n;
@@ -433,14 +574,27 @@ void ta_sd_xy_sample_badness(ta_sd_shape_t *xy) {
     xy->badness_slack_avg += (sl_line - xy->badness_slack_avg) / n;
 }
 
+/* ta_sd_badness_overflow -- Ta sd badness overflow.
+ * Arguments:
+ *   s: in, const ta_sd_shape_t *s
+ * Returns: float. */
 float ta_sd_badness_overflow(const ta_sd_shape_t *s) {
     return s == NULL ? 0.f : s->badness_overflow_avg;
 }
 
+/* ta_sd_badness_slack -- Ta sd badness slack.
+ * Arguments:
+ *   s: in, const ta_sd_shape_t *s
+ * Returns: float. */
 float ta_sd_badness_slack(const ta_sd_shape_t *s) {
     return s == NULL ? 0.f : s->badness_slack_avg;
 }
 
+/* ta_sd_format_badness_report -- Ta sd format badness report.
+ * Arguments:
+ *   dst: inout, char *dst
+ *   cap: in, size_t cap
+ * Returns: size_t. */
 size_t ta_sd_format_badness_report(char *dst, size_t cap) {
     size_t used = 0;
     unsigned i;
@@ -481,6 +635,10 @@ size_t ta_sd_format_badness_report(char *dst, size_t cap) {
     return used;
 }
 
+/* ta_sd_xy_mark_full_dirty -- Ta sd xy mark full dirty.
+ * Arguments:
+ *   xy: inout, ta_sd_shape_t *xy
+ * Returns: nothing. */
 void ta_sd_xy_mark_full_dirty(ta_sd_shape_t *xy) {
     ta_sd_rlc_word_t *rlc;
     uint16_t y;
@@ -511,6 +669,10 @@ void ta_sd_xy_mark_full_dirty(ta_sd_shape_t *xy) {
     }
 }
 
+/* ta_sd_xy_rebuild_from_child -- Ta sd xy rebuild from child.
+ * Arguments:
+ *   xy_idx: in, unsigned xy_idx
+ * Returns: int. */
 int ta_sd_xy_rebuild_from_child(unsigned xy_idx) {
     ta_sd_shape_t *xy;
     ta_sd_shape_t *ch;
@@ -531,6 +693,13 @@ int ta_sd_xy_rebuild_from_child(unsigned xy_idx) {
     return 0;
 }
 
+/* ta_sd_xy_blit_glass -- Ta sd xy blit glass.
+ * Arguments:
+ *   glass: inout, ta_pack66_t *glass
+ *   gw: in, uint16_t gw
+ *   gh: in, uint16_t gh
+ *   xy_idx: in, unsigned xy_idx
+ * Returns: nothing. */
 void ta_sd_xy_blit_glass(ta_pack66_t *glass, uint16_t gw, uint16_t gh,
                          unsigned xy_idx) {
     ta_sd_shape_t *xy;
@@ -581,6 +750,14 @@ void ta_sd_xy_blit_glass(ta_pack66_t *glass, uint16_t gw, uint16_t gh,
     ta_sd_xy_sample_badness(xy);
 }
 
+/* ta_sd_glass_paint_xys -- Ta sd glass paint xys.
+ * Arguments:
+ *   glass: inout, ta_pack66_t *glass
+ *   gw: in, uint16_t gw
+ *   gh: in, uint16_t gh
+ *   xy_idxs: in, const unsigned *xy_idxs
+ *   n: in, size_t n
+ * Returns: nothing. */
 void ta_sd_glass_paint_xys(ta_pack66_t *glass, uint16_t gw, uint16_t gh,
                            const unsigned *xy_idxs, size_t n) {
     size_t i;
@@ -593,6 +770,12 @@ void ta_sd_glass_paint_xys(ta_pack66_t *glass, uint16_t gw, uint16_t gh,
     }
 }
 
+/* ta_sd_xy_push_dirty -- Ta sd xy push dirty.
+ * Arguments:
+ *   xy_idx: in, unsigned xy_idx
+ *   push: in, ta_sd_push_rect_fn push
+ *   ctx: inout, void *ctx
+ * Returns: int. */
 int ta_sd_xy_push_dirty(unsigned xy_idx, ta_sd_push_rect_fn push, void *ctx) {
     ta_sd_shape_t *xy;
     ta_sd_rlc_word_t *rlc;
@@ -641,6 +824,12 @@ int ta_sd_xy_push_dirty(unsigned xy_idx, ta_sd_push_rect_fn push, void *ctx) {
     return spans;
 }
 
+/* ta_sd_xy_derive_rlc -- Ta sd xy derive rlc.
+ * Arguments:
+ *   xy: inout, ta_sd_shape_t *xy
+ *   old_px: in, const ta_pack66_t *old_px
+ *   new_px: in, const ta_pack66_t *new_px
+ * Returns: nothing. */
 void ta_sd_xy_derive_rlc(ta_sd_shape_t *xy, const ta_pack66_t *old_px,
                          const ta_pack66_t *new_px) {
     ta_sd_rlc_word_t *rlc;
@@ -703,6 +892,11 @@ void ta_sd_xy_derive_rlc(ta_sd_shape_t *xy, const ta_pack66_t *old_px,
     }
 }
 
+/* mark_reachable -- Mark reachable.
+ * Arguments:
+ *   idx: in, unsigned idx
+ *   mark: inout, uint8_t *mark
+ * Returns: nothing. */
 static void mark_reachable(unsigned idx, uint8_t *mark) {
     ta_sd_shape_t *s;
     unsigned a, b, c;
@@ -722,6 +916,10 @@ static void mark_reachable(unsigned idx, uint8_t *mark) {
     }
 }
 
+/* ta_sd_gc -- Ta sd gc.
+ * Arguments:
+ *   root: in, unsigned root
+ * Returns: int. */
 int ta_sd_gc(unsigned root) {
     uint8_t mark[TA_SD_SLOTS];
     unsigned remap[TA_SD_SLOTS];

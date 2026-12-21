@@ -23,7 +23,12 @@ typedef struct ta_phase2_push {
  * Nearest->farthest: for each dirty UILayout, if exterior not fully inside
  * union(covered), append push and clear shape+uilayout dirty.
  * Returns number of pushes written (<= out_cap), or -1 on error.
- */
+
+ * Arguments:
+ *   scene: inout, ta_draw_scene_t *scene
+ *   out: out, ta_phase2_push_t *out
+ *   out_cap: in, size_t out_cap
+ * Returns: int. */
 int ta_draw_phase2(ta_draw_scene_t *scene, ta_phase2_push_t *out,
                    size_t out_cap);
 

@@ -2,6 +2,10 @@
 
 #include <string.h>
 
+/* ta_viewport_bake -- Ta viewport bake.
+ * Arguments:
+ *   vp: inout, ta_shape_viewport_t *vp
+ * Returns: int. */
 int ta_viewport_bake(ta_shape_viewport_t *vp) {
     ta_shape_bitmap_t *child;
     uint16_t y;

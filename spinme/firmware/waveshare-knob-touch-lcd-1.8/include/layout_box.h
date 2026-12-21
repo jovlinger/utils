@@ -41,11 +41,22 @@ struct LayUnion {
   int h;
 };
 
+/* lay_left -- Lay left.
+ * Arguments:
+ *   at: in, const LayAt *at
+ * Returns: int. */
 inline int lay_left(const LayAt *at) { return at->cx - at->w / 2; }
 
+/* lay_top -- Lay top.
+ * Arguments:
+ *   at: in, const LayAt *at
+ * Returns: int. */
 inline int lay_top(const LayAt *at) { return at->cy - at->h / 2; }
 
-/* Zero-area spacers. Callers insert these into l2r / t2b. */
+/* Zero-area spacers. Callers insert these into l2r / t2b.
+ * Arguments:
+ *   px: in, int px
+ * Returns: LayBox. */
 inline LayBox lay_hshim(int px) {
   LayBox box;
   box.w = px;
@@ -53,6 +64,10 @@ inline LayBox lay_hshim(int px) {
   return box;
 }
 
+/* lay_vshim -- Lay vshim.
+ * Arguments:
+ *   px: in, int px
+ * Returns: LayBox. */
 inline LayBox lay_vshim(int px) {
   LayBox box;
   box.w = 0;
@@ -60,6 +75,12 @@ inline LayBox lay_vshim(int px) {
   return box;
 }
 
+/* lay_align_start -- Lay align start.
+ * Arguments:
+ *   span: in, int span
+ *   size: in, int size
+ *   mode: in, int mode
+ * Returns: int. */
 inline int lay_align_start(int span, int size, int mode) {
   if (mode == 0) {
     return 0;
@@ -70,6 +91,10 @@ inline int lay_align_start(int span, int size, int mode) {
   return span - size;
 }
 
+/* lay_clear -- Lay clear.
+ * Arguments:
+ *   result: out, LayUnion *result
+ * Returns: nothing. */
 inline void lay_clear(LayUnion *result) {
   result->x = 0;
   result->y = 0;
@@ -77,6 +102,14 @@ inline void lay_clear(LayUnion *result) {
   result->h = 0;
 }
 
+/* lay_l2r -- Lay l2r.
+ * Arguments:
+ *   boxes: in, const LayBox *boxes
+ *   n: in, int n
+ *   valign: in, VAlign valign
+ *   out: out, LayAt *out
+ *   result: out, LayUnion *result
+ * Returns: nothing. */
 inline void lay_l2r(const LayBox *boxes, int n, VAlign valign, LayAt *out,
                     LayUnion *result) {
   if (n <= 0) {
@@ -108,6 +141,14 @@ inline void lay_l2r(const LayBox *boxes, int n, VAlign valign, LayAt *out,
   result->h = cross;
 }
 
+/* lay_t2b -- Lay t2b.
+ * Arguments:
+ *   boxes: in, const LayBox *boxes
+ *   n: in, int n
+ *   halign: in, HAlign halign
+ *   out: out, LayAt *out
+ *   result: out, LayUnion *result
+ * Returns: nothing. */
 inline void lay_t2b(const LayBox *boxes, int n, HAlign halign, LayAt *out,
                     LayUnion *result) {
   if (n <= 0) {
@@ -160,7 +201,15 @@ struct HMarquee {
  * repeats end to start, so the join has no extra gap. A trailing blank
  * shows up only when that blank is already part of the background.
  * Returns the number of tiles written.
- */
+
+ * Arguments:
+ *   viewport: in, LayBox viewport
+ *   background: in, LayBox background
+ *   t: in, int t
+ *   tiles: inout, MarqueeTile *tiles
+ *   cap: in, int cap
+ *   result: out, HMarquee *result
+ * Returns: int. */
 inline int lay_hmarquee(LayBox viewport, LayBox background, int t,
                         MarqueeTile *tiles, int cap, HMarquee *result) {
   const int view_w = viewport.w > 0 ? viewport.w : 0;

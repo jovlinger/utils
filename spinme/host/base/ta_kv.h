@@ -62,44 +62,180 @@ typedef enum {
     TA_KV_BAD_TYPE = 5
 } ta_kv_status_t;
 
+/* ta_kv_reset -- Ta kv reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_kv_reset(void);
+/* ta_kv_has -- Ta kv has.
+ * Arguments:
+ *   key: in, const char *key
+ * Returns: int. */
 int ta_kv_has(const char *key); /* 1 or 0 */
+/* ta_kv_get_len -- Ta kv get len.
+ * Arguments:
+ *   key: in, const char *key
+ *   out_len: out, size_t *out_len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_get_len(const char *key, size_t *out_len);
+/* ta_kv_get -- Ta kv get.
+ * Arguments:
+ *   key: in, const char *key
+ *   dst: inout, void *dst
+ *   dst_cap: in, size_t dst_cap
+ *   out_len: out, size_t *out_len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_get(const char *key, void *dst, size_t dst_cap,
                          size_t *out_len);
-/* Untyped put stores as BLOB (or empty blob). */
+/* Untyped put stores as BLOB (or empty blob).
+ * Arguments:
+ *   key: in, const char *key
+ *   src: in, const void *src
+ *   len: in, size_t len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_put(const char *key, const void *src, size_t len);
+/* ta_kv_delete -- Ta kv delete.
+ * Arguments:
+ *   key: in, const char *key
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_delete(const char *key);
 
+/* ta_kv_get_type -- Ta kv get type.
+ * Arguments:
+ *   key: in, const char *key
+ *   out_type: out, uint32_t *out_type
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_get_type(const char *key, uint32_t *out_type);
+/* ta_kv_put_typed -- Ta kv put typed.
+ * Arguments:
+ *   key: in, const char *key
+ *   type: in, uint32_t type
+ *   src: in, const void *src
+ *   len: in, size_t len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_put_typed(const char *key, uint32_t type, const void *src,
                                size_t len);
+/* ta_kv_put_bool -- Ta kv put bool.
+ * Arguments:
+ *   key: in, const char *key
+ *   value: in, int value
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_put_bool(const char *key, int value);
+/* ta_kv_get_bool -- Ta kv get bool.
+ * Arguments:
+ *   key: in, const char *key
+ *   out_value: out, int *out_value
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_get_bool(const char *key, int *out_value);
+/* ta_kv_put_smallint -- Ta kv put smallint.
+ * Arguments:
+ *   key: in, const char *key
+ *   value: in, int32_t value
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_put_smallint(const char *key, int32_t value);
+/* ta_kv_get_smallint -- Ta kv get smallint.
+ * Arguments:
+ *   key: in, const char *key
+ *   out_value: out, int32_t *out_value
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_get_smallint(const char *key, int32_t *out_value);
+/* ta_kv_put_i32 -- Ta kv put i32.
+ * Arguments:
+ *   key: in, const char *key
+ *   value: in, int32_t value
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_put_i32(const char *key, int32_t value);
+/* ta_kv_get_i32 -- Ta kv get i32.
+ * Arguments:
+ *   key: in, const char *key
+ *   out_value: out, int32_t *out_value
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_get_i32(const char *key, int32_t *out_value);
+/* ta_kv_put_string -- Ta kv put string.
+ * Arguments:
+ *   key: in, const char *key
+ *   s: in, const char *s
+ *   len: in, size_t len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_put_string(const char *key, const char *s, size_t len);
+/* ta_kv_put_blob -- Ta kv put blob.
+ * Arguments:
+ *   key: in, const char *key
+ *   src: in, const void *src
+ *   len: in, size_t len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_put_blob(const char *key, const void *src, size_t len);
 
+/* ta_kv_image -- Ta kv image.
+ * Arguments:
+ *   out_len: out, size_t *out_len
+ * Returns: const uint8_t *. */
 const uint8_t *ta_kv_image(size_t *out_len);
+/* ta_kv_load_image -- Ta kv load image.
+ * Arguments:
+ *   src: in, const uint8_t *src
+ *   len: in, size_t len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_load_image(const uint8_t *src, size_t len);
+/* ta_kv_install_factory -- Ta kv install factory.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_kv_install_factory(void);
 
+/* ta_kv_set_roster -- Ta kv set roster.
+ * Arguments:
+ *   names: in, const char *const *names
+ *   n: in, size_t n
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_set_roster(const char *const *names, size_t n);
+/* ta_kv_roster_count -- Ta kv roster count.
+ * Arguments: none.
+ * Returns: size_t. */
 size_t ta_kv_roster_count(void);
+/* ta_kv_roster_at -- Ta kv roster at.
+ * Arguments:
+ *   index: in, size_t index
+ *   dst: inout, char *dst
+ *   dst_cap: in, size_t dst_cap
+ *   out_len: out, size_t *out_len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_roster_at(size_t index, char *dst, size_t dst_cap,
                                size_t *out_len);
 
+/* ta_kv_count -- Ta kv count.
+ * Arguments: none.
+ * Returns: size_t. */
 size_t ta_kv_count(void);
+/* ta_kv_key_at -- Ta kv key at.
+ * Arguments:
+ *   index: in, size_t index
+ *   dst: inout, char *dst
+ *   dst_cap: in, size_t dst_cap
+ *   out_len: out, size_t *out_len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_key_at(size_t index, char *dst, size_t dst_cap,
                             size_t *out_len);
+/* ta_kv_val_at -- Ta kv val at.
+ * Arguments:
+ *   index: in, size_t index
+ *   dst: inout, void *dst
+ *   dst_cap: in, size_t dst_cap
+ *   out_len: out, size_t *out_len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_val_at(size_t index, void *dst, size_t dst_cap,
                             size_t *out_len);
 
+/* ta_config_get_controller -- Ta config get controller.
+ * Arguments:
+ *   dst: inout, char *dst
+ *   dst_cap: in, size_t dst_cap
+ *   out_len: out, size_t *out_len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_config_get_controller(char *dst, size_t dst_cap,
                                         size_t *out_len);
+/* ta_config_put_controller -- Ta config put controller.
+ * Arguments:
+ *   name: in, const char *name
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_config_put_controller(const char *name);
 
 #endif

@@ -1,12 +1,12 @@
 # spinme host tests (off-device redesign). Builds into build/ (gitignored).
 #
 # Library: event/ shape/ actor/ base/.
-# Tests: tests/local/ (PC). Post-flash drivers: tests/ondevice/.
+# Tests: ../tests/<subject>/c (PC). Post-flash drivers: ../tests/ondevice/.
 # VPATH + -I keep #include "ta_*.h" and bare ta_*.c prerequisites working.
 
 CC ?= cc
 SRC_DIRS := event shape actor base
-VPATH := tests/local $(SRC_DIRS)
+VPATH := ../tests/shapes/c ../tests/draw/c ../tests/ui/c ../tests/actors/c ../tests/events/c ../tests/kv/c ../tests/net/c ../tests/log/c $(SRC_DIRS)
 INCLUDES := $(addprefix -I,$(SRC_DIRS))
 WARN := -std=c99 -pedantic -Wall -Wextra -Werror -O1 -g \
 	-fsanitize=address,undefined -fno-omit-frame-pointer $(INCLUDES)
@@ -39,7 +39,7 @@ TESTS := $(TESTS) $(BUILD)/test_under_image $(BUILD)/test_draw_glass_contract \
 	$(BUILD)/test_disi_glyphs_full \
 	$(BUILD)/test_shape_recolor
 
-# UI layout demos (xy_timed, compose_timed) run via tests/ui + build/test_driver.
+# UI layout demos (xy_timed, compose_timed) run via ../tests/ui/py + build/test_driver.
 PYTEST := .venv/bin/pytest
 
 # ListEvents offers HTTP bodies via ta_net_http_event.
@@ -71,7 +71,7 @@ test-py: $(BUILD)/test_driver
 	  echo "missing $(PYTEST); from utils root: ./create_pipenv.sh spinme/host" >&2; \
 	  exit 1; \
 	}
-	$(PYTEST) -q tests/ui
+	$(PYTEST) -q -c pytest.ini ../tests/ui/py
 
 $(BUILD)/test_smoke: test_smoke.c | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) -o $@ $(filter %.c,$^)
@@ -340,7 +340,7 @@ $(BUILD)/uitest: $(UITEST_SRCS) ta_pack66_png.h ta_glyph_bin.h ta_artwork.h \
 
 uitest: $(BUILD)/uitest
 
-# Host-only test driver: stdin commands, stdout PNG paths (driven by tests/ui).
+# Host-only test driver: stdin commands, stdout PNG paths (driven by ../tests/ui/py).
 TEST_DRIVER_SRCS := test_driver.c ta_pack66_png.c ta_glyph_bin.c \
 	ta_kv.c ta_runtime_cfg.c ta_draw_glass.c ta_draw_update.c ta_ws_ui.c \
 	ta_draw_phase1.c ta_draw_phase2.c ta_follow_chrome.c ta_hit_dispatch.c \

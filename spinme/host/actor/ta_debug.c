@@ -13,6 +13,10 @@
 #include "esp_heap_caps.h"
 #endif
 
+/* ta_debug_capture_and_log -- Ta debug capture and log.
+ * Arguments:
+ *   now_ms: in, uint32_t now_ms
+ * Returns: int. */
 int ta_debug_capture_and_log(uint32_t now_ms) {
     char msg[TA_LOG_MSG_MAX];
     const ta_follow_chrome_t *chrome;
@@ -38,6 +42,11 @@ int ta_debug_capture_and_log(uint32_t now_ms) {
     return ta_log_dump(now_ms);
 }
 
+/* ta_debug_build_get_debug -- Ta debug build get debug.
+ * Arguments:
+ *   out_bytes: out, uint8_t **out_bytes
+ *   out_len: out, size_t *out_len
+ * Returns: int. */
 int ta_debug_build_get_debug(uint8_t **out_bytes, size_t *out_len) {
     uint16_t w;
     uint16_t h;

@@ -2,7 +2,11 @@
 
 #include <string.h>
 
-/* Classic quadrature: valid single-bit transitions. */
+/* Classic quadrature: valid single-bit transitions.
+ * Arguments:
+ *   prev_ab: in, uint8_t prev_ab
+ *   cur_ab: in, uint8_t cur_ab
+ * Returns: int. */
 int ta_encoder_gray_step(uint8_t prev_ab, uint8_t cur_ab) {
     static const int8_t table[4][4] = {
         /* to:  0   1   2   3 */
@@ -16,6 +20,11 @@ int ta_encoder_gray_step(uint8_t prev_ab, uint8_t cur_ab) {
     return (int)table[prev_ab][cur_ab];
 }
 
+/* ta_encoder_velocity_steps -- Ta encoder velocity steps.
+ * Arguments:
+ *   delta_us: in, uint32_t delta_us
+ *   max_step: in, int max_step
+ * Returns: int. */
 int ta_encoder_velocity_steps(uint32_t delta_us, int max_step) {
     int step;
 
@@ -39,7 +48,11 @@ int ta_encoder_velocity_steps(uint32_t delta_us, int max_step) {
     return step;
 }
 
-/* ISR-context envelope fill: byte loops only, no flash-resident helpers. */
+/* ISR-context envelope fill: byte loops only, no flash-resident helpers.
+ * Arguments:
+ *   env: inout, ta_event_envelope_t *env
+ *   type: in, ta_event_type_t type
+ * Returns: void TA_ISR_ATTR. */
 static void TA_ISR_ATTR isr_event_init(ta_event_envelope_t *env,
                                        ta_event_type_t type) {
     uint8_t *p = (uint8_t *)(void *)env;
@@ -55,6 +68,12 @@ static void TA_ISR_ATTR isr_event_init(ta_event_envelope_t *env,
     env->src[3] = '\0';
 }
 
+/* ta_isr_post_touch -- Ta isr post touch.
+ * Arguments:
+ *   mail: inout, ta_isr_mail_t *mail
+ *   x: in, uint16_t x
+ *   y: in, uint16_t y
+ * Returns: int TA_ISR_ATTR. */
 int TA_ISR_ATTR ta_isr_post_touch(ta_isr_mail_t *mail, uint16_t x,
                                   uint16_t y) {
     ta_event_envelope_t env;
@@ -65,6 +84,12 @@ int TA_ISR_ATTR ta_isr_post_touch(ta_isr_mail_t *mail, uint16_t x,
     return ta_isr_mail_push_from_isr(mail, &env);
 }
 
+/* ta_isr_post_rotary -- Ta isr post rotary.
+ * Arguments:
+ *   mail: inout, ta_isr_mail_t *mail
+ *   steps: in, int8_t steps
+ *   vel_q8: in, uint8_t vel_q8
+ * Returns: int TA_ISR_ATTR. */
 int TA_ISR_ATTR ta_isr_post_rotary(ta_isr_mail_t *mail, int8_t steps,
                                    uint8_t vel_q8) {
     ta_event_envelope_t env;

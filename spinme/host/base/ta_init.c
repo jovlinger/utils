@@ -15,11 +15,19 @@ typedef struct {
 static ta_init_entry_t g_entries[TA_INIT_MAX];
 static size_t g_n;
 
+/* ta_init_reset -- Ta init reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_init_reset(void) {
     memset(g_entries, 0, sizeof(g_entries));
     g_n = 0;
 }
 
+/* ta_init_add_entry -- Ta init add entry.
+ * Arguments:
+ *   name: in, const char *name
+ *   start: in, ta_entry_fn start
+ * Returns: int. */
 int ta_init_add_entry(const char *name, ta_entry_fn start) {
     size_t nlen;
 
@@ -36,6 +44,9 @@ int ta_init_add_entry(const char *name, ta_entry_fn start) {
     return 0;
 }
 
+/* ta_init_run_entries -- Ta init run entries.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_init_run_entries(void) {
     size_t i;
 
@@ -44,6 +55,9 @@ void ta_init_run_entries(void) {
     }
 }
 
+/* ta_init_entry_count -- Ta init entry count.
+ * Arguments: none.
+ * Returns: size_t. */
 size_t ta_init_entry_count(void) {
     return g_n;
 }

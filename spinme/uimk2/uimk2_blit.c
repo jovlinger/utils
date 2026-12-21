@@ -4,12 +4,32 @@
 #include <string.h>
 
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
+/* uimk2_pie_load16 -- Uimk2 pie load16.
+ * Arguments:
+ *   mem: in, const void *mem
+ *   out16: out, void *out16
+ * Returns: nothing. */
 void uimk2_pie_load16(const void *mem, void *out16);
+/* uimk2_pie_store16 -- Uimk2 pie store16.
+ * Arguments:
+ *   mem: inout, void *mem
+ *   in16: in, const void *in16
+ * Returns: nothing. */
 void uimk2_pie_store16(void *mem, const void *in16);
 #else
+/* uimk2_pie_load16 -- Uimk2 pie load16.
+ * Arguments:
+ *   mem: in, const void *mem
+ *   out16: out, void *out16
+ * Returns: nothing. */
 static void uimk2_pie_load16(const void *mem, void *out16) {
     memcpy(out16, mem, 16u);
 }
+/* uimk2_pie_store16 -- Uimk2 pie store16.
+ * Arguments:
+ *   mem: inout, void *mem
+ *   in16: in, const void *in16
+ * Returns: nothing. */
 static void uimk2_pie_store16(void *mem, const void *in16) {
     memcpy(mem, in16, 16u);
 }
@@ -18,7 +38,11 @@ static void uimk2_pie_store16(void *mem, const void *in16) {
 /* Straight src-over into dst. Integer channels 0..255.
  * out_a = sa + da*(255-sa)/255
  * out_c = (sc*sa + dc*da*(255-sa)/255) / out_a   when out_a != 0
- * When the base has alpha 0, this equals a copy of src (correctness case). */
+ * When the base has alpha 0, this equals a copy of src (correctness case).
+ * Arguments:
+ *   dst: inout, uint8_t *dst
+ *   src: in, const uint8_t *src
+ * Returns: nothing. */
 void uimk2_blit_src_over_pixel(uint8_t *dst, const uint8_t *src) {
     unsigned sa = src[3];
     unsigned da = dst[3];
@@ -41,6 +65,17 @@ void uimk2_blit_src_over_pixel(uint8_t *dst, const uint8_t *src) {
     dst[3] = (uint8_t)out_a;
 }
 
+/* uimk2_blit_src_over_tile -- Uimk2 blit src over tile.
+ * Arguments:
+ *   dst: inout, uint8_t *dst
+ *   dst_stride_px: in, uint32_t dst_stride_px
+ *   src: in, const uint8_t *src
+ *   src_stride_px: in, uint32_t src_stride_px
+ *   x0: in, uint32_t x0
+ *   y0: in, uint32_t y0
+ *   tw: in, uint32_t tw
+ *   th: in, uint32_t th
+ * Returns: nothing. */
 void uimk2_blit_src_over_tile(uint8_t *dst, uint32_t dst_stride_px,
                               const uint8_t *src, uint32_t src_stride_px,
                               uint32_t x0, uint32_t y0, uint32_t tw,
@@ -57,6 +92,17 @@ void uimk2_blit_src_over_tile(uint8_t *dst, uint32_t dst_stride_px,
     }
 }
 
+/* uimk2_blit_src_over -- Uimk2 blit src over.
+ * Arguments:
+ *   dst: inout, uint8_t *dst
+ *   dst_stride_px: in, uint32_t dst_stride_px
+ *   src: in, const uint8_t *src
+ *   src_stride_px: in, uint32_t src_stride_px
+ *   w: in, uint32_t w
+ *   h: in, uint32_t h
+ *   tile_w: in, uint32_t tile_w
+ *   tile_h: in, uint32_t tile_h
+ * Returns: nothing. */
 void uimk2_blit_src_over(uint8_t *dst, uint32_t dst_stride_px,
                          const uint8_t *src, uint32_t src_stride_px,
                          uint32_t w, uint32_t h, uint32_t tile_w,
@@ -82,6 +128,10 @@ void uimk2_blit_src_over(uint8_t *dst, uint32_t dst_stride_px,
     }
 }
 
+/* uimk2_blit_pack66 -- Uimk2 blit pack66.
+ * Arguments:
+ *   rgba: in, const uint8_t rgba[4]
+ * Returns: uint32_t. */
 uint32_t uimk2_blit_pack66(const uint8_t rgba[4]) {
     uint32_t a = (uint32_t)rgba[3] >> 6;
     uint32_t r;
@@ -97,6 +147,11 @@ uint32_t uimk2_blit_pack66(const uint8_t rgba[4]) {
     return r | (g << 8) | (b << 16) | (a << UIMK2_BLIT_A2_SHIFT);
 }
 
+/* uimk2_blit_unpack66 -- Uimk2 blit unpack66.
+ * Arguments:
+ *   p: in, uint32_t p
+ *   rgba: inout, uint8_t rgba[4]
+ * Returns: nothing. */
 void uimk2_blit_unpack66(uint32_t p, uint8_t rgba[4]) {
     uint32_t r;
     uint32_t g;
@@ -119,6 +174,11 @@ void uimk2_blit_unpack66(uint32_t p, uint8_t rgba[4]) {
     rgba[3] = (uint8_t)(a * 85u);
 }
 
+/* uimk2_blit_encode_row_skips -- Uimk2 blit encode row skips.
+ * Arguments:
+ *   row: inout, uint32_t *row
+ *   w: in, uint32_t w
+ * Returns: nothing. */
 void uimk2_blit_encode_row_skips(uint32_t *row, uint32_t w) {
     uint32_t x = 0;
     while (x < w) {
@@ -140,6 +200,12 @@ void uimk2_blit_encode_row_skips(uint32_t *row, uint32_t w) {
     }
 }
 
+/* uimk2_blit_rgba_row_to_pack66 -- Uimk2 blit rgba row to pack66.
+ * Arguments:
+ *   dst: inout, uint32_t *dst
+ *   rgba: in, const uint8_t *rgba
+ *   w: in, uint32_t w
+ * Returns: nothing. */
 void uimk2_blit_rgba_row_to_pack66(uint32_t *dst, const uint8_t *rgba,
                                    uint32_t w) {
     uint32_t x;
@@ -149,6 +215,11 @@ void uimk2_blit_rgba_row_to_pack66(uint32_t *dst, const uint8_t *rgba,
     uimk2_blit_encode_row_skips(dst, w);
 }
 
+/* uimk2_blit_lerp66 -- Uimk2 blit lerp66.
+ * Arguments:
+ *   dst: in, uint32_t dst
+ *   src: in, uint32_t src
+ * Returns: uint32_t. */
 uint32_t uimk2_blit_lerp66(uint32_t dst, uint32_t src) {
     unsigned a;
     unsigned da;
@@ -179,9 +250,22 @@ uint32_t uimk2_blit_lerp66(uint32_t dst, uint32_t src) {
     return rgb | ((uint32_t)out_a << UIMK2_BLIT_A2_SHIFT);
 }
 
-/* Skip-aware span. Opaque runs of 4 use PIE/memcpy; skips jump in words. */
+/* Skip-aware span. Opaque runs of 4 use PIE/memcpy; skips jump in words.
+ * Arguments:
+ *   dst: inout, uint32_t *dst
+ *   src: in, const uint32_t *src
+ *   n: in, uint32_t n
+ * Returns: nothing. */
 static void blit_span66(uint32_t *dst, const uint32_t *src, uint32_t n) {
+    /* __attribute__ -- Attribute.
+     * Arguments:
+     *   aligned: in, (aligned(16))
+     * Returns: uint32_t s4[4]. */
     uint32_t s4[4] __attribute__((aligned(16)));
+    /* __attribute__ -- Attribute.
+     * Arguments:
+     *   aligned: in, (aligned(16))
+     * Returns: uint32_t d4[4]. */
     uint32_t d4[4] __attribute__((aligned(16)));
 
     while (n > 0u) {
@@ -226,6 +310,17 @@ static void blit_span66(uint32_t *dst, const uint32_t *src, uint32_t n) {
     }
 }
 
+/* blit_tile66 -- Blit tile66.
+ * Arguments:
+ *   dst: inout, uint32_t *dst
+ *   dst_stride_px: in, uint32_t dst_stride_px
+ *   src: in, const uint32_t *src
+ *   src_stride_px: in, uint32_t src_stride_px
+ *   x0: in, uint32_t x0
+ *   y0: in, uint32_t y0
+ *   tw: in, uint32_t tw
+ *   th: in, uint32_t th
+ * Returns: nothing. */
 static void blit_tile66(uint32_t *dst, uint32_t dst_stride_px,
                         const uint32_t *src, uint32_t src_stride_px,
                         uint32_t x0, uint32_t y0, uint32_t tw, uint32_t th) {
@@ -237,6 +332,17 @@ static void blit_tile66(uint32_t *dst, uint32_t dst_stride_px,
     }
 }
 
+/* uimk2_blit_src_over66 -- Uimk2 blit src over66.
+ * Arguments:
+ *   dst: inout, uint32_t *dst
+ *   dst_stride_px: in, uint32_t dst_stride_px
+ *   src: in, const uint32_t *src
+ *   src_stride_px: in, uint32_t src_stride_px
+ *   w: in, uint32_t w
+ *   h: in, uint32_t h
+ *   tile_w: in, uint32_t tile_w
+ *   tile_h: in, uint32_t tile_h
+ * Returns: nothing. */
 void uimk2_blit_src_over66(uint32_t *dst, uint32_t dst_stride_px,
                            const uint32_t *src, uint32_t src_stride_px,
                            uint32_t w, uint32_t h, uint32_t tile_w,

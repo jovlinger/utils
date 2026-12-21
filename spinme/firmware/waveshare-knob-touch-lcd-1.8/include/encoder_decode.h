@@ -23,6 +23,17 @@ static inline void encoder_on_edge(uint8_t prev, uint8_t cur, uint32_t now,
                                    volatile int *rotation, int8_t *step)
     __attribute__((always_inline));
 
+/* encoder_on_edge -- Encoder on edge.
+ * Arguments:
+ *   prev: in, uint8_t prev
+ *   cur: in, uint8_t cur
+ *   now: in, uint32_t now
+ *   pin: inout, volatile uint8_t *pin
+ *   lock_us: inout, volatile uint32_t *lock_us
+ *   high_us: inout, volatile uint32_t *high_us
+ *   rotation: inout, volatile int *rotation
+ *   step: inout, int8_t *step
+ * Returns: nothing. */
 static inline void encoder_on_edge(uint8_t prev, uint8_t cur, uint32_t now,
                                    volatile uint8_t *pin,
                                    volatile uint32_t *lock_us,

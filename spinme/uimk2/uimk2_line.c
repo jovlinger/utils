@@ -3,6 +3,10 @@
 #include <stddef.h>
 #include <string.h>
 
+/* uimk2_glyph_find -- Uimk2 glyph find.
+ * Arguments:
+ *   cp: in, uint32_t cp
+ * Returns: const uimk2_glyph_entry *. */
 const uimk2_glyph_entry *uimk2_glyph_find(uint32_t cp) {
     uint32_t want = cp;
     int pass;
@@ -25,6 +29,11 @@ const uimk2_glyph_entry *uimk2_glyph_find(uint32_t cp) {
     return NULL;
 }
 
+/* uimk2_glyph_new -- Uimk2 glyph new.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   cp: in, uint32_t cp
+ * Returns: uint16_t. */
 uint16_t uimk2_glyph_new(uimk2_bmtab *t, uint32_t cp) {
     const uimk2_glyph_entry *e = uimk2_glyph_find(cp);
     uint16_t g;
@@ -42,7 +51,10 @@ uint16_t uimk2_glyph_new(uimk2_bmtab *t, uint32_t cp) {
 }
 
 /* Decode one codepoint at *s and advance. An invalid or truncated sequence
- * consumes one byte and decodes as '?'. */
+ * consumes one byte and decodes as '?'.
+ * Arguments:
+ *   s: in, const unsigned char **s
+ * Returns: uint32_t. */
 static uint32_t utf8_next(const unsigned char **s) {
     const unsigned char *p = *s;
     uint32_t cp;
@@ -75,8 +87,22 @@ static uint32_t utf8_next(const unsigned char **s) {
     return cp;
 }
 
+/* align4 -- Align4.
+ * Arguments:
+ *   n: in, uint32_t n
+ * Returns: uint32_t. */
 static uint32_t align4(uint32_t n) { return (n + 3u) & ~3u; }
 
+/* uimk2_line_build -- Uimk2 line build.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   a: inout, uimk2_arena *a
+ *   line: inout, uimk2_line *line
+ *   utf8: in, const char *utf8
+ *   hsep: in, uint16_t hsep
+ *   comb: in, uint8_t comb
+ *   paper: in, const uint8_t paper[4]
+ * Returns: bool. */
 bool uimk2_line_build(uimk2_bmtab *t, uimk2_arena *a, uimk2_line *line,
                       const char *utf8, uint16_t hsep, uint8_t comb,
                       const uint8_t paper[4]) {

@@ -35,14 +35,30 @@ typedef struct ta_shape_l2r {
     size_t n_items;         /* unpacked item count (excl terminator) */
 } ta_shape_l2r_t;
 
-/* Pack idxs into words with chosen tag; writes *out_n words; -1 on overflow. */
+/* Pack idxs into words with chosen tag; writes *out_n words; -1 on overflow.
+ * Arguments:
+ *   out: out, uint32_t *out
+ *   out_cap: in, size_t out_cap
+ *   out_n: out, size_t *out_n
+ *   idxs: in, const unsigned *idxs
+ *   n: in, size_t n
+ *   tag: in, int tag
+ * Returns: int. */
 int ta_shapepack_encode(uint32_t *out, size_t out_cap, size_t *out_n,
                         const unsigned *idxs, size_t n, int tag);
 
-/* Decode one pack word; returns count of idxs written (0 if empty/end). */
+/* Decode one pack word; returns count of idxs written (0 if empty/end).
+ * Arguments:
+ *   word: in, uint32_t word
+ *   idxs: out, unsigned *idxs
+ *   max: in, size_t max
+ * Returns: size_t. */
 size_t ta_shapepack_decode_word(uint32_t word, unsigned *idxs, size_t max);
 
-/* Compute w/h from child bitmaps + kernings; sets l2r->w/h. */
+/* Compute w/h from child bitmaps + kernings; sets l2r->w/h.
+ * Arguments:
+ *   l2r: inout, ta_shape_l2r_t *l2r
+ * Returns: int. */
 int ta_shape_l2r_compute_size(ta_shape_l2r_t *l2r);
 
 #ifdef __cplusplus

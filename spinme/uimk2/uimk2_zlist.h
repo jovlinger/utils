@@ -115,43 +115,91 @@ typedef struct {
 /* Copy desc[0..n) in order (index 0 closest), seal exterior and children,
  * and record roots. curr and next are each UIMK2_FRAME_BYTES, caller-owned.
  * False when the list, a child index, or a child cycle does not fit;
- * *z is then zero. */
+ * *z is then zero.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ *   desc: in, const uimk2_shape_desc *desc
+ *   n: in, uint16_t n
+ *   curr: inout, uint8_t *curr
+ *   next: inout, uint8_t *next
+ *   ring: inout, uimk2_ring *ring
+ *   ping_a: in, uimk2_zlist_ping_fn ping_a
+ *   ping_ctx: inout, void *ping_ctx
+ * Returns: bool. */
 bool uimk2_zlist_build(uimk2_zlist *z, const uimk2_shape_desc *desc, uint16_t n,
                        uint8_t *curr, uint8_t *next, uimk2_ring *ring,
                        uimk2_zlist_ping_fn ping_a, void *ping_ctx);
 
-/* Logical second and absolute tick for the clocktext arm. */
+/* Logical second and absolute tick for the clocktext arm.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ *   sec: in, int32_t sec
+ *   tick: in, uint32_t tick
+ * Returns: nothing. */
 void uimk2_zlist_set_clock(uimk2_zlist *z, int32_t sec, uint32_t tick);
 
-/* Per-shape selector. Does not write pixels. */
+/* Per-shape selector. Does not write pixels.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ * Returns: nothing. */
 void uimk2_zlist_update(uimk2_zlist *z);
 
 /* Recurse over children, then set dirty if any child is dirty.
- * Does not clear dirty. idx outside the list does nothing. */
+ * Does not clear dirty. idx outside the list does nothing.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ *   idx: in, uint16_t idx
+ * Returns: nothing. */
 void uimk2_zlist_mark_dirty_from_children(uimk2_zlist *z, uint16_t idx);
 
 /* Distant-first paint into next. Does not clear next. Clears dirty
  * on each shape after it is painted. A base shape memcpy's its static
- * RGBA (or stamps rgba[] when px is NULL) over the whole frame. */
+ * RGBA (or stamps rgba[] when px is NULL) over the whole frame.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ * Returns: nothing. */
 void uimk2_zlist_render(uimk2_zlist *z);
 
 /* Update, mark from roots, render, then compare / swap / ping.
- * On busy-by-core-A, push a redraw retry and return before the compare. */
+ * On busy-by-core-A, push a redraw retry and return before the compare.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ * Returns: nothing. */
 void uimk2_zlist_update_render_draw(uimk2_zlist *z);
 
 /* REDRAW event: retry the compare / swap / ping. attempt is the value
- * carried on the event. Still busy: push attempt + 1. Does not render. */
+ * carried on the event. Still busy: push attempt + 1. Does not render.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ *   attempt: in, int attempt
+ * Returns: nothing. */
 void uimk2_zlist_redraw(uimk2_zlist *z, int attempt);
 
-/* Row y of the dirty bitmap. False when y is outside the panel. */
+/* Row y of the dirty bitmap. False when y is outside the panel.
+ * Arguments:
+ *   z: in, const uimk2_zlist *z
+ *   y: in, uint16_t y
+ * Returns: bool. */
 bool uimk2_zlist_row_dirty(const uimk2_zlist *z, uint16_t y);
 
 /* Closest-first hit (index 0 upward). -1 on a miss. pct 0 accepts any
  * exterior hit. A non-zero pct also requires alpha/255 >= pct/100.
  * uimk2_zlist_hit_test passes HIT_OPAQUE_PCT. A base shape with px
  * samples the full frame at (x, y); any other px is w*h RGBA in local
- * coordinates. A NULL px uses rgba[3] for the whole exterior. */
+ * coordinates. A NULL px uses rgba[3] for the whole exterior.
+ * Arguments:
+ *   z: in, const uimk2_zlist *z
+ *   x: in, int x
+ *   y: in, int y
+ *   pct: in, unsigned pct
+ * Returns: int. */
 int uimk2_zlist_hit_test_pct(const uimk2_zlist *z, int x, int y, unsigned pct);
+/* uimk2_zlist_hit_test -- Uimk2 zlist hit test.
+ * Arguments:
+ *   z: in, const uimk2_zlist *z
+ *   x: in, int x
+ *   y: in, int y
+ * Returns: int. */
 int uimk2_zlist_hit_test(const uimk2_zlist *z, int x, int y);
 
 #endif /* UIMK2_ZLIST_H */

@@ -6,6 +6,10 @@
 #include <sched.h>
 #include <string.h>
 
+/* actor_enqueue -- Actor enqueue.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int actor_enqueue(const ta_event_envelope_t *env) {
     if (env != NULL && env->event.type == TA_EV_LIST_EVENTS) {
         return ta_list_events_offer(env, "list_events");
@@ -13,6 +17,10 @@ static int actor_enqueue(const ta_event_envelope_t *env) {
     return 0;
 }
 
+/* actor_loop -- Actor loop.
+ * Arguments:
+ *   arg: inout, void *arg
+ * Returns: void *. */
 static void *actor_loop(void *arg) {
     ta_actor_t *actor;
 
@@ -24,6 +32,11 @@ static void *actor_loop(void *arg) {
     return NULL;
 }
 
+/* ta_actor_init -- Ta actor init.
+ * Arguments:
+ *   actor: inout, ta_actor_t *actor
+ *   name: in, const char *name
+ * Returns: int. */
 int ta_actor_init(ta_actor_t *actor, const char *name) {
     size_t n;
 
@@ -49,6 +62,10 @@ int ta_actor_init(ta_actor_t *actor, const char *name) {
     return 0;
 }
 
+/* ta_actor_exit -- Ta actor exit.
+ * Arguments:
+ *   actor: inout, ta_actor_t *actor
+ * Returns: nothing. */
 void ta_actor_exit(ta_actor_t *actor) {
     if (actor == NULL) {
         return;

@@ -2,11 +2,20 @@
 
 #include <string.h>
 
+/* is_key_char -- Is key char.
+ * Arguments:
+ *   c: in, unsigned char c
+ * Returns: int. */
 static int is_key_char(unsigned char c) {
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
            (c >= '0' && c <= '9') || c == '_' || c == '-';
 }
 
+/* ta_net_kv_http_put -- Ta net kv http put.
+ * Arguments:
+ *   req: in, const uint8_t *req
+ *   len: in, size_t len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_net_kv_http_put(const uint8_t *req, size_t len) {
     const char *text;
     const char *line_end;

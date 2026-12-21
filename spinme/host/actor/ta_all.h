@@ -5,7 +5,10 @@
 /* Post TA_EV_ALL_PERFORM_INIT to every actor registered right now.
  * Returns how many posts succeeded. Does not hold the registry lock
  * across enqueue.
- */
+
+ * Arguments:
+ *   src: in, const char *src
+ * Returns: int. */
 int ta_all_broadcast_perform_init(const char *src);
 
 #endif

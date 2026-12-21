@@ -127,28 +127,59 @@ typedef struct {
     uint16_t ncomb;             /* entries in comb */
 } uimk2_bmtab;
 
+/* uimk2_bmtab_init -- Uimk2 bmtab init.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   storage: inout, uimk2_bm *storage
+ *   cap: in, uint16_t cap
+ * Returns: nothing. */
 void uimk2_bmtab_init(uimk2_bmtab *t, uimk2_bm *storage, uint16_t cap);
 
 /* Install the fixed combiner table. A header combiner index of 0, or one at
- * or past n, applies nothing. */
+ * or past n, applies nothing.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   comb: in, const uimk2_combiner *comb
+ *   n: in, uint16_t n
+ * Returns: nothing. */
 void uimk2_bmtab_set_combiners(uimk2_bmtab *t, const uimk2_combiner *comb,
                                uint16_t n);
 
-/* Apply combiner index ci of t to the sample s in place. */
+/* Apply combiner index ci of t to the sample s in place.
+ * Arguments:
+ *   t: in, const uimk2_bmtab *t
+ *   ci: in, uint8_t ci
+ *   s: inout, uint8_t s[4]
+ * Returns: nothing. */
 void uimk2_combine(const uimk2_bmtab *t, uint8_t ci, uint8_t s[4]);
 
-/* A zeroed header of kind; returns its index, or 0 when the table is full. */
+/* A zeroed header of kind; returns its index, or 0 when the table is full.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   kind: in, uimk2_bm_kind kind
+ * Returns: uint16_t. */
 uint16_t uimk2_bm_new(uimk2_bmtab *t, uimk2_bm_kind kind);
 
 /* Set w and h of an L2R or T2B from its children: L2R width is the sum of
  * child widths plus seps and height is the max child height; T2B is the
- * transpose. Measure children first. */
+ * transpose. Measure children first.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   idx: in, uint16_t idx
+ * Returns: nothing. */
 void uimk2_bm_measure(uimk2_bmtab *t, uint16_t idx);
 
 /* Offset of child within parent, in parent coordinates. Returns false when
  * child is not a child of parent. L2R children are bottom-aligned, T2B
  * children centered on the cross axis; a Viewport child sits at
- * (-ox, -oy). */
+ * (-ox, -oy).
+ * Arguments:
+ *   t: in, const uimk2_bmtab *t
+ *   parent: in, uint16_t parent
+ *   child: in, uint16_t child
+ *   dx: inout, int32_t *dx
+ *   dy: inout, int32_t *dy
+ * Returns: bool. */
 bool uimk2_bm_child_offset(const uimk2_bmtab *t, uint16_t parent,
                            uint16_t child, int32_t *dx, int32_t *dy);
 
@@ -156,40 +187,79 @@ bool uimk2_bm_child_offset(const uimk2_bmtab *t, uint16_t parent,
  * geometry, transform the rect into the parent, and repeat up to the root.
  * The rect is clipped to each node's box. A walk whose parent is a Cache
  * stops after marking the child: the Cache is marked only when node is the
- * Cache itself. */
+ * Cache itself.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   node: in, uint16_t node
+ *   local_rect: in, uimk2_rect local_rect
+ *   geometry: in, bool geometry
+ * Returns: nothing. */
 void uimk2_invalidate(uimk2_bmtab *t, uint16_t node, uimk2_rect local_rect,
                       bool geometry);
 
 /* Mark a Cache dirty over its whole box and continue the walk from the
  * Cache upward. A non-Cache index does nothing. The bake reads bg, then
  * composites fg over it, and writes px. It does not blend onto the previous
- * contents of px. */
+ * contents of px.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   cache: in, uint16_t cache
+ * Returns: nothing. */
 void uimk2_cache_dirty(uimk2_bmtab *t, uint16_t cache);
 
 /* Scroll a Viewport: add dx to its ox and dy to its oy (each sum clamped to
  * int16), then invalidate the whole viewport box {0, 0, w, h}. There is no
  * pixel move and no exposed-slab bookkeeping: every window pixel is damage
  * and repaint resamples it. dx == 0 and dy == 0 do nothing, as does an
- * index that is not a Viewport. */
+ * index that is not a Viewport.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   viewport: in, uint16_t viewport
+ *   dx: in, int32_t dx
+ *   dy: in, int32_t dy
+ * Returns: nothing. */
 void uimk2_view_scroll(uimk2_bmtab *t, uint16_t viewport, int32_t dx,
                        int32_t dy);
 
 /* Repaint from the root. Returns the root damage rect that was written (the
  * panel blit rect); empty when the frame was clean. */
+/* uimk2_repaint -- Uimk2 repaint.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ * Returns: uimk2_rect. */
 uimk2_rect uimk2_repaint(uimk2_bmtab *t);
 
+/* uimk2_rect_union -- Uimk2 rect union.
+ * Arguments:
+ *   a: in, uimk2_rect a
+ *   b: in, uimk2_rect b
+ * Returns: uimk2_rect. */
 uimk2_rect uimk2_rect_union(uimk2_rect a, uimk2_rect b);
 
 /* The round bezel, a clip applied at blit time. The visible disc of a w x h
  * panel has diameter min(w, h) and is centered on the panel; pixel (x, y)
  * is visible when its center lies in the disc:
- * (2x + 1 - w)^2 + (2y + 1 - h)^2 <= min(w, h)^2. */
+ * (2x + 1 - w)^2 + (2y + 1 - h)^2 <= min(w, h)^2.
+ * Arguments:
+ *   w: in, uint16_t w
+ *   h: in, uint16_t h
+ *   x: in, int32_t x
+ *   y: in, int32_t y
+ * Returns: bool. */
 bool uimk2_bezel_visible(uint16_t w, uint16_t h, int32_t x, int32_t y);
 
 /* The visible span of row y of a w x h panel inside the blit rect r:
  * columns [*x0, *x1). Returns false (and an empty span) when row y of r has
  * no visible pixel. The blit sends, for each row of the root damage rect,
- * only this span. */
+ * only this span.
+ * Arguments:
+ *   w: in, uint16_t w
+ *   h: in, uint16_t h
+ *   r: in, uimk2_rect r
+ *   y: in, int32_t y
+ *   x0: inout, int32_t *x0
+ *   x1: inout, int32_t *x1
+ * Returns: bool. */
 bool uimk2_bezel_span(uint16_t w, uint16_t h, uimk2_rect r, int32_t y,
                       int32_t *x0, int32_t *x1);
 

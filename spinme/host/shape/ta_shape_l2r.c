@@ -2,6 +2,10 @@
 
 #include <string.h>
 
+/* bits_per_idx -- Bits per idx.
+ * Arguments:
+ *   tag: in, int tag
+ * Returns: int. */
 static int bits_per_idx(int tag) {
     switch (tag) {
     case TA_PACK_TAG_3x10:
@@ -17,6 +21,10 @@ static int bits_per_idx(int tag) {
     }
 }
 
+/* idxs_per_word -- Idxs per word.
+ * Arguments:
+ *   tag: in, int tag
+ * Returns: int. */
 static int idxs_per_word(int tag) {
     switch (tag) {
     case TA_PACK_TAG_3x10:
@@ -32,6 +40,15 @@ static int idxs_per_word(int tag) {
     }
 }
 
+/* ta_shapepack_encode -- Ta shapepack encode.
+ * Arguments:
+ *   out: out, uint32_t *out
+ *   out_cap: in, size_t out_cap
+ *   out_n: out, size_t *out_n
+ *   idxs: in, const unsigned *idxs
+ *   n: in, size_t n
+ *   tag: in, int tag
+ * Returns: int. */
 int ta_shapepack_encode(uint32_t *out, size_t out_cap, size_t *out_n,
                         const unsigned *idxs, size_t n, int tag) {
     int bpi;
@@ -70,6 +87,12 @@ int ta_shapepack_encode(uint32_t *out, size_t out_cap, size_t *out_n,
     return 0;
 }
 
+/* Decode one pack word; returns count of idxs written (0 if empty/end).
+ * Arguments:
+ *   word: in, uint32_t word
+ *   idxs: out, unsigned *idxs
+ *   max: in, size_t max
+ * Returns: size_t. */
 size_t ta_shapepack_decode_word(uint32_t word, unsigned *idxs, size_t max) {
     int tag = (int)((word >> 30) & 3u);
     int bpi = bits_per_idx(tag);
@@ -95,6 +118,10 @@ size_t ta_shapepack_decode_word(uint32_t word, unsigned *idxs, size_t max) {
     return n;
 }
 
+/* ta_shape_l2r_compute_size -- Ta shape l2r compute size.
+ * Arguments:
+ *   l2r: inout, ta_shape_l2r_t *l2r
+ * Returns: int. */
 int ta_shape_l2r_compute_size(ta_shape_l2r_t *l2r) {
     size_t i;
     size_t wi;

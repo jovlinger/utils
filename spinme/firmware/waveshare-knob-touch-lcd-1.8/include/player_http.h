@@ -42,29 +42,59 @@ typedef enum PlayerHttpEvent {
   PLAYER_HTTP_EV_ALBUMART_FAIL
 } PlayerHttpEvent;
 
-/* Connect WiFi and cache Volumio IP (blocking, boot only). */
+/* Connect WiFi and cache Volumio IP (blocking, boot only).
+ * Arguments: none.
+ * Returns: nothing. */
 void player_http_boot(void);
 
+/* player_http_configured -- Player http configured.
+ * Arguments: none.
+ * Returns: bool. */
 bool player_http_configured(void);
 
-/* True while a socket op is in flight. */
+/* True while a socket op is in flight.
+ * Arguments: none.
+ * Returns: bool. */
 bool player_http_busy(void);
 
 /* Queue or start. Latest volume wins. getState coalesces while busy.
- * Returns false only when not configured. */
+ * Returns false only when not configured.
+ * Arguments: none.
+ * Returns: bool. */
 bool player_http_request_getstate(void);
+/* player_http_request_toggle -- Player http request toggle.
+ * Arguments: none.
+ * Returns: bool. */
 bool player_http_request_toggle(void);
+/* player_http_request_volume -- Player http request volume.
+ * Arguments:
+ *   volume: in, int volume
+ * Returns: bool. */
 bool player_http_request_volume(int volume);
+/* player_http_request_albumart -- Player http request albumart.
+ * Arguments:
+ *   albumart: in, const char *albumart
+ *   cap: in, size_t cap
+ * Returns: bool. */
 bool player_http_request_albumart(const char *albumart, size_t cap);
 
-/* Zero-timeout select pump. At most one completion event per call. */
+/* Zero-timeout select pump. At most one completion event per call.
+ * Arguments: none.
+ * Returns: PlayerHttpEvent. */
 PlayerHttpEvent player_http_tick(void);
 
-/* Valid after PLAYER_HTTP_EV_GETSTATE_OK until the next getState start. */
+/* Valid after PLAYER_HTTP_EV_GETSTATE_OK until the next getState start.
+ * Arguments: none.
+ * Returns: const PlayerSnapshot *. */
 const PlayerSnapshot *player_http_snapshot(void);
 
 /* After PLAYER_HTTP_EV_ALBUMART_OK: take ownership of the JPEG buffer
- * (caller free()s). */
+ * (caller free()s).
+ * Arguments:
+ *   buf_out: out, uint8_t **buf_out
+ *   bytes_out: out, size_t *bytes_out
+ *   ms_out: out, uint32_t *ms_out
+ * Returns: bool. */
 bool player_http_take_albumart(uint8_t **buf_out, size_t *bytes_out,
                                uint32_t *ms_out);
 

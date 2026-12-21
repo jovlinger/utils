@@ -14,11 +14,19 @@ extern const uint8_t glyphs_bin_end[] asm("glyphs_bin_end");
 static const uint8_t *gMap = nullptr;
 static size_t gMapLen = 0;
 
+/* rd32 -- Rd32.
+ * Arguments:
+ *   p: in, const uint8_t *p
+ * Returns: uint32_t. */
 static uint32_t rd32(const uint8_t *p) {
   return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) |
          ((uint32_t)p[3] << 24);
 }
 
+/* rd_i16 -- Rd i16.
+ * Arguments:
+ *   p: in, const uint8_t *p
+ * Returns: int. */
 static int rd_i16(const uint8_t *p) {
   int v = (int)p[0] | ((int)p[1] << 8);
   if (v & 0x8000) {
@@ -27,10 +35,17 @@ static int rd_i16(const uint8_t *p) {
   return v;
 }
 
+/* rd_u16 -- Rd u16.
+ * Arguments:
+ *   p: in, const uint8_t *p
+ * Returns: int. */
 static int rd_u16(const uint8_t *p) {
   return (int)p[0] | ((int)p[1] << 8);
 }
 
+/* glyph_file_mmap -- Glyph file mmap.
+ * Arguments: none.
+ * Returns: bool. */
 bool glyph_file_mmap(void) {
   if (gMap != nullptr) {
     return true;
@@ -51,6 +66,9 @@ bool glyph_file_mmap(void) {
   return true;
 }
 
+/* ready -- Ready.
+ * Arguments: none.
+ * Returns: bool. */
 static bool ready(void) {
   if (gMap != nullptr) {
     return true;
@@ -58,6 +76,10 @@ static bool ready(void) {
   return glyph_file_mmap();
 }
 
+/* field -- Field.
+ * Arguments:
+ *   index: in, int index
+ * Returns: uint32_t. */
 static uint32_t field(int index) {
   if (!ready()) {
     return 0;
@@ -65,16 +87,35 @@ static uint32_t field(int index) {
   return rd32(gMap + (size_t)index * 4);
 }
 
+/* glyph_body_h -- Glyph body h.
+ * Arguments: none.
+ * Returns: int. */
 int glyph_body_h(void) { return (int)field(3); }
 
+/* glyph_letter_hshim -- Glyph letter hshim.
+ * Arguments: none.
+ * Returns: LayBox. */
 LayBox glyph_letter_hshim(void) { return lay_hshim((int)field(4)); }
 
+/* glyph_word_hshim -- Glyph word hshim.
+ * Arguments: none.
+ * Returns: LayBox. */
 LayBox glyph_word_hshim(void) { return lay_hshim((int)field(5)); }
 
+/* glyph_line_vshim -- Glyph line vshim.
+ * Arguments: none.
+ * Returns: LayBox. */
 LayBox glyph_line_vshim(void) { return lay_vshim((int)field(6)); }
 
+/* glyph_section_vshim -- Glyph section vshim.
+ * Arguments: none.
+ * Returns: LayBox. */
 LayBox glyph_section_vshim(void) { return lay_vshim((int)field(7)); }
 
+/* find_rec -- Find rec.
+ * Arguments:
+ *   key: in, uint32_t key
+ * Returns: const uint8_t *. */
 static const uint8_t *find_rec(uint32_t key) {
   if (!ready()) {
     return nullptr;
@@ -97,6 +138,13 @@ static const uint8_t *find_rec(uint32_t key) {
   return nullptr;
 }
 
+/* find_glyph -- Find glyph.
+ * Arguments:
+ *   code: in, unsigned char code
+ *   w: inout, int *w
+ *   h: inout, int *h
+ *   rgba: in, const uint8_t **rgba
+ * Returns: const uint8_t *. */
 static const uint8_t *find_glyph(unsigned char code, int *w, int *h,
                                  const uint8_t **rgba) {
   const uint8_t *rec = find_rec(code);
@@ -112,6 +160,13 @@ static const uint8_t *find_glyph(unsigned char code, int *w, int *h,
   return rec;
 }
 
+/* glyph_line_items -- Glyph line items.
+ * Arguments:
+ *   s: in, const char *s
+ *   boxes: inout, LayBox *boxes
+ *   rgba: in, const uint8_t **rgba
+ *   cap: in, int cap
+ * Returns: int. */
 int glyph_line_items(const char *s, LayBox *boxes, const uint8_t **rgba, int cap) {
   if (s == nullptr || boxes == nullptr || rgba == nullptr || cap <= 0) {
     return 0;
@@ -150,6 +205,12 @@ int glyph_line_items(const char *s, LayBox *boxes, const uint8_t **rgba, int cap
   return n;
 }
 
+/* glyph_line_size -- Glyph line size.
+ * Arguments:
+ *   s: in, const char *s
+ *   w: inout, int *w
+ *   h: inout, int *h
+ * Returns: int. */
 int glyph_line_size(const char *s, int *w, int *h) {
   LayBox boxes[kItemCap];
   const uint8_t *rgba[kItemCap];

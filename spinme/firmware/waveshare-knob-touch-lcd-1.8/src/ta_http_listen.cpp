@@ -16,11 +16,20 @@
 
 extern "C" void ta_http_listen_start_task(void);
 
+/* g_srv -- G srv.
+ * Arguments: none.
+ * Returns: WiFiServer. */
 static WiFiServer g_srv(80);
 static int g_begun;
 static int g_task_up;
 static uint32_t g_down_since_ms; /* 0 = currently look connected */
 
+/* parse_content_length -- Parse content length.
+ * Arguments:
+ *   buf: in, const uint8_t *buf
+ *   n: in, size_t n
+ *   out_len: out, size_t *out_len
+ * Returns: int. */
 static int parse_content_length(const uint8_t *buf, size_t n, size_t *out_len) {
   const char *text;
   const char *cl;
@@ -41,6 +50,12 @@ static int parse_content_length(const uint8_t *buf, size_t n, size_t *out_len) {
   return 0;
 }
 
+/* read_request -- Read request.
+ * Arguments:
+ *   cli: inout, WiFiClient &cli
+ *   out_buf: out, uint8_t **out_buf
+ *   out_len: out, size_t *out_len
+ * Returns: int. */
 static int read_request(WiFiClient &cli, uint8_t **out_buf, size_t *out_len) {
   static const size_t kMax = 64u * 1024u;
   uint8_t *buf;
@@ -100,6 +115,11 @@ static int read_request(WiFiClient &cli, uint8_t **out_buf, size_t *out_len) {
   return -1;
 }
 
+/* write_response -- Write response.
+ * Arguments:
+ *   cli: inout, WiFiClient &cli
+ *   resp: in, const ta_net_http_response_t *resp
+ * Returns: nothing. */
 static void write_response(WiFiClient &cli, const ta_net_http_response_t *resp) {
   char hdr[128];
   size_t blen;
@@ -128,6 +148,9 @@ static void write_response(WiFiClient &cli, const ta_net_http_response_t *resp) 
   cli.flush();
 }
 
+/* listen_begin -- Listen begin.
+ * Arguments: none.
+ * Returns: nothing. */
 static void listen_begin(void) {
   if (WiFi.status() != WL_CONNECTED) {
     return;
@@ -142,6 +165,9 @@ static void listen_begin(void) {
   Serial.println("http :80 listen");
 }
 
+/* maybe_recover_wifi -- Maybe recover wifi.
+ * Arguments: none.
+ * Returns: nothing. */
 static void maybe_recover_wifi(void) {
   const uint32_t now = millis();
 
@@ -166,6 +192,9 @@ static void maybe_recover_wifi(void) {
   }
 }
 
+/* listen_poll -- Listen poll.
+ * Arguments: none.
+ * Returns: int. */
 static int listen_poll(void) {
   WiFiClient cli;
   uint8_t *req = nullptr;
@@ -196,6 +225,10 @@ static int listen_poll(void) {
   return 1;
 }
 
+/* http_listen_task -- Http listen task.
+ * Arguments:
+ *   arg: inout, void *arg
+ * Returns: nothing. */
 static void http_listen_task(void *arg) {
   (void)arg;
   Serial.println("http listen task up");

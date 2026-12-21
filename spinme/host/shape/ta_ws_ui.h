@@ -42,7 +42,12 @@ typedef struct ta_ws_update_ctx {
     int did_title; /* ox changed -> dirty; 0 means no title repaint needed */
 } ta_ws_update_ctx_t;
 
-/* One node: switch(update_enum). Defs + dirty only. */
+/* One node: switch(update_enum). Defs + dirty only.
+ * Arguments:
+ *   scene: inout, ta_draw_scene_t *scene
+ *   node: inout, ta_draw_node_t *node
+ *   ctx: inout, void *ctx
+ * Returns: int. */
 int ta_ws_update_node(ta_draw_scene_t *scene, ta_draw_node_t *node, void *ctx);
 
 #ifdef __cplusplus

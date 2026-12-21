@@ -8,7 +8,15 @@
 #ifndef INTEG_SCRIPT_H
 #define INTEG_SCRIPT_H
 
+/* integ_sequence_run -- Integ sequence run.
+ * Arguments:
+ *   checks: inout, int *checks
+ * Returns: int. */
 int integ_sequence_run(int *checks);
+/* integ_script_run -- Integ script run.
+ * Arguments:
+ *   checks: inout, int *checks
+ * Returns: int. */
 int integ_script_run(int *checks);
 
 #endif /* INTEG_SCRIPT_H */

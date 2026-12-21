@@ -78,24 +78,49 @@ typedef struct {
 } uimk2_host;
 
 /* Permanent slots anchored at now. Backlight off, poll disarmed.
- * ring is required. Bind a zlist after each uimk2_zlist_build. */
+ * ring is required. Bind a zlist after each uimk2_zlist_build.
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   ring: inout, uimk2_ring *ring
+ *   now: in, uint32_t now
+ * Returns: nothing. */
 void uimk2_host_init(uimk2_host *h, uimk2_ring *ring, uint32_t now);
 
 /* Remember z and ask it to hold busy redraws for the one-off list.
- * Build clears that flag; bind again after a rebuild. */
+ * Build clears that flag; bind again after a rebuild.
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   z: inout, uimk2_zlist *z
+ * Returns: nothing. */
 void uimk2_host_bind(uimk2_host *h, uimk2_zlist *z);
 
 /* Append one one-off. last_run is now. False when sel is empty or the
- * list is full (ERROR, the new slot is not stored). */
+ * list is full (ERROR, the new slot is not stored).
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   selector: in, uint8_t selector
+ *   now: in, uint32_t now
+ *   every: in, uint32_t every
+ *   expire_by: in, uint32_t expire_by
+ *   attempt: in, int attempt
+ * Returns: bool. */
 bool uimk2_host_arm_once(uimk2_host *h, uint8_t selector, uint32_t now,
                          uint32_t every, uint32_t expire_by, int attempt);
 
 /* Peek, handle, pop. False when the ring is empty. now is the clock
- * the handler and any armed one-off see. */
+ * the handler and any armed one-off see.
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   now: in, uint32_t now
+ * Returns: bool. */
 bool uimk2_host_step(uimk2_host *h, uint32_t now);
 
 /* Run every due scheduler. Returns the wait, in ticks, until the next
- * due point (the first now at which last_run + every < now). */
+ * due point (the first now at which last_run + every < now).
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   now: in, uint32_t now
+ * Returns: uint32_t. */
 uint32_t uimk2_host_run(uimk2_host *h, uint32_t now);
 
 #endif /* UIMK2_HOST_H */

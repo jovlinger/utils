@@ -27,7 +27,7 @@ SPINME_UI_UPDATE_GOLDEN=1 ./build/test_screenshots
 
 ## Timed product glass stills (`xy_timed/`)
 
-Produced by `spinme/host/tests/local/test_xy_timed_redraw.c` via product
+Produced by `spinme/tests/ui/py/test_xy_timed_redraw.py` via product
 `ta_glass_paint` only (bit-identical goldens):
 
 ```bash

@@ -29,13 +29,23 @@ typedef struct ta_shape_swap {
 } ta_shape_swap_t;
 
 /* Require 1..TA_SWAP_MAX children; all must share identical w/h and have
- * pixels. Sets swap->w/h and aliases pixels to the active child. -1 on bad. */
+ * pixels. Sets swap->w/h and aliases pixels to the active child. -1 on bad.
+ * Arguments:
+ *   swap: inout, ta_shape_swap_t *swap
+ * Returns: int. */
 int ta_shape_swap_bind(ta_shape_swap_t *swap);
 
-/* Change which child is shown; marks dirty and rebinds. -1 if out of range. */
+/* Change which child is shown; marks dirty and rebinds. -1 if out of range.
+ * Arguments:
+ *   swap: inout, ta_shape_swap_t *swap
+ *   active: in, unsigned active
+ * Returns: int. */
 int ta_shape_swap_set_active(ta_shape_swap_t *swap, unsigned active);
 
-/* Active child shape index, or 0 if unbound. */
+/* Active child shape index, or 0 if unbound.
+ * Arguments:
+ *   swap: in, const ta_shape_swap_t *swap
+ * Returns: unsigned. */
 unsigned ta_shape_swap_active_idx(const ta_shape_swap_t *swap);
 
 #ifdef __cplusplus

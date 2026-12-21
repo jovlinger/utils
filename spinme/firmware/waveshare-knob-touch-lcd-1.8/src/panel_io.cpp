@@ -25,10 +25,20 @@ static uint16_t *gFront = nullptr;
 static uint16_t *gBack = nullptr;
 static bool gGlassSynced = false;
 
+/* swap16 -- Swap16.
+ * Arguments:
+ *   color: in, uint16_t color
+ * Returns: uint16_t. */
 static uint16_t swap16(uint16_t color) {
   return (uint16_t)((color << 8) | (color >> 8));
 }
 
+/* tx -- Tx.
+ * Arguments:
+ *   bytes: in, const uint8_t *bytes
+ *   len: in, size_t len
+ *   flags: in, uint32_t flags
+ * Returns: nothing. */
 static void tx(const uint8_t *bytes, size_t len, uint32_t flags) {
   spi_transaction_t trans;
   memset(&trans, 0, sizeof(trans));
@@ -45,7 +55,14 @@ static void tx(const uint8_t *bytes, size_t len, uint32_t flags) {
 
 /* Waveshare esp_lcd path: 32-bit command word in 1-bit mode, pixel bytes in 4-bit mode.
  * The word is sent as a buffer, wire order 0xOP, 0x00, reg, 0x00.
- */
+
+ * Arguments:
+ *   opcode: in, uint8_t opcode
+ *   reg: in, uint8_t reg
+ *   data: in, const uint8_t *data
+ *   len: in, size_t len
+ *   data_quad: in, bool data_quad
+ * Returns: nothing. */
 static void tx_word(uint8_t opcode, uint8_t reg, const uint8_t *data, size_t len,
                     bool data_quad) {
   uint8_t word[4] = {opcode, 0x00, reg, 0x00};
@@ -64,10 +81,23 @@ static void tx_word(uint8_t opcode, uint8_t reg, const uint8_t *data, size_t len
   }
 }
 
+/* panel_cmd -- Panel cmd.
+ * Arguments:
+ *   cmd: in, uint8_t cmd
+ *   data: in, const uint8_t *data
+ *   len: in, size_t len
+ * Returns: nothing. */
 void panel_cmd(uint8_t cmd, const uint8_t *data, size_t len) {
   tx_word(0x02, cmd, data, len, false);
 }
 
+/* set_window -- Set window.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ * Returns: nothing. */
 static void set_window(int x, int y, int w, int h) {
   const int x1 = x + w - 1;
   const int y1 = y + h - 1;
@@ -87,8 +117,17 @@ static void set_window(int x, int y, int w, int h) {
   panel_cmd(0x2B, raset, 4);
 }
 
+/* write_pixels -- Write pixels.
+ * Arguments:
+ *   pixels: in, const uint16_t *pixels
+ *   count: in, size_t count
+ * Returns: nothing. */
 static void write_pixels(const uint16_t *pixels, size_t count);
 
+/* rgba_to_565 -- Rgba to 565.
+ * Arguments:
+ *   px: in, const uint8_t *px
+ * Returns: uint16_t. */
 static uint16_t rgba_to_565(const uint8_t *px) {
   const uint16_t r = (uint16_t)(px[0] >> 3);
   const uint16_t g = (uint16_t)(px[1] >> 2);
@@ -96,6 +135,13 @@ static uint16_t rgba_to_565(const uint8_t *px) {
   return (uint16_t)((r << 11) | (g << 5) | b);
 }
 
+/* panel_push_rgba_span -- Panel push rgba span.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   row: in, const uint8_t *row
+ * Returns: nothing. */
 void panel_push_rgba_span(int x, int y, int w, const uint8_t *row) {
   if (gDev == nullptr || row == nullptr || w <= 0 || y < 0 || y >= LCD_HEIGHT) {
     return;
@@ -118,6 +164,11 @@ void panel_push_rgba_span(int x, int y, int w, const uint8_t *row) {
   write_pixels(gBand, (size_t)w);
 }
 
+/* write_pixels -- Write pixels.
+ * Arguments:
+ *   pixels: in, const uint16_t *pixels
+ *   count: in, size_t count
+ * Returns: nothing. */
 static void write_pixels(const uint16_t *pixels, size_t count) {
   uint8_t word[4] = {0x32, 0x00, 0x2C, 0x00};
   const uint8_t *cursor = (const uint8_t *)pixels;
@@ -135,6 +186,9 @@ static void write_pixels(const uint16_t *pixels, size_t count) {
   }
 }
 
+/* panel_begin -- Panel begin.
+ * Arguments: none.
+ * Returns: bool. */
 bool panel_begin(void) {
   spi_bus_config_t buscfg;
   memset(&buscfg, 0, sizeof(buscfg));
@@ -166,6 +220,9 @@ bool panel_begin(void) {
   return true;
 }
 
+/* panel_buffers_begin -- Panel buffers begin.
+ * Arguments: none.
+ * Returns: bool. */
 bool panel_buffers_begin(void) {
   const size_t bytes = (size_t)LCD_WIDTH * (size_t)LCD_HEIGHT * sizeof(uint16_t);
   gFront = static_cast<uint16_t *>(
@@ -187,6 +244,14 @@ bool panel_buffers_begin(void) {
   return true;
 }
 
+/* buf_fill_rect -- Buf fill rect.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   color565: in, uint16_t color565
+ * Returns: nothing. */
 static void buf_fill_rect(int x, int y, int w, int h, uint16_t color565) {
   for (int row = 0; row < h; ++row) {
     uint16_t *dst = gBack + (size_t)(y + row) * LCD_WIDTH + x;
@@ -196,6 +261,12 @@ static void buf_fill_rect(int x, int y, int w, int h, uint16_t color565) {
   }
 }
 
+/* blend255 -- Blend255.
+ * Arguments:
+ *   dst: in, uint16_t dst
+ *   src: in, uint16_t src
+ *   alpha: in, int alpha
+ * Returns: uint16_t. */
 static uint16_t blend255(uint16_t dst, uint16_t src, int alpha) {
   if (alpha <= 0) {
     return dst;
@@ -216,6 +287,10 @@ static uint16_t blend255(uint16_t dst, uint16_t src, int alpha) {
   return static_cast<uint16_t>((r << 11) | (g << 5) | b);
 }
 
+/* panel_text_width -- Panel text width.
+ * Arguments:
+ *   s: in, const char *s
+ * Returns: int. */
 int panel_text_width(const char *s) {
   int width = 0;
   int height = 0;
@@ -225,7 +300,22 @@ int panel_text_width(const char *s) {
 
 static const int kTextCap = 96;
 
-/* Alpha from the mapped glyph. RGB in the file is white; the caller tints. */
+/* Alpha from the mapped glyph. RGB in the file is white; the caller tints.
+ * Arguments:
+ *   base: inout, uint16_t *base
+ *   stride: in, int stride
+ *   origin_x: in, int origin_x
+ *   origin_y: in, int origin_y
+ *   glyph_w: in, int glyph_w
+ *   glyph_h: in, int glyph_h
+ *   rgba: in, const uint8_t *rgba
+ *   clip_x: in, int clip_x
+ *   clip_y: in, int clip_y
+ *   clip_w: in, int clip_w
+ *   clip_h: in, int clip_h
+ *   ink565: in, uint16_t ink565
+ *   ink_scale: in, int ink_scale
+ * Returns: nothing. */
 static void paint_rgba(uint16_t *base, int stride, int origin_x, int origin_y,
                        int glyph_w, int glyph_h, const uint8_t *rgba,
                        int clip_x, int clip_y, int clip_w, int clip_h,
@@ -248,6 +338,14 @@ static void paint_rgba(uint16_t *base, int stride, int origin_x, int origin_y,
   }
 }
 
+/* layout_text -- Layout text.
+ * Arguments:
+ *   s: in, const char *s
+ *   boxes: inout, LayBox *boxes
+ *   rgba: in, const uint8_t **rgba
+ *   placed: inout, LayAt *placed
+ *   line: inout, LayUnion *line
+ * Returns: int. */
 static int layout_text(const char *s, LayBox *boxes, const uint8_t **rgba,
                        LayAt *placed, LayUnion *line) {
   const int n = glyph_line_items(s, boxes, rgba, kTextCap);
@@ -258,6 +356,16 @@ static int layout_text(const char *s, LayBox *boxes, const uint8_t **rgba,
   return n;
 }
 
+/* panel_push_exterior -- Panel push exterior.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   src: in, const uint16_t *src
+ *   stride_px: in, int stride_px
+ *   band_mu: in, SemaphoreHandle_t band_mu
+ * Returns: nothing. */
 void panel_push_exterior(int x, int y, int w, int h, const uint16_t *src,
                          int stride_px, SemaphoreHandle_t band_mu) {
   int row = 0;
@@ -296,6 +404,10 @@ void panel_push_exterior(int x, int y, int w, int h, const uint16_t *src,
   }
 }
 
+/* pack66_to_565 -- Pack66 to 565.
+ * Arguments:
+ *   px: in, uint32_t px
+ * Returns: uint16_t. */
 static inline uint16_t pack66_to_565(uint32_t px) {
   const uint16_t r6 = (uint16_t)(px & 0x3f);
   const uint16_t g6 = (uint16_t)((px >> 8) & 0x3f);
@@ -303,11 +415,20 @@ static inline uint16_t pack66_to_565(uint32_t px) {
   return (uint16_t)(((r6 >> 1) << 11) | (g6 << 5) | (b6 >> 1));
 }
 
+/* pack66_a2 -- Pack66 a2.
+ * Arguments:
+ *   px: in, uint32_t px
+ * Returns: uint8_t. */
 static inline uint8_t pack66_a2(uint32_t px) {
   return (uint8_t)((px >> 24) & 3u);
 }
 
-/* a2 src-over in RGB565: a=0 keep dst, a=3 src, else (s*a + d*(3-a))/3. */
+/* a2 src-over in RGB565: a=0 keep dst, a=3 src, else (s*a + d*(3-a))/3.
+ * Arguments:
+ *   dst: in, uint16_t dst
+ *   src: in, uint16_t src
+ *   a2: in, uint8_t a2
+ * Returns: uint16_t. */
 static uint16_t blend_a2_565(uint16_t dst, uint16_t src, uint8_t a2) {
   if (a2 == 0) {
     return dst;
@@ -332,6 +453,9 @@ static uint16_t blend_a2_565(uint16_t dst, uint16_t src, uint8_t a2) {
 /* Shadow of what pack66 has put on the glass; a2 blends against this. */
 static uint16_t *gPackUnder = nullptr;
 
+/* ensure_pack_under -- Ensure pack under.
+ * Arguments: none.
+ * Returns: bool. */
 static bool ensure_pack_under(void) {
   if (gPackUnder != nullptr) {
     return true;
@@ -350,6 +474,15 @@ static bool ensure_pack_under(void) {
   return true;
 }
 
+/* panel_push_pack66 -- Panel push pack66.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   src: in, const uint32_t *src
+ *   stride_px: in, int stride_px
+ * Returns: nothing. */
 void panel_push_pack66(int x, int y, int w, int h, const uint32_t *src,
                        int stride_px) {
   int row = 0;
@@ -414,6 +547,13 @@ void panel_push_pack66(int x, int y, int w, int h, const uint32_t *src,
   }
 }
 
+/* push_rect -- Push rect.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ * Returns: nothing. */
 static void push_rect(int x, int y, int w, int h) {
   if (gBack == nullptr) {
     return;
@@ -422,6 +562,12 @@ static void push_rect(int x, int y, int w, int h) {
                       nullptr);
 }
 
+/* row_dirty_span -- Row dirty span.
+ * Arguments:
+ *   y: in, int y
+ *   x0: inout, int *x0
+ *   x1: inout, int *x1
+ * Returns: bool. */
 static bool row_dirty_span(int y, int *x0, int *x1) {
   const uint16_t *back = gBack + (size_t)y * LCD_WIDTH;
   const uint16_t *front = gFront + (size_t)y * LCD_WIDTH;
@@ -444,7 +590,9 @@ static bool row_dirty_span(int y, int *x0, int *x1) {
 }
 
 /* Draw has already filled gBack. Push spans that differ, then make that
- * frame the one we compare against next time. */
+ * frame the one we compare against next time.
+ * Arguments: none.
+ * Returns: nothing. */
 void panel_present(void) {
   if (gFront == nullptr || gBack == nullptr) {
     return;
@@ -487,6 +635,10 @@ void panel_present(void) {
   gBack = held;
 }
 
+/* panel_fill_screen -- Panel fill screen.
+ * Arguments:
+ *   color565: in, uint16_t color565
+ * Returns: nothing. */
 void panel_fill_screen(uint16_t color565) {
   if (gBack != nullptr) {
     buf_fill_rect(0, 0, LCD_WIDTH, LCD_HEIGHT, color565);
@@ -509,6 +661,14 @@ void panel_fill_screen(uint16_t color565) {
   }
 }
 
+/* panel_fill_rect -- Panel fill rect.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   color565: in, uint16_t color565
+ * Returns: nothing. */
 void panel_fill_rect(int x, int y, int w, int h, uint16_t color565) {
   if (w <= 0 || h <= 0) {
     return;
@@ -550,6 +710,25 @@ void panel_fill_rect(int x, int y, int w, int h, uint16_t color565) {
   }
 }
 
+/* paint_line -- Paint line.
+ * Arguments:
+ *   base: inout, uint16_t *base
+ *   stride: in, int stride
+ *   origin_x: in, int origin_x
+ *   origin_y: in, int origin_y
+ *   local_x: in, int local_x
+ *   local_y: in, int local_y
+ *   boxes: in, const LayBox *boxes
+ *   rgba: in, const uint8_t **rgba
+ *   placed: in, const LayAt *placed
+ *   n: in, int n
+ *   clip_x: in, int clip_x
+ *   clip_y: in, int clip_y
+ *   clip_w: in, int clip_w
+ *   clip_h: in, int clip_h
+ *   ink565: in, uint16_t ink565
+ *   ink_scale: in, int ink_scale
+ * Returns: nothing. */
 static void paint_line(uint16_t *base, int stride, int origin_x, int origin_y,
                        int local_x, int local_y, const LayBox *boxes,
                        const uint8_t **rgba, const LayAt *placed, int n,
@@ -565,6 +744,14 @@ static void paint_line(uint16_t *base, int stride, int origin_x, int origin_y,
   }
 }
 
+/* panel_text -- Panel text.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   s: in, const char *s
+ *   scale: in, int scale
+ *   color565: in, uint16_t color565
+ * Returns: nothing. */
 void panel_text(int x, int y, const char *s, int scale, uint16_t color565) {
   (void)scale;
   if (s == nullptr || s[0] == '\0') {
@@ -600,6 +787,15 @@ void panel_text(int x, int y, const char *s, int scale, uint16_t color565) {
   write_pixels(gBand, (size_t)LCD_WIDTH * row_h);
 }
 
+/* panel_text_on -- Panel text on.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   s: in, const char *s
+ *   scale: in, int scale
+ *   ink565: in, uint16_t ink565
+ *   paper565: in, uint16_t paper565
+ * Returns: nothing. */
 void panel_text_on(int x, int y, const char *s, int scale, uint16_t ink565,
                    uint16_t paper565) {
   (void)scale;
@@ -640,6 +836,15 @@ void panel_text_on(int x, int y, const char *s, int scale, uint16_t ink565,
   write_pixels(gBand, (size_t)row_w * row_h);
 }
 
+/* panel_text_over -- Panel text over.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   s: in, const char *s
+ *   scale: in, int scale
+ *   color565: in, uint16_t color565
+ *   ink_scale: in, int ink_scale
+ * Returns: nothing. */
 void panel_text_over(int x, int y, const char *s, int scale, uint16_t color565,
                      int ink_scale) {
   (void)scale;

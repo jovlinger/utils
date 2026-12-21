@@ -34,7 +34,7 @@ test: test-taskevent
 	$(MAKE) -C host test
 
 test-taskevent:
-	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest taskevent/test_taskevent.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/taskevent/py/test_taskevent.py
 	cd "$(ROOT)" && PYTHONPATH=. ./taskevent/gen_c_header.py --check
 
 all-tests: test

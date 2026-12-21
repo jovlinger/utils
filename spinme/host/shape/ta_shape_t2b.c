@@ -2,6 +2,10 @@
 
 #include "ta_uilayout.h"
 
+/* ta_t2b_isqrt -- Ta t2b isqrt.
+ * Arguments:
+ *   n: in, uint32_t n
+ * Returns: unsigned. */
 unsigned ta_t2b_isqrt(uint32_t n) {
     uint32_t x;
     uint32_t y;
@@ -18,6 +22,13 @@ unsigned ta_t2b_isqrt(uint32_t n) {
     return (unsigned)x;
 }
 
+/* ta_t2b_child_ox -- Ta t2b child ox.
+ * Arguments:
+ *   t2b: in, const ta_shape_t2b_t *t2b
+ *   ex: in, int ex
+ *   abs_y: in, int abs_y
+ *   child_w: in, int child_w
+ * Returns: int. */
 int ta_t2b_child_ox(const ta_shape_t2b_t *t2b, int ex, int abs_y, int child_w) {
     int dy;
     int half;
@@ -57,6 +68,10 @@ int ta_t2b_child_ox(const ta_shape_t2b_t *t2b, int ex, int abs_y, int child_w) {
     return edge - ex;
 }
 
+/* ta_shape_t2b_compute_size -- Ta shape t2b compute size.
+ * Arguments:
+ *   t2b: inout, ta_shape_t2b_t *t2b
+ * Returns: int. */
 int ta_shape_t2b_compute_size(ta_shape_t2b_t *t2b) {
     size_t wi;
     unsigned tmp[8];

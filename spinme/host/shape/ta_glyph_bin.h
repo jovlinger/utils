@@ -24,12 +24,30 @@ typedef struct ta_glyph_bin {
     int ready;
 } ta_glyph_bin_t;
 
+/* ta_glyph_bin_reset -- Ta glyph bin reset.
+ * Arguments:
+ *   gb: inout, ta_glyph_bin_t *gb
+ * Returns: nothing. */
 void ta_glyph_bin_reset(ta_glyph_bin_t *gb);
-/* Load path; installs shapes at idx 1..95 into the shape table. -1 on fail. */
+/* Load path; installs shapes at idx 1..95 into the shape table. -1 on fail.
+ * Arguments:
+ *   gb: inout, ta_glyph_bin_t *gb
+ *   path: in, const char *path
+ * Returns: int. */
 int ta_glyph_bin_load(ta_glyph_bin_t *gb, const char *path);
+/* ta_glyph_bin_fini -- Ta glyph bin fini.
+ * Arguments:
+ *   gb: inout, ta_glyph_bin_t *gb
+ * Returns: nothing. */
 void ta_glyph_bin_fini(ta_glyph_bin_t *gb);
 
-/* Load 360x360 RGBA8888 boot art into pack66 base (opaque). */
+/* Load 360x360 RGBA8888 boot art into pack66 base (opaque).
+ * Arguments:
+ *   dst: inout, ta_pack66_t *dst
+ *   w: in, uint16_t w
+ *   h: in, uint16_t h
+ *   path: in, const char *path
+ * Returns: int. */
 int ta_base_from_rgba_file(ta_pack66_t *dst, uint16_t w, uint16_t h,
                            const char *path);
 

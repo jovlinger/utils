@@ -1,5 +1,10 @@
 #include "ta_shape_swap.h"
 
+/* child_bitmap -- Child bitmap.
+ * Arguments:
+ *   idx: in, unsigned idx
+ *   out: out, ta_shape_bitmap_t **out
+ * Returns: int. */
 static int child_bitmap(unsigned idx, ta_shape_bitmap_t **out) {
     ta_shape_bitmap_t *hdr;
 
@@ -13,6 +18,10 @@ static int child_bitmap(unsigned idx, ta_shape_bitmap_t **out) {
     return 0;
 }
 
+/* ta_shape_swap_bind -- Ta shape swap bind.
+ * Arguments:
+ *   swap: inout, ta_shape_swap_t *swap
+ * Returns: int. */
 int ta_shape_swap_bind(ta_shape_swap_t *swap) {
     ta_shape_bitmap_t *first;
     unsigned i;
@@ -45,6 +54,11 @@ int ta_shape_swap_bind(ta_shape_swap_t *swap) {
     return 0;
 }
 
+/* ta_shape_swap_set_active -- Ta shape swap set active.
+ * Arguments:
+ *   swap: inout, ta_shape_swap_t *swap
+ *   active: in, unsigned active
+ * Returns: int. */
 int ta_shape_swap_set_active(ta_shape_swap_t *swap, unsigned active) {
     if (swap == NULL || swap->tag != TA_SHAPE_TAG_SWAP || active >= swap->n) {
         return -1;
@@ -54,6 +68,10 @@ int ta_shape_swap_set_active(ta_shape_swap_t *swap, unsigned active) {
     return ta_shape_swap_bind(swap);
 }
 
+/* ta_shape_swap_active_idx -- Ta shape swap active idx.
+ * Arguments:
+ *   swap: in, const ta_shape_swap_t *swap
+ * Returns: unsigned. */
 unsigned ta_shape_swap_active_idx(const ta_shape_swap_t *swap) {
     if (swap == NULL || swap->n == 0 || swap->active >= swap->n) {
         return 0;

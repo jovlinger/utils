@@ -20,18 +20,33 @@ static char g_last_album[96];
 /* Default Draw refresh delay when getState has no seek/duration (ms). */
 #define TA_ALBUM_CHANGE_DRAW_MS 5000u
 
+/* req_poll -- Req poll.
+ * Arguments: none.
+ * Returns: int. */
 static int req_poll(void) {
     return player_http_request_getstate() ? 0 : -1;
 }
 
+/* req_toggle -- Req toggle.
+ * Arguments: none.
+ * Returns: int. */
 static int req_toggle(void) {
     return player_http_request_toggle() ? 0 : -1;
 }
 
+/* req_volume -- Req volume.
+ * Arguments:
+ *   volume: in, int volume
+ * Returns: int. */
 static int req_volume(int volume) {
     return player_http_request_volume(volume) ? 0 : -1;
 }
 
+/* req_albumart -- Req albumart.
+ * Arguments:
+ *   path: in, const char *path
+ *   cap: in, size_t cap
+ * Returns: int. */
 static int req_albumart(const char *path, size_t cap) {
     return player_http_request_albumart(path, cap) ? 0 : -1;
 }
@@ -39,6 +54,9 @@ static int req_albumart(const char *path, size_t cap) {
 static const ta_net_backend_t g_player_backend = {
     req_poll, req_toggle, req_volume, req_albumart};
 
+/* ta_net_bind_player_http -- Ta net bind player http.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_net_bind_player_http(void) {
     ta_net_set_backend(&g_player_backend);
     g_last_albumart[0] = '\0';
@@ -51,7 +69,9 @@ void ta_net_bind_player_http(void) {
 /* Volumio getState -> POLL_DONE status payload + Draw text fields. Net is
  * the dialect edge: it knows the player's status shape, Draw only sees
  * typed events. Artwork path changes request NET_ALBUMART (fetch only; the
- * decode glue listens for ALBUMART_OK). */
+ * decode glue listens for ALBUMART_OK).
+ * Arguments: none.
+ * Returns: nothing. */
 static void on_getstate_ok(void) {
     const PlayerSnapshot *snap = player_http_snapshot();
     uint8_t status[TA_NET_STATUS_LEN];
@@ -110,6 +130,10 @@ static void on_getstate_ok(void) {
     ta_net_backend_complete_ex(1, status, sizeof status);
 }
 
+/* ta_net_on_player_http_event -- Ta net on player http event.
+ * Arguments:
+ *   ev: in, int ev
+ * Returns: nothing. */
 void ta_net_on_player_http_event(int ev) {
     /* Map PlayerHttpEvent enum values. */
     switch (ev) {

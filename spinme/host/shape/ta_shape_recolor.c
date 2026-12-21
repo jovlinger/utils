@@ -1,5 +1,9 @@
 #include "ta_shape_recolor.h"
 
+/* ta_shape_recolor_bake -- Ta shape recolor bake.
+ * Arguments:
+ *   rc: inout, ta_shape_recolor_t *rc
+ * Returns: int. */
 int ta_shape_recolor_bake(ta_shape_recolor_t *rc) {
     ta_shape_bitmap_t *child;
     size_t n;
