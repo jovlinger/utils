@@ -39,7 +39,10 @@ typedef struct ta_shape_recolor {
 /*
  * Require child with pixels; set w/h from child; fill pixels with remapped
  * copy. -1 if child missing / no pixels / rc->pixels NULL.
- */
+
+ * Arguments:
+ *   rc: inout, ta_shape_recolor_t *rc
+ * Returns: int. */
 int ta_shape_recolor_bake(ta_shape_recolor_t *rc);
 
 #ifdef __cplusplus

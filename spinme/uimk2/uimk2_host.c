@@ -4,10 +4,20 @@
 #include <stdio.h>
 #include <string.h>
 
+/* sch_due -- Sch due.
+ * Arguments:
+ *   last_run: in, uint32_t last_run
+ *   every: in, uint32_t every
+ *   now: in, uint32_t now
+ * Returns: bool. */
 static bool sch_due(uint32_t last_run, uint32_t every, uint32_t now) {
     return last_run + every < now;
 }
 
+/* once_count -- Once count.
+ * Arguments:
+ *   h: in, const uimk2_host *h
+ * Returns: uint32_t. */
 static uint32_t once_count(const uimk2_host *h) {
     uint32_t i;
     for (i = 0; i < UIMK2_HOST_ONCE; i++) {
@@ -18,6 +28,11 @@ static uint32_t once_count(const uimk2_host *h) {
     return UIMK2_HOST_ONCE;
 }
 
+/* once_remove -- Once remove.
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   idx: in, uint32_t idx
+ * Returns: nothing. */
 static void once_remove(uimk2_host *h, uint32_t idx) {
     uint32_t n = once_count(h);
     if (idx >= n) {
@@ -28,6 +43,10 @@ static void once_remove(uimk2_host *h, uint32_t idx) {
     memset(&h->once[n - 1u], 0, sizeof h->once[0]);
 }
 
+/* sch_name -- Sch name.
+ * Arguments:
+ *   sel: in, uint8_t sel
+ * Returns: const char *. */
 static const char *sch_name(uint8_t sel) {
     switch ((uimk2_sch_sel)sel) {
     case UIMK2_SCH_NONE:
@@ -46,6 +65,12 @@ static const char *sch_name(uint8_t sel) {
     return "?";
 }
 
+/* push_sel -- Push sel.
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   sel: in, uint8_t sel
+ *   attempt: in, int attempt
+ * Returns: bool. */
 static bool push_sel(uimk2_host *h, uint8_t sel, int attempt) {
     if (h->ring == NULL) {
         return false;
@@ -67,6 +92,15 @@ static bool push_sel(uimk2_host *h, uint8_t sel, int attempt) {
     return false;
 }
 
+/* uimk2_host_arm_once -- Uimk2 host arm once.
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   selector: in, uint8_t selector
+ *   now: in, uint32_t now
+ *   every: in, uint32_t every
+ *   expire_by: in, uint32_t expire_by
+ *   attempt: in, int attempt
+ * Returns: bool. */
 bool uimk2_host_arm_once(uimk2_host *h, uint8_t selector, uint32_t now,
                          uint32_t every, uint32_t expire_by, int attempt) {
     uint32_t n;
@@ -91,7 +125,11 @@ bool uimk2_host_arm_once(uimk2_host *h, uint8_t selector, uint32_t now,
 }
 
 /* Reset the live screen-off one-off, or append one. expire_by is
- * SCREEN_OFF_EVERY past now. A poll result does not call this. */
+ * SCREEN_OFF_EVERY past now. A poll result does not call this.
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   now: in, uint32_t now
+ * Returns: nothing. */
 static void arm_screen_off(uimk2_host *h, uint32_t now) {
     uint32_t i;
     uint32_t n = once_count(h);
@@ -108,6 +146,11 @@ static void arm_screen_off(uimk2_host *h, uint32_t now) {
                               SCREEN_OFF_EVERY, now + SCREEN_OFF_EVERY, 0);
 }
 
+/* arm_poll -- Arm poll.
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   now: in, uint32_t now
+ * Returns: nothing. */
 static void arm_poll(uimk2_host *h, uint32_t now) {
     uimk2_host_slot *s = &h->perm[UIMK2_HOST_PERM_POLL];
     h->poll_enabled = true;
@@ -115,6 +158,10 @@ static void arm_poll(uimk2_host *h, uint32_t now) {
     s->last_run = now;
 }
 
+/* arm_held_redraw -- Arm held redraw.
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ * Returns: nothing. */
 static void arm_held_redraw(uimk2_host *h) {
     uimk2_zlist *z = h->zlist;
     int attempt;
@@ -132,6 +179,11 @@ static void arm_held_redraw(uimk2_host *h) {
                               attempt);
 }
 
+/* on_press -- On press.
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   e: in, const uimk2_event *e
+ * Returns: nothing. */
 static void on_press(uimk2_host *h, const uimk2_event *e) {
     bool was_polling = h->poll_enabled;
     int hit = -1;
@@ -150,6 +202,11 @@ static void on_press(uimk2_host *h, const uimk2_event *e) {
     }
 }
 
+/* handle -- Handle.
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   e: in, const uimk2_event *e
+ * Returns: nothing. */
 static void handle(uimk2_host *h, const uimk2_event *e) {
     switch ((uimk2_event_sel)e->selector) {
     case UIMK2_EV_PRESS:
@@ -214,6 +271,11 @@ static void handle(uimk2_host *h, const uimk2_event *e) {
     }
 }
 
+/* uimk2_host_step -- Uimk2 host step.
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   now: in, uint32_t now
+ * Returns: bool. */
 bool uimk2_host_step(uimk2_host *h, uint32_t now) {
     uimk2_event *e;
     h->now = now;
@@ -228,6 +290,11 @@ bool uimk2_host_step(uimk2_host *h, uint32_t now) {
     return uimk2_ring_pop(h->ring);
 }
 
+/* perm_live -- Perm live.
+ * Arguments:
+ *   h: in, const uimk2_host *h
+ *   s: in, const uimk2_host_slot *s
+ * Returns: bool. */
 static bool perm_live(const uimk2_host *h, const uimk2_host_slot *s) {
     if (s->selector == (uint8_t)UIMK2_SCH_UPDATE_RENDER_DRAW) {
         return h->backlight;
@@ -238,6 +305,10 @@ static bool perm_live(const uimk2_host *h, const uimk2_host_slot *s) {
     return s->selector != (uint8_t)UIMK2_SCH_NONE;
 }
 
+/* bump_poll -- Bump poll.
+ * Arguments:
+ *   s: inout, uimk2_host_slot *s
+ * Returns: nothing. */
 static void bump_poll(uimk2_host_slot *s) {
     if (s->every <= POLL_EVERY_MAX / 2u) {
         s->every *= 2u;
@@ -249,6 +320,11 @@ static void bump_poll(uimk2_host_slot *s) {
     }
 }
 
+/* run_perm -- Run perm.
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   now: in, uint32_t now
+ * Returns: nothing. */
 static void run_perm(uimk2_host *h, uint32_t now) {
     uint32_t i;
     for (i = 0; i < (uint32_t)UIMK2_HOST_PERM_COUNT; i++) {
@@ -267,6 +343,11 @@ static void run_perm(uimk2_host *h, uint32_t now) {
     }
 }
 
+/* run_once -- Run once.
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   now: in, uint32_t now
+ * Returns: nothing. */
 static void run_once(uimk2_host *h, uint32_t now) {
     uint32_t i = 0;
     while (i < UIMK2_HOST_ONCE && h->once[i].selector != (uint8_t)UIMK2_SCH_NONE) {
@@ -289,7 +370,12 @@ static void run_once(uimk2_host *h, uint32_t now) {
     }
 }
 
-/* Ticks until last_run + every < now becomes true. */
+/* Ticks until last_run + every < now becomes true.
+ * Arguments:
+ *   last_run: in, uint32_t last_run
+ *   every: in, uint32_t every
+ *   now: in, uint32_t now
+ * Returns: uint32_t. */
 static uint32_t ticks_until(uint32_t last_run, uint32_t every, uint32_t now) {
     if (sch_due(last_run, every, now)) {
         return 0;
@@ -297,6 +383,13 @@ static uint32_t ticks_until(uint32_t last_run, uint32_t every, uint32_t now) {
     return (last_run + every - now) + 1u;
 }
 
+/* consider -- Consider.
+ * Arguments:
+ *   best: inout, uint32_t *best
+ *   last_run: in, uint32_t last_run
+ *   every: in, uint32_t every
+ *   now: in, uint32_t now
+ * Returns: nothing. */
 static void consider(uint32_t *best, uint32_t last_run, uint32_t every,
                      uint32_t now) {
     uint32_t wait = ticks_until(last_run, every, now);
@@ -305,6 +398,11 @@ static void consider(uint32_t *best, uint32_t last_run, uint32_t every,
     }
 }
 
+/* next_delay -- Next delay.
+ * Arguments:
+ *   h: in, const uimk2_host *h
+ *   now: in, uint32_t now
+ * Returns: uint32_t. */
 static uint32_t next_delay(const uimk2_host *h, uint32_t now) {
     uint32_t best = UINT32_MAX;
     uint32_t i;
@@ -325,6 +423,12 @@ static uint32_t next_delay(const uimk2_host *h, uint32_t now) {
     return best;
 }
 
+/* uimk2_host_init -- Uimk2 host init.
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   ring: inout, uimk2_ring *ring
+ *   now: in, uint32_t now
+ * Returns: nothing. */
 void uimk2_host_init(uimk2_host *h, uimk2_ring *ring, uint32_t now) {
     memset(h, 0, sizeof *h);
     h->ring = ring;
@@ -341,6 +445,11 @@ void uimk2_host_init(uimk2_host *h, uimk2_ring *ring, uint32_t now) {
     h->perm[UIMK2_HOST_PERM_POLL].last_run = now;
 }
 
+/* uimk2_host_bind -- Uimk2 host bind.
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   z: inout, uimk2_zlist *z
+ * Returns: nothing. */
 void uimk2_host_bind(uimk2_host *h, uimk2_zlist *z) {
     if (h->zlist != NULL && h->zlist != z) {
         h->zlist->hold_redraw = false;
@@ -352,6 +461,11 @@ void uimk2_host_bind(uimk2_host *h, uimk2_zlist *z) {
     }
 }
 
+/* uimk2_host_run -- Uimk2 host run.
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   now: in, uint32_t now
+ * Returns: uint32_t. */
 uint32_t uimk2_host_run(uimk2_host *h, uint32_t now) {
     h->now = now;
     run_perm(h, now);

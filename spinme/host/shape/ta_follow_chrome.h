@@ -33,7 +33,11 @@ typedef struct ta_follow_chrome {
     size_t n;
 } ta_follow_chrome_t;
 
-/* Shape idxs: base..clock, then nav. */
+/* Shape idxs: base..clock, then nav.
+ * Arguments:
+ *   out: out, ta_follow_chrome_t *out
+ *   shape_idx: in, const unsigned shape_idx[TA_FOLLOW_N]
+ * Returns: int. */
 int ta_follow_chrome_build(ta_follow_chrome_t *out, const unsigned shape_idx[TA_FOLLOW_N]);
 
 /*
@@ -58,11 +62,18 @@ typedef struct ta_follow_metrics {
     int debug_h;
 } ta_follow_metrics_t;
 
-/* Rewrite x/y of an already built chrome; keeps shape idx, dirty, flags. */
+/* Rewrite x/y of an already built chrome; keeps shape idx, dirty, flags.
+ * Arguments:
+ *   chrome: inout, ta_follow_chrome_t *chrome
+ *   m: in, const ta_follow_metrics_t *m
+ * Returns: int. */
 int ta_follow_chrome_place(ta_follow_chrome_t *chrome,
                            const ta_follow_metrics_t *m);
 
-/* True if slot is high-z dynamic (clock or scrolling title). */
+/* True if slot is high-z dynamic (clock or scrolling title).
+ * Arguments:
+ *   slot: in, unsigned slot
+ * Returns: int. */
 int ta_follow_is_high_z_dynamic(unsigned slot);
 
 #ifdef __cplusplus

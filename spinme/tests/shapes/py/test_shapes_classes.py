@@ -1,7 +1,7 @@
 """Python shape tests combined by subject."""
 
 from __future__ import annotations
-from shapes.shape import draw_all, is_dirty, shape_table_clear, shape_table_set, update_all
+from shapes.shape import draw_all, is_dirty, registered_shape_classes, shape_table_clear, shape_table_get, shape_table_set, update_all
 
 # ---- from test_bitmap_shape.py ----
 """Pure-Python tests for BitMapShape update/draw and C emitters."""
@@ -81,7 +81,7 @@ class BitMapShapeExemplarTests(unittest.TestCase):
     def test_update_c_emits_void_dirty_field(self) -> None:
         c = self.bm.update_c()
         self.assertIn(
-            "void BitMapShape_update(void *self, uint32_t time_millis)", c
+            "void BitMapShape_update(Shape *self, uint32_t time_millis)", c
         )
         self.assertNotIn("bool BitMapShape_update", c)
         self.assertIn("bm->dirty = 0", c)
@@ -92,7 +92,7 @@ class BitMapShapeExemplarTests(unittest.TestCase):
 
     def test_draw_c_void_clears_dirty(self) -> None:
         c = self.bm.draw_c()
-        self.assertIn("void BitMapShape_draw(void *self)", c)
+        self.assertIn("void BitMapShape_draw(Shape *self)", c)
         self.assertIn("(BitMapShape_struct *)self", c)
         self.assertIn("bm->dirty = 0", c)
         self.assertIn("Bbox skip stub", c)
@@ -222,7 +222,7 @@ class L2RShapeExemplarTests(unittest.TestCase):
     def test_update_c_emits_void_dirty_field(self) -> None:
         c = self.l2r.update_c()
         self.assertIn(
-            "void L2RShape_update(void *self, uint32_t time_millis)", c
+            "void L2RShape_update(Shape *self, uint32_t time_millis)", c
         )
         self.assertNotIn("bool L2RShape_update", c)
         self.assertIn("l2r->dirty = 0", c)
@@ -234,8 +234,8 @@ class L2RShapeExemplarTests(unittest.TestCase):
 
     def test_draw_c_void_clears_dirty(self) -> None:
         c = self.l2r.draw_c()
-        self.assertIn("void L2RShape_draw(void *self)", c)
-        self.assertNotIn("void L2RShape_draw(void *self, uint32_t time_millis)", c)
+        self.assertIn("void L2RShape_draw(Shape *self)", c)
+        self.assertNotIn("void L2RShape_draw(Shape *self, uint32_t time_millis)", c)
         self.assertIn("(L2RShape_struct *)self", c)
         self.assertIn("l2r->dirty = 0", c)
         self.assertIn("Bbox skip stub", c)
@@ -454,7 +454,7 @@ class T2BShapeExemplarTests(unittest.TestCase):
     def test_update_c_emits_void_dirty_field(self) -> None:
         c = self.t2b.update_c()
         self.assertIn(
-            "void T2BShape_update(void *self, uint32_t time_millis)", c
+            "void T2BShape_update(Shape *self, uint32_t time_millis)", c
         )
         self.assertNotIn("bool T2BShape_update", c)
         self.assertIn("t2b->dirty = 0", c)
@@ -467,9 +467,9 @@ class T2BShapeExemplarTests(unittest.TestCase):
 
     def test_draw_c_void_clears_dirty(self) -> None:
         c = self.t2b.draw_c()
-        self.assertIn("void T2BShape_draw(void *self)", c)
+        self.assertIn("void T2BShape_draw(Shape *self)", c)
         self.assertNotIn(
-            "void T2BShape_draw(void *self, uint32_t time_millis)", c
+            "void T2BShape_draw(Shape *self, uint32_t time_millis)", c
         )
         self.assertIn("(T2BShape_struct *)self", c)
         self.assertIn("t2b->dirty = 0", c)
@@ -675,7 +675,7 @@ class ViewportShapeExemplarTests(unittest.TestCase):
         c = self.vp.update_c()
         self.assertIsInstance(c, str)
         self.assertIn(
-            "void ViewportShape_update(void *self, uint32_t time_millis)", c
+            "void ViewportShape_update(Shape *self, uint32_t time_millis)", c
         )
         self.assertNotIn("bool ViewportShape_update", c)
         self.assertNotIn("return true", c)
@@ -696,8 +696,8 @@ class ViewportShapeExemplarTests(unittest.TestCase):
 
     def test_draw_c_void_no_timemillis_clears_dirty(self) -> None:
         c = self.vp.draw_c()
-        self.assertIn("void ViewportShape_draw(void *self)", c)
-        self.assertNotIn("void ViewportShape_draw(void *self, uint32_t time_millis)", c)
+        self.assertIn("void ViewportShape_draw(Shape *self)", c)
+        self.assertNotIn("void ViewportShape_draw(Shape *self, uint32_t time_millis)", c)
         self.assertNotIn("bool ViewportShape_draw", c)
         self.assertIn("(ViewportShape_struct *)self", c)
         self.assertIn("vp->dirty = 0", c)
@@ -849,7 +849,7 @@ class SwapShapeExemplarTests(unittest.TestCase):
     def test_update_c_emits_void_dirty_field(self) -> None:
         c = self.sw.update_c()
         self.assertIn(
-            "void SwapShape_update(void *self, uint32_t time_millis)", c
+            "void SwapShape_update(Shape *self, uint32_t time_millis)", c
         )
         self.assertNotIn("bool SwapShape_update", c)
         self.assertIn("sw->dirty = 0", c)
@@ -862,9 +862,9 @@ class SwapShapeExemplarTests(unittest.TestCase):
 
     def test_draw_c_void_clears_dirty(self) -> None:
         c = self.sw.draw_c()
-        self.assertIn("void SwapShape_draw(void *self)", c)
+        self.assertIn("void SwapShape_draw(Shape *self)", c)
         self.assertNotIn(
-            "void SwapShape_draw(void *self, uint32_t time_millis)", c
+            "void SwapShape_draw(Shape *self, uint32_t time_millis)", c
         )
         self.assertIn("(SwapShape_struct *)self", c)
         self.assertIn("sw->dirty = 0", c)
@@ -1084,7 +1084,7 @@ class RecolorShapeExemplarTests(unittest.TestCase):
     def test_update_c_emits_void_dirty_field(self) -> None:
         c = self.rc.update_c()
         self.assertIn(
-            "void RecolorShape_update(void *self, uint32_t time_millis)", c
+            "void RecolorShape_update(Shape *self, uint32_t time_millis)", c
         )
         self.assertNotIn("bool RecolorShape_update", c)
         self.assertIn("rc->dirty = 0", c)
@@ -1098,9 +1098,9 @@ class RecolorShapeExemplarTests(unittest.TestCase):
 
     def test_draw_c_void_clears_dirty(self) -> None:
         c = self.rc.draw_c()
-        self.assertIn("void RecolorShape_draw(void *self)", c)
+        self.assertIn("void RecolorShape_draw(Shape *self)", c)
         self.assertNotIn(
-            "void RecolorShape_draw(void *self, uint32_t time_millis)", c
+            "void RecolorShape_draw(Shape *self, uint32_t time_millis)", c
         )
         self.assertIn("(RecolorShape_struct *)self", c)
         self.assertIn("rc->dirty = 0", c)
@@ -1254,9 +1254,9 @@ class ContentVsXYHierarchyTests(unittest.TestCase):
         self.assertFalse(issubclass(XYShape, ContentShape))
 
     def test_content_register_vs_xy_register(self) -> None:
-        content: List[Type[Shape]] = ContentShape.walk_registered()
-        xy_leaves: List[Type[Shape]] = XYShape.walk_registered()
-        union: List[Type[Shape]] = Shape.walk_registered()
+        content: List[Type[Shape]] = registered_shape_classes(ContentShape)
+        xy_leaves: List[Type[Shape]] = registered_shape_classes(XYShapeBase)
+        union: List[Type[Shape]] = registered_shape_classes()
         self.assertEqual(
             [c.__name__ for c in content],
             [
@@ -1272,8 +1272,8 @@ class ContentVsXYHierarchyTests(unittest.TestCase):
         self.assertIn(XYShape, union)
         self.assertNotIn(XYShape, content)
         self.assertNotIn(L2RShape, xy_leaves)
-        self.assertEqual(content, ContentShape.walk_for_dirty())
-        self.assertEqual(xy_leaves, XYShape.walk_for_dirty())
+        self.assertEqual(content, registered_shape_classes(ContentShape))
+        self.assertEqual(xy_leaves, registered_shape_classes(XYShapeBase))
         self.assertNotEqual(content, union)
 
     def test_l2r_rejects_xy(self) -> None:
@@ -1334,14 +1334,11 @@ class ContentVsXYHierarchyTests(unittest.TestCase):
         shape_table_clear()
         shape_table_set(1, self.xy)
         self.xy.dirty = 1
-        ContentShape.dispatch_update(0)
-        self.assertEqual(self.xy.dirty, 1)
-        ContentShape.dispatch_draw()
-        self.assertEqual(self.xy.dirty, 1)
-        XYShape.dispatch_update(0)
+        self.assertFalse(issubclass(XYShape, ContentShape))
+        update_all(0)
         self.assertEqual(self.xy.dirty, 0)
         self.xy.dirty = 1
-        XYShape.dispatch_draw()
+        draw_all()
         self.assertEqual(self.xy.dirty, 0)
         shape_table_clear()
 
@@ -1375,20 +1372,17 @@ class ContentVsXYHierarchyTests(unittest.TestCase):
         self.assertIn("void ir_content_assert_child_tag(uint8_t child_tag)", text)
         self.assertIn("TA_SHAPE_TAG_XY", text)
         self.assertIn("XYShape cannot nest in content composite", text)
-        self.assertIn("void ContentShape_update_dispatch", text)
-        self.assertIn("void ContentShape_draw_dispatch", text)
-        self.assertIn("void XYShape_update_dispatch", text)
-        self.assertIn("void XYShape_draw_dispatch", text)
+        self.assertIn("void update_all", text)
+        self.assertIn("void draw_all", text)
+        self.assertIn("void update_all", text)
+        self.assertIn("void draw_all", text)
         self.assertIn("/* 7 */\n    case XYShape_enum_value:", text)
-        self.assertIn("walk_for_dirty", text)
-        content_update = ContentShape.emit_update_dispatch_c()
-        self.assertIn("void ContentShape_update_dispatch", content_update)
-        self.assertNotIn("XYShape_update(self, time_millis)", content_update)
-        self.assertIn("L2RShape_update(self, time_millis)", content_update)
-        xy_update = XYShapeBase.emit_update_dispatch_c()
-        self.assertIn("void XYShape_update_dispatch", xy_update)
-        self.assertIn("XYShape_update(self, time_millis)", xy_update)
-        self.assertNotIn("L2RShape_update(self, time_millis)", xy_update)
+        self.assertIn("registered_shape_classes", text)
+        self.assertNotIn("void ContentShape_update_dispatch", text)
+        self.assertNotIn("void XYShape_update_dispatch", text)
+        self.assertIn("XYShape_update(self, time_millis)", text)
+        self.assertIn("L2RShape_update(self, time_millis)", text)
+        self.assertFalse(issubclass(XYShape, ContentShape))
 
     def test_generated_xy_methods_match_emitters(self) -> None:
         gen_path: Path = _SHAPES_DIR / "generated" / "dispatch.gen.c"

@@ -8,9 +8,23 @@
 #include <stdio.h>
 #include <string.h>
 
+/* ta_glass_installed -- Ta glass installed.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_installed(void) { return 0; }
+/* ta_glass_chrome -- Ta glass chrome.
+ * Arguments: none.
+ * Returns: const ta_follow_chrome_t *. */
 const ta_follow_chrome_t *ta_glass_chrome(void) { return NULL; }
+/* ta_glass_base_pixels -- Ta glass base pixels.
+ * Arguments: none.
+ * Returns: const ta_pack66_t *. */
 const ta_pack66_t *ta_glass_base_pixels(void) { return NULL; }
+/* ta_glass_panel_size -- Ta glass panel size.
+ * Arguments:
+ *   out_w: out, uint16_t *out_w
+ *   out_h: out, uint16_t *out_h
+ * Returns: nothing. */
 void ta_glass_panel_size(uint16_t *out_w, uint16_t *out_h) {
     if (out_w != NULL) {
         *out_w = 0;
@@ -19,13 +33,29 @@ void ta_glass_panel_size(uint16_t *out_w, uint16_t *out_h) {
         *out_h = 0;
     }
 }
+/* ta_glass_text -- Ta glass text.
+ * Arguments:
+ *   field: in, uint8_t field
+ * Returns: const char *. */
 const char *ta_glass_text(uint8_t field) {
     (void)field;
     return "";
 }
+/* ta_glass_polled -- Ta glass polled.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_polled(void) { return 0; }
+/* ta_glass_desired -- Ta glass desired.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_desired(void) { return 0; }
+/* ta_glass_playing -- Ta glass playing.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_playing(void) { return 0; }
+/* ta_glass_page -- Ta glass page.
+ * Arguments: none.
+ * Returns: unsigned. */
 unsigned ta_glass_page(void) { return 0; }
 
 static int failures;
@@ -44,6 +74,10 @@ static int checks;
 static ta_event_envelope_t g_last;
 static int g_got;
 
+/* sink -- Sink.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int sink(const ta_event_envelope_t *env) {
     if (env == NULL) {
         return -1;
@@ -53,6 +87,9 @@ static int sink(const ta_event_envelope_t *env) {
     return 0;
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     const ta_test_stats_t *st;
     const ta_test_done_t *done;

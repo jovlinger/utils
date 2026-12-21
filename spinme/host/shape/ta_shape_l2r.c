@@ -2,6 +2,10 @@
 
 #include <string.h>
 
+/* bits_per_idx -- Bits per idx.
+ * Arguments:
+ *   tag: in, int tag
+ * Returns: int. */
 static int bits_per_idx(int tag) {
     switch (tag) {
     case TA_PACK_TAG_3x10:
@@ -17,6 +21,10 @@ static int bits_per_idx(int tag) {
     }
 }
 
+/* idxs_per_word -- Idxs per word.
+ * Arguments:
+ *   tag: in, int tag
+ * Returns: int. */
 static int idxs_per_word(int tag) {
     switch (tag) {
     case TA_PACK_TAG_3x10:
@@ -32,6 +40,15 @@ static int idxs_per_word(int tag) {
     }
 }
 
+/* ta_shapepack_encode -- Ta shapepack encode.
+ * Arguments:
+ *   out: out, uint32_t *out
+ *   out_cap: in, size_t out_cap
+ *   out_n: out, size_t *out_n
+ *   idxs: in, const unsigned *idxs
+ *   n: in, size_t n
+ *   tag: in, int tag
+ * Returns: int. */
 int ta_shapepack_encode(uint32_t *out, size_t out_cap, size_t *out_n,
                         const unsigned *idxs, size_t n, int tag) {
     int bpi;
@@ -70,31 +87,63 @@ int ta_shapepack_encode(uint32_t *out, size_t out_cap, size_t *out_n,
     return 0;
 }
 
-size_t ta_shapepack_decode_word(uint32_t word, unsigned *idxs, size_t max) {
+/* Count the index positions stored in one packed word.
+ * Arguments:
+ *   word: in, packed word; its top 2 bits choose the index width
+ * Returns: number of index positions in the word. */
+unsigned ta_count_shapepack_word_slots(uint32_t word)
+{
     int tag = (int)((word >> 30) & 3u);
-    int bpi = bits_per_idx(tag);
     int ipw = idxs_per_word(tag);
-    size_t n = 0;
-    int slot;
-    int any = 0;
 
-    if (bpi < 0 || idxs == NULL) {
-        return 0;
+    if (ipw < 0) {
+        return 0u;
     }
-    for (slot = 0; slot < ipw && n < max; slot++) {
-        unsigned mask = (1u << (unsigned)bpi) - 1u;
-        unsigned v = (unsigned)((word >> (unsigned)(slot * bpi)) & mask);
-        if (v != 0) {
-            any = 1;
-        }
-        idxs[n++] = v;
-    }
-    if (!any) {
-        return 0; /* terminator / empty */
-    }
-    return n;
+    return (unsigned)ipw;
 }
 
+/* Read one index position from one packed word, without writing an array.
+ * Arguments:
+ *   word: in, packed word
+ *   slot: in, position inside the word, starting at 0
+ * Returns: the shape index at that position, or 0 if slot is out of range. */
+unsigned ta_get_shapepack_word_index(uint32_t word, unsigned slot)
+{
+    int tag = (int)((word >> 30) & 3u);
+    int bpi = bits_per_idx(tag);
+    unsigned slots = ta_count_shapepack_word_slots(word);
+    unsigned mask;
+
+    if (bpi < 0 || slot >= slots) {
+        return 0u;
+    }
+    mask = (1u << (unsigned)bpi) - 1u;
+    return (unsigned)((word >> (slot * (unsigned)bpi)) & mask);
+}
+
+/* Tell whether every index stored in one packed word is 0.
+ * Arguments:
+ *   word: in, packed word
+ * Returns: 1 if every index in the word is 0, otherwise 0. */
+int ta_check_shapepack_word_empty(uint32_t word)
+{
+    unsigned slots = ta_count_shapepack_word_slots(word);
+    unsigned slot;
+
+    for (slot = 0u; slot < slots; slot++) {
+        if (ta_get_shapepack_word_index(word, slot) != 0u) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* shapepack_word_layout -- Shapepack word layout.
+ * Arguments:
+ *   word: in, uint32_t word
+ *   bpi: inout, unsigned *bpi
+ *   ipw: inout, unsigned *ipw
+ * Returns: nothing. */
 static void shapepack_word_layout(uint32_t word, unsigned *bpi, unsigned *ipw) {
     unsigned tag = (word >> 30) & 3u;
 
@@ -113,6 +162,10 @@ static void shapepack_word_layout(uint32_t word, unsigned *bpi, unsigned *ipw) {
     }
 }
 
+/* ta_shapepack_word_ends -- Ta shapepack word ends.
+ * Arguments:
+ *   word: in, uint32_t word
+ * Returns: int. */
 int ta_shapepack_word_ends(uint32_t word) {
     unsigned bpi;
     unsigned ipw;
@@ -126,39 +179,13 @@ int ta_shapepack_word_ends(uint32_t word) {
     return last == TA_SHAPEPACK_END;
 }
 
-size_t ta_shapepack_unpack(const uint32_t *pack, unsigned *out, size_t cap) {
-    size_t n = 0;
-    size_t wi;
-
-    if (pack == NULL || out == NULL) {
-        return 0;
-    }
-    for (wi = 0;; wi++) {
-        unsigned bpi;
-        unsigned ipw;
-        unsigned slot;
-        unsigned mask;
-        uint32_t word = pack[wi];
-
-        shapepack_word_layout(word, &bpi, &ipw);
-        mask = (1u << bpi) - 1u;
-        for (slot = 0; slot < ipw; slot++) {
-            unsigned idx = (word >> (slot * bpi)) & mask;
-            if (idx != TA_SHAPEPACK_END && n < cap) {
-                out[n++] = idx;
-            }
-        }
-        if (ta_shapepack_word_ends(word)) {
-            break;
-        }
-    }
-    return n;
-}
-
+/* ta_shape_l2r_compute_size -- Ta shape l2r compute size.
+ * Arguments:
+ *   l2r: inout, ta_shape_l2r_t *l2r
+ * Returns: int. */
 int ta_shape_l2r_compute_size(ta_shape_l2r_t *l2r) {
     size_t i;
     size_t wi;
-    unsigned tmp[8];
     int wsum = 0;
     int hmax = 0;
     size_t item = 0;
@@ -168,15 +195,17 @@ int ta_shape_l2r_compute_size(ta_shape_l2r_t *l2r) {
     }
     wi = 0;
     for (;;) {
-        size_t got = ta_shapepack_decode_word(l2r->pack[wi], tmp, 8);
+        size_t got = ta_count_shapepack_word_slots(l2r->pack[wi]);
         for (i = 0; i < got; i++) {
             ta_shape_bitmap_t *ch;
             int kern = 0;
 
-            if (tmp[i] == 0) {
+            unsigned child_idx = ta_get_shapepack_word_index(l2r->pack[wi], (unsigned)i);
+
+            if (child_idx == 0) {
                 continue;
             }
-            ch = ta_shape_table_get(tmp[i]);
+            ch = ta_shape_table_get(child_idx);
             if (ch == NULL) {
                 return -1;
             }

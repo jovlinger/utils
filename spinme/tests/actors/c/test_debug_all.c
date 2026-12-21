@@ -25,6 +25,10 @@ static int checks;
 
 static int g_silent; /* 1 = actor swallows DebugStatus (no reply) */
 
+/* actor_ok -- Actor ok.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int actor_ok(const ta_event_envelope_t *env) {
     if (env == NULL || env->event.type != TA_EV_DEBUG_STATUS) {
         return -1;
@@ -35,6 +39,10 @@ static int actor_ok(const ta_event_envelope_t *env) {
     return ta_debug_status_reply(env, "net", "mdns=0");
 }
 
+/* actor_ok2 -- Actor ok2.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int actor_ok2(const ta_event_envelope_t *env) {
     if (env == NULL || env->event.type != TA_EV_DEBUG_STATUS) {
         return -1;
@@ -45,6 +53,13 @@ static int actor_ok2(const ta_event_envelope_t *env) {
     return ta_debug_status_reply(env, "draw", "ok");
 }
 
+/* build_post -- Build post.
+ * Arguments:
+ *   dst: inout, char *dst
+ *   cap: in, size_t cap
+ *   path: in, const char *path
+ *   body: in, const char *body
+ * Returns: size_t. */
 static size_t build_post(char *dst, size_t cap, const char *path,
                          const char *body) {
     size_t blen;
@@ -60,6 +75,9 @@ static size_t build_post(char *dst, size_t cap, const char *path,
     return (size_t)n;
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     ta_net_http_response_t resp;
     char req[256];

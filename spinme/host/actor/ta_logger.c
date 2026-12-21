@@ -16,6 +16,9 @@ static int g_q_ok;
 static ta_log_policy_t g_policy[TA_LOG_SEV_MAX];
 static ta_log_stats_t g_stats;
 
+/* ta_logger_reset -- Ta logger reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_logger_reset(void) {
     size_t i;
 
@@ -29,12 +32,21 @@ void ta_logger_reset(void) {
     }
 }
 
+/* ta_logger_set_policy -- Ta logger set policy.
+ * Arguments:
+ *   severity: in, uint8_t severity
+ *   policy: in, ta_log_policy_t policy
+ * Returns: nothing. */
 void ta_logger_set_policy(uint8_t severity, ta_log_policy_t policy) {
     if (severity < TA_LOG_SEV_MAX) {
         g_policy[severity] = policy;
     }
 }
 
+/* ta_logger_policy -- Ta logger policy.
+ * Arguments:
+ *   severity: in, uint8_t severity
+ * Returns: ta_log_policy_t. */
 ta_log_policy_t ta_logger_policy(uint8_t severity) {
     if (severity >= TA_LOG_SEV_MAX) {
         return TA_LOG_POLICY_DROP;
@@ -42,6 +54,10 @@ ta_log_policy_t ta_logger_policy(uint8_t severity) {
     return g_policy[severity];
 }
 
+/* ta_logger_enqueue -- Ta logger enqueue.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_logger_enqueue(const ta_event_envelope_t *env) {
     if (env == NULL) {
         return -1;
@@ -59,6 +75,10 @@ int ta_logger_enqueue(const ta_event_envelope_t *env) {
     return ta_queue_push(&g_q, env);
 }
 
+/* apply_policy -- Apply policy.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: nothing. */
 static void apply_policy(const ta_event_envelope_t *env) {
     uint8_t sev;
     char prefix[48];
@@ -89,6 +109,10 @@ static void apply_policy(const ta_event_envelope_t *env) {
     }
 }
 
+/* ta_logger_drain -- Ta logger drain.
+ * Arguments:
+ *   max: in, size_t max
+ * Returns: size_t. */
 size_t ta_logger_drain(size_t max) {
     size_t n = 0;
     ta_event_envelope_t env;
@@ -107,10 +131,16 @@ size_t ta_logger_drain(size_t max) {
     return n;
 }
 
+/* ta_logger_stats -- Ta logger stats.
+ * Arguments: none.
+ * Returns: const ta_log_stats_t *. */
 const ta_log_stats_t *ta_logger_stats(void) {
     return &g_stats;
 }
 
+/* ta_logger_start -- Ta logger start.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_logger_start(void) {
     if (!g_q_ok) {
         if (ta_queue_init(&g_q, g_slots, TA_LOGGER_QCAP) != 0) {
@@ -121,6 +151,14 @@ void ta_logger_start(void) {
     (void)ta_registry_register(TA_LOGGER_NAME, ta_logger_enqueue);
 }
 
+/* ta_logger_emit -- Ta logger emit.
+ * Arguments:
+ *   session: in, ta_session_id_t session
+ *   src: in, const char *src
+ *   severity: in, uint8_t severity
+ *   tag: in, uint8_t tag
+ *   text: in, const char *text
+ * Returns: int. */
 int ta_logger_emit(ta_session_id_t session, const char *src, uint8_t severity,
                    uint8_t tag, const char *text) {
     ta_event_envelope_t env;

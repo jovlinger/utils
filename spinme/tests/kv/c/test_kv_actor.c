@@ -27,6 +27,10 @@ static char g_key[TA_ALL_KEY_MAX];
 static char g_bytes[TA_ALL_INFORM_MAX];
 static uint16_t g_n;
 
+/* enq_log -- Enq log.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int enq_log(const ta_event_envelope_t *env) {
     if (env->event.type != TA_EV_ALL_INFORM_RESULT) {
         return 0;
@@ -41,6 +45,13 @@ static int enq_log(const ta_event_envelope_t *env) {
     return 0;
 }
 
+/* build_post -- Build post.
+ * Arguments:
+ *   dst: inout, char *dst
+ *   cap: in, size_t cap
+ *   path: in, const char *path
+ *   body: in, const char *body
+ * Returns: size_t. */
 static size_t build_post(char *dst, size_t cap, const char *path,
                          const char *body) {
     return (size_t)snprintf(dst, cap,
@@ -53,6 +64,9 @@ static size_t build_post(char *dst, size_t cap, const char *path,
                             path, strlen(body), body);
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     const char *url = "tcp://gmk.local:9000";
     ta_net_http_response_t resp;

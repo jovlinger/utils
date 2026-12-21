@@ -13,6 +13,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     int checks = 0;
     int failures = integ_script_run(&checks);

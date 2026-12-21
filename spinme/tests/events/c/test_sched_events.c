@@ -23,12 +23,19 @@ static int checks;
 static int g_fires;
 static ta_session_id_t g_last_session;
 
+/* draw_sink -- Draw sink.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int draw_sink(const ta_event_envelope_t *env) {
     g_fires++;
     g_last_session = env->session_id;
     return 0;
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     ta_event_envelope_t env;
 

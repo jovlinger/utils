@@ -25,12 +25,20 @@ static int checks;
 static ta_event_envelope_t g_cfg_last;
 static int g_cfg_n;
 
+/* config_sink -- Config sink.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int config_sink(const ta_event_envelope_t *env) {
     g_cfg_last = *env;
     g_cfg_n++;
     return 0;
 }
 
+/* post_set_route -- Post set route.
+ * Arguments:
+ *   target: in, const char *target
+ * Returns: int. */
 static int post_set_route(const char *target) {
     ta_event_envelope_t env;
 
@@ -42,6 +50,9 @@ static int post_set_route(const char *target) {
     return ta_registry_post(TA_CONTROLLER_NAME, &env);
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     ta_event_envelope_t env;
 

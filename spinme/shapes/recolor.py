@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from typing import ClassVar, List, Mapping, Optional, Protocol, Sequence
 
 from .shape import (
+    register_shape_class,
     TA_SD_SLOTS,
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_RECOLOR,
@@ -160,4 +161,4 @@ class RecolorShape(ContentShape):
 from .emitters_c import install_recolor  # noqa: E402
 
 install_recolor(RecolorShape)
-ContentShape.register(RecolorShape)
+register_shape_class(RecolorShape)

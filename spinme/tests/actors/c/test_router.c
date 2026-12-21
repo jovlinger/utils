@@ -25,18 +25,30 @@ static int g_mpd_n;
 static ta_event_envelope_t g_sonos_last;
 static int g_sonos_n;
 
+/* mpd_enqueue -- Mpd enqueue.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int mpd_enqueue(const ta_event_envelope_t *env) {
     g_mpd_last = *env;
     g_mpd_n++;
     return 0;
 }
 
+/* sonos_enqueue -- Sonos enqueue.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int sonos_enqueue(const ta_event_envelope_t *env) {
     g_sonos_last = *env;
     g_sonos_n++;
     return 0;
 }
 
+/* post_set_route -- Post set route.
+ * Arguments:
+ *   target: in, const char *target
+ * Returns: int. */
 static int post_set_route(const char *target) {
     ta_event_envelope_t env;
 
@@ -48,6 +60,9 @@ static int post_set_route(const char *target) {
     return ta_registry_post(TA_CONTROLLER_NAME, &env);
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     ta_event_envelope_t env;
 

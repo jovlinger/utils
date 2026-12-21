@@ -22,6 +22,13 @@ static int g_sends;
 static int g_fail;
 static size_t g_last_n;
 
+/* send_log -- Send log.
+ * Arguments:
+ *   url: in, const char *url
+ *   rows: in, const ta_log_accept_event_t *rows
+ *   n: in, size_t n
+ *   ud: inout, void *ud
+ * Returns: int. */
 static int send_log(const char *url, const ta_log_accept_event_t *rows,
                     size_t n, void *ud) {
     (void)rows;
@@ -35,6 +42,9 @@ static int send_log(const char *url, const ta_log_accept_event_t *rows,
     return 0;
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     ta_log_accept_reset();
     ta_log_set_url("udp://qnap.local:514");

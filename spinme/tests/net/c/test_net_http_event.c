@@ -12,10 +12,23 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Lightweight glass stubs so get_debug builds without DRAW_CORE. */
+/* Lightweight glass stubs so get_debug builds without DRAW_CORE.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_installed(void) { return 0; }
+/* ta_glass_chrome -- Ta glass chrome.
+ * Arguments: none.
+ * Returns: const ta_follow_chrome_t *. */
 const ta_follow_chrome_t *ta_glass_chrome(void) { return NULL; }
+/* ta_glass_base_pixels -- Ta glass base pixels.
+ * Arguments: none.
+ * Returns: const ta_pack66_t *. */
 const ta_pack66_t *ta_glass_base_pixels(void) { return NULL; }
+/* ta_glass_panel_size -- Ta glass panel size.
+ * Arguments:
+ *   out_w: out, uint16_t *out_w
+ *   out_h: out, uint16_t *out_h
+ * Returns: nothing. */
 void ta_glass_panel_size(uint16_t *out_w, uint16_t *out_h) {
     if (out_w != NULL) {
         *out_w = 0;
@@ -24,13 +37,29 @@ void ta_glass_panel_size(uint16_t *out_w, uint16_t *out_h) {
         *out_h = 0;
     }
 }
+/* ta_glass_text -- Ta glass text.
+ * Arguments:
+ *   field: in, uint8_t field
+ * Returns: const char *. */
 const char *ta_glass_text(uint8_t field) {
     (void)field;
     return "";
 }
+/* ta_glass_polled -- Ta glass polled.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_polled(void) { return 0; }
+/* ta_glass_desired -- Ta glass desired.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_desired(void) { return 0; }
+/* ta_glass_playing -- Ta glass playing.
+ * Arguments: none.
+ * Returns: int. */
 int ta_glass_playing(void) { return 0; }
+/* ta_glass_page -- Ta glass page.
+ * Arguments: none.
+ * Returns: unsigned. */
 unsigned ta_glass_page(void) { return 0; }
 
 static int failures;
@@ -48,6 +77,10 @@ static int checks;
 
 static int g_mode; /* 0=reply 200, 1=no reply (timeout) */
 
+/* actor_enq -- Actor enq.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int actor_enq(const ta_event_envelope_t *env) {
     ta_event_envelope_t reply;
 
@@ -69,6 +102,13 @@ static int actor_enq(const ta_event_envelope_t *env) {
     return 0;
 }
 
+/* build_post -- Build post.
+ * Arguments:
+ *   dst: inout, char *dst
+ *   cap: in, size_t cap
+ *   path_and_query: in, const char *path_and_query
+ *   body: in, const char *body
+ * Returns: size_t. */
 static size_t build_post(char *dst, size_t cap, const char *path_and_query,
                          const char *body) {
     size_t blen;
@@ -84,6 +124,9 @@ static size_t build_post(char *dst, size_t cap, const char *path_and_query,
     return (size_t)n;
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     ta_net_http_response_t resp;
     char req[512];

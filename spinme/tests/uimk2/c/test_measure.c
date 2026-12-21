@@ -38,6 +38,13 @@ static uint8_t cache[W * H * 4];
 static uint8_t layer[LAYERS][W * H * 4];
 static const uint8_t PAPER[4] = {0, 0, 0, 255};
 
+/* box -- Box.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ * Returns: uimk2_rect. */
 static uimk2_rect box(int x, int y, int w, int h) {
     uimk2_rect r;
     r.x = (int16_t)x;
@@ -47,6 +54,9 @@ static uimk2_rect box(int x, int y, int w, int h) {
     return r;
 }
 
+/* nsec -- Nsec.
+ * Arguments: none.
+ * Returns: uint64_t. */
 static uint64_t nsec(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -56,7 +66,9 @@ static uint64_t nsec(void) {
 /* Destination span of an x-shift that keeps (w - dx) pixels on each row.
  * Row-major rows are split by the discarded columns. Y-major columns of
  * the retained width are one interval.
- */
+
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_scroll_copy_spans(void) {
     const int w = 8;
     const int h = 4;
@@ -87,6 +99,12 @@ static void test_scroll_copy_spans(void) {
     CHECK(dx * h * 4 > 0);
 }
 
+/* fill_layer -- Fill layer.
+ * Arguments:
+ *   px: inout, uint8_t *px
+ *   n: in, int n
+ *   tag: in, int tag
+ * Returns: nothing. */
 static void fill_layer(uint8_t *px, int n, int tag) {
     int i;
     for (i = 0; i < n; i++) {
@@ -97,6 +115,12 @@ static void fill_layer(uint8_t *px, int n, int tag) {
     }
 }
 
+/* build -- Build.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   root_items: inout, uimk2_layout_item *root_items
+ *   kids: inout, uimk2_layout_item *kids
+ * Returns: nothing. */
 static void build(uimk2_bmtab *t, uimk2_layout_item *root_items,
                   uimk2_layout_item *kids) {
     uint16_t root, node, stack, c;
@@ -140,6 +164,9 @@ static void build(uimk2_bmtab *t, uimk2_layout_item *root_items,
     }
 }
 
+/* test_cache_versus_redraw -- Test cache versus redraw.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_cache_versus_redraw(void) {
     uimk2_bmtab t;
     static uimk2_layout_item root_items[1];
@@ -214,6 +241,9 @@ static void test_cache_versus_redraw(void) {
            (unsigned long long)((t1 - t0) / (uint64_t)REPS));
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     test_scroll_copy_spans();
     test_cache_versus_redraw();

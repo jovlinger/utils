@@ -32,11 +32,18 @@ static uint8_t base_mem[UIMK2_FRAME_BYTES];
 static uimk2_ring ring;
 static int pings;
 
+/* on_ping -- On ping.
+ * Arguments:
+ *   ctx: inout, void *ctx
+ * Returns: nothing. */
 static void on_ping(void *ctx) {
     int *n = ctx;
     (*n)++;
 }
 
+/* wipe_frames -- Wipe frames.
+ * Arguments: none.
+ * Returns: nothing. */
 static void wipe_frames(void) {
     memset(curr_mem, 0, sizeof curr_mem);
     memset(next_mem, 0, sizeof next_mem);
@@ -46,11 +53,28 @@ static void wipe_frames(void) {
     pings = 0;
 }
 
+/* build -- Build.
+ * Arguments:
+ *   d: in, const uimk2_shape_desc *d
+ *   n: in, uint16_t n
+ * Returns: bool. */
 static bool build(const uimk2_shape_desc *d, uint16_t n) {
     return uimk2_zlist_build(&z, d, n, curr_mem, next_mem, &ring, on_ping,
                              &pings);
 }
 
+/* solid -- Solid.
+ * Arguments:
+ *   sel: in, uint8_t sel
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   r: in, int r
+ *   g: in, int g
+ *   b: in, int b
+ *   a: in, int a
+ * Returns: uimk2_shape_desc. */
 static uimk2_shape_desc solid(uint8_t sel, int x, int y, int w, int h, int r,
                               int g, int b, int a) {
     uimk2_shape_desc d;
@@ -67,6 +91,10 @@ static uimk2_shape_desc solid(uint8_t sel, int x, int y, int w, int h, int r,
     return d;
 }
 
+/* fill_pattern -- Fill pattern.
+ * Arguments:
+ *   px: inout, uint8_t *px
+ * Returns: nothing. */
 static void fill_pattern(uint8_t *px) {
     uint32_t x, y;
     for (y = 0; y < PANEL_H; y++) {
@@ -80,15 +108,38 @@ static void fill_pattern(uint8_t *px) {
     }
 }
 
+/* pel -- Pel.
+ * Arguments:
+ *   px: in, const uint8_t *px
+ *   x: in, uint32_t x
+ *   y: in, uint32_t y
+ * Returns: const uint8_t *. */
 static const uint8_t *pel(const uint8_t *px, uint32_t x, uint32_t y) {
     return px + (y * PANEL_W + x) * 4u;
 }
 
+/* px_is -- Px is.
+ * Arguments:
+ *   p: in, const uint8_t *p
+ *   r: in, int r
+ *   g: in, int g
+ *   b: in, int b
+ *   a: in, int a
+ * Returns: int. */
 static int px_is(const uint8_t *p, int r, int g, int b, int a) {
     return p[0] == r && p[1] == g && p[2] == b && p[3] == a;
 }
 
-/* Frames are pack66; compare the packed word of the RGBA sample. */
+/* Frames are pack66; compare the packed word of the RGBA sample.
+ * Arguments:
+ *   frame: in, const uint8_t *frame
+ *   x: in, uint32_t x
+ *   y: in, uint32_t y
+ *   r: in, int r
+ *   g: in, int g
+ *   b: in, int b
+ *   a: in, int a
+ * Returns: int. */
 static int pack_is(const uint8_t *frame, uint32_t x, uint32_t y, int r, int g,
                    int b, int a) {
     uint8_t rgba[4];
@@ -102,6 +153,10 @@ static int pack_is(const uint8_t *frame, uint32_t x, uint32_t y, int r, int g,
     return fb[y * PANEL_W + x] == want;
 }
 
+/* is_root -- Is root.
+ * Arguments:
+ *   idx: in, uint16_t idx
+ * Returns: int. */
 static int is_root(uint16_t idx) {
     uint16_t i;
     for (i = 0; i < z.nroot; i++) {
@@ -112,6 +167,9 @@ static int is_root(uint16_t idx) {
     return 0;
 }
 
+/* dirty_rows -- Dirty rows.
+ * Arguments: none.
+ * Returns: int. */
 static int dirty_rows(void) {
     int n = 0;
     uint16_t y;
@@ -123,6 +181,9 @@ static int dirty_rows(void) {
     return n;
 }
 
+/* build_base_only -- Build base only.
+ * Arguments: none.
+ * Returns: bool. */
 static bool build_base_only(void) {
     uimk2_shape_desc d;
     wipe_frames();
@@ -134,7 +195,9 @@ static bool build_base_only(void) {
 }
 
 /* Index 0 is closest. Children point down; a child is not a root.
- * A bad index or a cycle is refused and leaves the list empty. */
+ * A bad index or a cycle is refused and leaves the list empty.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_build_order_and_children(void) {
     uimk2_shape_desc d[4];
     uint16_t mid_kids[1];
@@ -195,7 +258,9 @@ static void test_build_order_and_children(void) {
 
 /* Fixed leaves dirty alone. Scroll and clocktext set it only when the
  * dynamic fields change, and neither moves the sealed exterior. Update
- * does not write pixels. */
+ * does not write pixels.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_update_dirty_sealed(void) {
     uimk2_shape_desc d;
     int16_t x, y;
@@ -260,7 +325,9 @@ static void test_update_dirty_sealed(void) {
 }
 
 /* Three-level child list. Dirty climbs to the root. A clean sibling
- * stays clean. A dirty root with clean children stays dirty. */
+ * stays clean. A dirty root with clean children stays dirty.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_child_dirty(void) {
     uimk2_shape_desc d[4];
     uint16_t mid_kids[1];
@@ -317,7 +384,9 @@ static void test_child_dirty(void) {
 
 /* Base memcpy first, then distant-first. Index 0 wins the overlap.
  * Next is not cleared: a frame with no base keeps bytes outside shapes.
- * A clean shape is still painted. */
+ * A clean shape is still painted.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_paint_order_and_base(void) {
     uimk2_shape_desc d[3];
     uint8_t pix[4];
@@ -373,7 +442,9 @@ static void test_paint_order_and_base(void) {
 }
 
 /* First frame swaps and sets every row bit. The same picture again
- * swaps nothing and clears the bits. One corrupted row sets one bit. */
+ * swaps nothing and clears the bits. One corrupted row sets one bit.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_row_diff_swap_identical(void) {
     uint8_t *front;
     uint32_t off;
@@ -417,7 +488,9 @@ static void test_row_diff_swap_identical(void) {
 }
 
 /* Busy skips the compare. The ring gets redraw attempt 1, and a later
- * redraw event swaps once A is free. Five busy passes log the cap. */
+ * redraw event swaps once A is free. Five busy passes log the cap.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_busy_redraw_retry(void) {
     uint8_t *front;
     uint32_t i;
@@ -468,7 +541,9 @@ static void test_busy_redraw_retry(void) {
     }
 }
 
-/* Full-width map; ox = (millis/SCROLL_MS_PER_OX) % pw; wrap mod pw. */
+/* Full-width map; ox = (millis/SCROLL_MS_PER_OX) % pw; wrap mod pw.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_scroll_viewport_over_map(void) {
     uimk2_shape_desc d[2];
     uint8_t map[8 * 1 * 4];
@@ -510,6 +585,9 @@ static void test_scroll_viewport_over_map(void) {
     CHECK(pack_is(next_mem, 1, 0, 0, 0, 0, 255));
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     test_build_order_and_children();
     test_update_dirty_sealed();

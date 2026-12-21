@@ -25,6 +25,10 @@ static int checks;
 static int g_poll;
 static int g_upd;
 
+/* net_sink -- Net sink.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int net_sink(const ta_event_envelope_t *env) {
     if (env->event.type == TA_EV_NET_POLL) {
         g_poll++;
@@ -32,6 +36,10 @@ static int net_sink(const ta_event_envelope_t *env) {
     return 0;
 }
 
+/* draw_sink -- Draw sink.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int draw_sink(const ta_event_envelope_t *env) {
     if (env->event.type == TA_EV_DRAW_UPDATE) {
         g_upd++;
@@ -39,6 +47,11 @@ static int draw_sink(const ta_event_envelope_t *env) {
     return 0;
 }
 
+/* fill_synth -- Fill synth.
+ * Arguments:
+ *   rgba: inout, uint8_t *rgba
+ *   n: in, size_t n
+ * Returns: nothing. */
 static void fill_synth(uint8_t *rgba, size_t n) {
     size_t y, x;
     for (y = 0; y < n; y++) {
@@ -54,7 +67,9 @@ static void fill_synth(uint8_t *rgba, size_t n) {
     }
 }
 
-/* Q8 uprez must differ from nearest-neighbor (softer across the mid edge). */
+/* Q8 uprez must differ from nearest-neighbor (softer across the mid edge).
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_q8_vs_nearest(void) {
     const size_t N = 360;
     const size_t L = TA_ART_LORES;
@@ -112,6 +127,9 @@ static void test_q8_vs_nearest(void) {
     free(nn);
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     uint8_t rgba[4 * 4 * 4];
     size_t i;

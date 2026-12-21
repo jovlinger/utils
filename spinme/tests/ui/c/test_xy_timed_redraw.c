@@ -67,10 +67,23 @@ static ta_glyph_bin_t g_gb;
 static ta_pack66_t g_base[PANEL * PANEL];
 static ta_pack66_t g_fb[PANEL * PANEL];
 
+/* fake_alloc -- Fake alloc.
+ * Arguments:
+ *   count: in, size_t count
+ * Returns: ta_pack66_t *. */
 static ta_pack66_t *fake_alloc(size_t count) {
     return (ta_pack66_t *)calloc(count, sizeof(ta_pack66_t));
 }
 
+/* fake_push -- Fake push.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   px: in, const ta_pack66_t *px
+ *   stride_px: in, int stride_px
+ * Returns: nothing. */
 static void fake_push(int x, int y, int w, int h, const ta_pack66_t *px,
                       int stride_px) {
     ta_pack66_blit_fb(g_fb, PANEL, PANEL, x, y, w, h, px, stride_px);
@@ -79,6 +92,10 @@ static void fake_push(int x, int y, int w, int h, const ta_pack66_t *px,
 static const ta_glass_backend_t k_be = {fake_alloc, fake_push, NULL, NULL,
                                         NULL};
 
+/* mkdir_p -- Mkdir p.
+ * Arguments:
+ *   path: in, const char *path
+ * Returns: int. */
 static int mkdir_p(const char *path) {
     char tmp[256];
     size_t len;
@@ -103,7 +120,11 @@ static int mkdir_p(const char *path) {
     return 0;
 }
 
-/* Bit-identical file compare (PNG bytes). Returns 0 if equal. */
+/* Bit-identical file compare (PNG bytes). Returns 0 if equal.
+ * Arguments:
+ *   a: in, const char *a
+ *   b: in, const char *b
+ * Returns: int. */
 static int files_bit_identical(const char *a, const char *b) {
     FILE *fa;
     FILE *fb;
@@ -138,6 +159,11 @@ static int files_bit_identical(const char *a, const char *b) {
     return 0;
 }
 
+/* copy_file -- Copy file.
+ * Arguments:
+ *   src: in, const char *src
+ *   dst: in, const char *dst
+ * Returns: int. */
 static int copy_file(const char *src, const char *dst) {
     FILE *in = fopen(src, "rb");
     FILE *out = fopen(dst, "wb");
@@ -165,6 +191,11 @@ static int copy_file(const char *src, const char *dst) {
     return 0;
 }
 
+/* count_diff -- Count diff.
+ * Arguments:
+ *   a: in, const ta_pack66_t *a
+ *   b: in, const ta_pack66_t *b
+ * Returns: int. */
 static int count_diff(const ta_pack66_t *a, const ta_pack66_t *b) {
     size_t i;
     int n = 0;
@@ -177,6 +208,13 @@ static int count_diff(const ta_pack66_t *a, const ta_pack66_t *b) {
     return n;
 }
 
+/* count_nonzero_band -- Count nonzero band.
+ * Arguments:
+ *   x0: in, int x0
+ *   y0: in, int y0
+ *   x1: in, int x1
+ *   y1: in, int y1
+ * Returns: int. */
 static int count_nonzero_band(int x0, int y0, int x1, int y1) {
     int y;
     int x;
@@ -195,6 +233,10 @@ static int count_nonzero_band(int x0, int y0, int x1, int y1) {
     return n;
 }
 
+/* apply_frame -- Apply frame.
+ * Arguments:
+ *   t: in, int t
+ * Returns: nothing. */
 static void apply_frame(int t) {
     char digit[2];
     char letter[2];
@@ -209,6 +251,9 @@ static void apply_frame(int t) {
     ta_glass_set_status(42, 42, 1, 1);
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     ta_glass_cfg_t cfg;
     int t;

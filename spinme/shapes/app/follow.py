@@ -21,14 +21,15 @@ so it has no shape tag and no case in the generated shape switches.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import ClassVar, List, Optional, Tuple
+from typing import Any, ClassVar, List, Optional, Tuple
 
 from ..bitmap import BitMapShape
 from ..shape import TA_SHAPE_MAX
 from ..l2r import TA_PACK_TAG_3x10, L2RShape, shapepack_encode
-from ..mem import TA_XY_ROOT_LIST_IDX, bind_static_root_list, collect_xy_roots
+from ..mem import TA_XY_ROOT_LIST_IDX, static_root_list_set, fold_xy_roots
 from ..pack66 import pack66_rgba
-from ..xy import PaintPush, paint
+from ..xy import PaintPush
+from ..shape import XYShapeBase
 from ..shape import (
     ContentShape,
     Shape,
@@ -433,7 +434,7 @@ class FollowChrome:
         """Publish table slots into the 10-bit IR Shape table.
 
         Also stores the 10 XYShape indexes as a shapepack on static root
-        TA_XY_ROOT_LIST_IDX (63), so collect_xy_roots reaches them by
+        TA_XY_ROOT_LIST_IDX (63), so fold_xy_roots reaches them by
         tracing from static roots with idx < 64.
         """
         i: int
@@ -441,7 +442,7 @@ class FollowChrome:
         for i, sh in enumerate(self.table):
             if sh is not None:
                 shape_table_set(i, sh)
-        bind_static_root_list(
+        static_root_list_set(
             TA_XY_ROOT_LIST_IDX,
             [int(self.xy_idx[i]) for i in range(int(self.n))],
         )
@@ -456,23 +457,19 @@ class FollowChrome:
         self.title.wire()
         self._sync_xy()
 
-    def xy_roots(self) -> List[XYShape]:
-        """Paint 2b roots in z-order (low index = farthest).
+    def fold_xy(self, fun: Any, acc: Any) -> Any:
+        """Fold left over the XYShape roots in z-order (low index = farthest).
 
-        The indexes come from collect_xy_roots: a recursive trace from the
-        static roots whose table index is below 64. Static root 63 holds
-        this chrome's XYShape indexes as a shapepack. This is not a scan
-        of every table slot for the XYShape tag.
-        C twin: ir_collect_xy_roots, used by FollowChrome_paint.
+        The roots come from fold_xy_roots: a recursive trace from the
+        static roots whose table index is below 64. Static root 63 stores
+        this chrome's XYShape indexes as a shapepack. The trace is not a
+        scan of every table slot for the XYShape tag. fun(acc, xy_shape)
+        is called once for each reached XYShape. The packed root list is
+        not copied into a list of XYShape objects.
+        C twin: FollowChrome_fold_xy, used by FollowChrome_paint.
         """
         self.bind_table()
-        out: List[XYShape] = []
-        idx: int
-        for idx in collect_xy_roots():
-            xy_obj: Optional[Shape] = self.table[idx] if idx < len(self.table) else None
-            if isinstance(xy_obj, XYShape):
-                out.append(xy_obj)
-        return out
+        return fold_xy_roots(fun, acc)
 
     def update(self, time_millis: int) -> None:
         """Wire nest/place, then update each shape in the shape table.
@@ -493,9 +490,33 @@ class FollowChrome:
         self.title.draw()
 
     def paint(self, pushes: Optional[List[PaintPush]] = None) -> List[PaintPush]:
-        """Target paint: 2a local bake, 2b XY screen in z-order, clear dirty."""
+        """Target paint: 2a local bake, 2b XY screen in z-order, clear dirty.
+
+        Each phase folds over the packed XYShape root list. The roots are
+        not copied into a list of XYShape objects.
+        """
         self.wire()
-        return paint(self.xy_roots(), pushes)
+        out: List[PaintPush] = [] if pushes is None else pushes
+
+        def bake(acc: List[PaintPush], xy_obj: Optional[object]) -> List[PaintPush]:
+            if isinstance(xy_obj, XYShape):
+                XYShapeBase.dispatch_paint_local(xy_obj)
+            return acc
+
+        def screen(acc: List[PaintPush], xy_obj: Optional[object]) -> List[PaintPush]:
+            if isinstance(xy_obj, XYShape):
+                XYShapeBase.dispatch_paint_screen(xy_obj, acc)
+            return acc
+
+        def clear(acc: List[PaintPush], xy_obj: Optional[object]) -> List[PaintPush]:
+            if isinstance(xy_obj, XYShape):
+                XYShapeBase.dispatch_clear_dirty(xy_obj)
+            return acc
+
+        self.fold_xy(bake, out)
+        self.fold_xy(screen, out)
+        self.fold_xy(clear, out)
+        return out
 
     def update_c(self) -> str:
         raise NotImplementedError("emitters_c.install_follow binds update_c")

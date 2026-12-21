@@ -14,6 +14,11 @@
     fprintf(stderr, "ERROR: redraw busy at attempt cap %u\n", (unsigned)(cap))
 #endif
 
+/* schedule_redraw_retry -- Schedule another redraw attempt for the z-list.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ *   attempt: in, int attempt
+ * Returns: nothing. */
 static void schedule_redraw_retry(uimk2_zlist *z, int attempt) {
     if (attempt < 1) {
         attempt = 1;
@@ -31,6 +36,10 @@ static void schedule_redraw_retry(uimk2_zlist *z, int attempt) {
     }
 }
 
+/* swap_buffers -- Swap buffers.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ * Returns: nothing. */
 static void swap_buffers(uimk2_zlist *z) {
     uint8_t *tmp = z->curr;
     z->curr = z->next;
@@ -38,7 +47,10 @@ static void swap_buffers(uimk2_zlist *z) {
 }
 
 /* Fill the row bitmap from the curr/next diff. Returns whether any row
- * differed. Equal rows are cleared, not left set. */
+ * differed. Equal rows are cleared, not left set.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ * Returns: bool. */
 static bool fill_row_dirty(uimk2_zlist *z) {
     uint32_t y;
     uint32_t stride = PANEL_W * 4u;
@@ -56,6 +68,10 @@ static bool fill_row_dirty(uimk2_zlist *z) {
     return any;
 }
 
+/* compare_swap_ping -- Compare swap ping.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ * Returns: nothing. */
 static void compare_swap_ping(uimk2_zlist *z) {
     if (z->busy) {
         schedule_redraw_retry(z, z->redraw_attempt + 1);
@@ -73,7 +89,12 @@ static void compare_swap_ping(uimk2_zlist *z) {
     }
 }
 
-/* 24h HH:MM:SS from the global clock (CLOCK_RES millis in clock_tick). */
+/* 24h HH:MM:SS from the global clock (CLOCK_RES millis in clock_tick).
+ * Arguments:
+ *   dst: inout, char dst[UIMK2_ZLIST_TEXT]
+ *   sec: in, int32_t sec
+ *   tick: in, uint32_t tick
+ * Returns: nothing. */
 static void format_clock(char dst[UIMK2_ZLIST_TEXT], int32_t sec, uint32_t tick) {
     uint32_t s;
     int wrote;
@@ -88,6 +109,11 @@ static void format_clock(char dst[UIMK2_ZLIST_TEXT], int32_t sec, uint32_t tick)
     }
 }
 
+/* update_one -- Update one.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ *   s: inout, uimk2_shape *s
+ * Returns: nothing. */
 static void update_one(uimk2_zlist *z, uimk2_shape *s) {
     switch ((uimk2_update_sel)s->update_selector) {
     case UIMK2_UPD_FIXED:
@@ -122,6 +148,10 @@ static void update_one(uimk2_zlist *z, uimk2_shape *s) {
     }
 }
 
+/* uimk2_zlist_update -- Uimk2 zlist update.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ * Returns: nothing. */
 void uimk2_zlist_update(uimk2_zlist *z) {
     uint16_t i;
     for (i = 0; i < z->n; i++) {
@@ -129,6 +159,11 @@ void uimk2_zlist_update(uimk2_zlist *z) {
     }
 }
 
+/* mark_rec -- Mark rec.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ *   idx: in, uint16_t idx
+ * Returns: nothing. */
 static void mark_rec(uimk2_zlist *z, uint16_t idx) {
     uimk2_shape *s = &z->shape[idx];
     uint16_t c;
@@ -145,6 +180,11 @@ static void mark_rec(uimk2_zlist *z, uint16_t idx) {
     }
 }
 
+/* uimk2_zlist_mark_dirty_from_children -- Uimk2 zlist mark dirty from children.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ *   idx: in, uint16_t idx
+ * Returns: nothing. */
 void uimk2_zlist_mark_dirty_from_children(uimk2_zlist *z, uint16_t idx) {
     if (idx >= z->n) {
         return;
@@ -153,12 +193,21 @@ void uimk2_zlist_mark_dirty_from_children(uimk2_zlist *z, uint16_t idx) {
 }
 
 /* Framebuffers store pack66 words (see uimk2_blit.h). Shape px sources
- * remain RGBA8888 and are packed on paint. */
+ * remain RGBA8888 and are packed on paint.
+ * Arguments:
+ *   p: inout, uint8_t *p
+ * Returns: uint32_t *. */
 
 static uint32_t *frame66(uint8_t *p) {
     return (uint32_t *)(void *)p;
 }
 
+/* fill_row66 -- Fill row66.
+ * Arguments:
+ *   row: inout, uint32_t *row
+ *   w: in, uint32_t w
+ *   word: in, uint32_t word
+ * Returns: nothing. */
 static void fill_row66(uint32_t *row, uint32_t w, uint32_t word) {
     uint32_t x;
     for (x = 0; x < w; x++) {
@@ -166,6 +215,11 @@ static void fill_row66(uint32_t *row, uint32_t w, uint32_t word) {
     }
 }
 
+/* paint_base_solid -- Paint base solid.
+ * Arguments:
+ *   dst: inout, uint8_t *dst
+ *   rgba: in, const uint8_t rgba[4]
+ * Returns: nothing. */
 static void paint_base_solid(uint8_t *dst, const uint8_t rgba[4]) {
     uint32_t word = uimk2_blit_pack66(rgba);
     uint32_t row[PANEL_W];
@@ -177,6 +231,11 @@ static void paint_base_solid(uint8_t *dst, const uint8_t rgba[4]) {
     }
 }
 
+/* paint_base -- Paint base.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ *   s: in, const uimk2_shape *s
+ * Returns: nothing. */
 static void paint_base(uimk2_zlist *z, const uimk2_shape *s) {
     uint32_t y;
     uint32_t *fb;
@@ -192,6 +251,14 @@ static void paint_base(uimk2_zlist *z, const uimk2_shape *s) {
     }
 }
 
+/* clip_shape -- Clip shape.
+ * Arguments:
+ *   s: in, const uimk2_shape *s
+ *   x0: inout, int32_t *x0
+ *   y0: inout, int32_t *y0
+ *   x1: inout, int32_t *x1
+ *   y1: inout, int32_t *y1
+ * Returns: nothing. */
 static void clip_shape(const uimk2_shape *s, int32_t *x0, int32_t *y0,
                        int32_t *x1, int32_t *y1) {
     *x0 = s->x;
@@ -213,7 +280,11 @@ static void clip_shape(const uimk2_shape *s, int32_t *x0, int32_t *y0,
 }
 
 /* Viewport (w,h) over a full-width text map (pw,ph). Sample
- * px[(ly+oy) * pw + (lx+ox)]. Outside the map is transparent. */
+ * px[(ly+oy) * pw + (lx+ox)]. Outside the map is transparent.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ *   s: in, const uimk2_shape *s
+ * Returns: nothing. */
 static void paint_shape(uimk2_zlist *z, const uimk2_shape *s) {
     int32_t x0;
     int32_t y0;
@@ -286,6 +357,10 @@ static void paint_shape(uimk2_zlist *z, const uimk2_shape *s) {
     }
 }
 
+/* uimk2_zlist_render -- Uimk2 zlist render.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ * Returns: nothing. */
 void uimk2_zlist_render(uimk2_zlist *z) {
     uint16_t k;
     /* No clear of next. High index (far) down to 0 (near). */
@@ -300,6 +375,10 @@ void uimk2_zlist_render(uimk2_zlist *z) {
     }
 }
 
+/* uimk2_zlist_update_render_draw -- Uimk2 zlist update render draw.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ * Returns: nothing. */
 void uimk2_zlist_update_render_draw(uimk2_zlist *z) {
     uint16_t i;
     uimk2_zlist_update(z);
@@ -310,6 +389,11 @@ void uimk2_zlist_update_render_draw(uimk2_zlist *z) {
     compare_swap_ping(z);
 }
 
+/* uimk2_zlist_redraw -- Uimk2 zlist redraw.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ *   attempt: in, int attempt
+ * Returns: nothing. */
 void uimk2_zlist_redraw(uimk2_zlist *z, int attempt) {
     if (attempt < 0) {
         attempt = 0;
@@ -318,11 +402,23 @@ void uimk2_zlist_redraw(uimk2_zlist *z, int attempt) {
     compare_swap_ping(z);
 }
 
+/* uimk2_zlist_set_clock -- Uimk2 zlist set clock.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ *   sec: in, int32_t sec
+ *   tick: in, uint32_t tick
+ * Returns: nothing. */
 void uimk2_zlist_set_clock(uimk2_zlist *z, int32_t sec, uint32_t tick) {
     z->clock_sec = sec;
     z->clock_tick = tick;
 }
 
+/* exterior_has -- Exterior has.
+ * Arguments:
+ *   s: in, const uimk2_shape *s
+ *   x: in, int x
+ *   y: in, int y
+ * Returns: bool. */
 static bool exterior_has(const uimk2_shape *s, int x, int y) {
     int32_t x0 = s->x;
     int32_t y0 = s->y;
@@ -334,7 +430,11 @@ static bool exterior_has(const uimk2_shape *s, int x, int y) {
 }
 
 /* Opacity percent: alpha/255 >= pct/100, i.e. alpha * 100 >= pct * 255.
- * pct 0 is off and accepts every sample. */
+ * pct 0 is off and accepts every sample.
+ * Arguments:
+ *   alpha: in, uint8_t alpha
+ *   pct: in, unsigned pct
+ * Returns: bool. */
 static bool alpha_ok(uint8_t alpha, unsigned pct) {
     if (pct == 0u) {
         return true;
@@ -342,6 +442,12 @@ static bool alpha_ok(uint8_t alpha, unsigned pct) {
     return (unsigned)alpha * 100u >= pct * 255u;
 }
 
+/* shape_alpha -- Shape alpha.
+ * Arguments:
+ *   s: in, const uimk2_shape *s
+ *   x: in, int x
+ *   y: in, int y
+ * Returns: uint8_t. */
 static uint8_t shape_alpha(const uimk2_shape *s, int x, int y) {
     uint32_t off;
     int32_t lx;
@@ -386,6 +492,13 @@ static uint8_t shape_alpha(const uimk2_shape *s, int x, int y) {
     }
 }
 
+/* uimk2_zlist_hit_test_pct -- Uimk2 zlist hit test pct.
+ * Arguments:
+ *   z: in, const uimk2_zlist *z
+ *   x: in, int x
+ *   y: in, int y
+ *   pct: in, unsigned pct
+ * Returns: int. */
 int uimk2_zlist_hit_test_pct(const uimk2_zlist *z, int x, int y, unsigned pct) {
     uint16_t i;
     if (z == NULL) {
@@ -407,10 +520,21 @@ int uimk2_zlist_hit_test_pct(const uimk2_zlist *z, int x, int y, unsigned pct) {
     return -1;
 }
 
+/* uimk2_zlist_hit_test -- Uimk2 zlist hit test.
+ * Arguments:
+ *   z: in, const uimk2_zlist *z
+ *   x: in, int x
+ *   y: in, int y
+ * Returns: int. */
 int uimk2_zlist_hit_test(const uimk2_zlist *z, int x, int y) {
     return uimk2_zlist_hit_test_pct(z, x, y, HIT_OPAQUE_PCT);
 }
 
+/* uimk2_zlist_row_dirty -- Uimk2 zlist row dirty.
+ * Arguments:
+ *   z: in, const uimk2_zlist *z
+ *   y: in, uint16_t y
+ * Returns: bool. */
 bool uimk2_zlist_row_dirty(const uimk2_zlist *z, uint16_t y) {
     uint8_t bit;
     if (y >= (uint16_t)PANEL_H) {
@@ -420,6 +544,12 @@ bool uimk2_zlist_row_dirty(const uimk2_zlist *z, uint16_t y) {
     return (z->row_dirty[y / 8u] & bit) != 0;
 }
 
+/* copy_shape -- Copy shape.
+ * Arguments:
+ *   s: inout, uimk2_shape *s
+ *   d: in, const uimk2_shape_desc *d
+ *   n: in, uint16_t n
+ * Returns: bool. */
 static bool copy_shape(uimk2_shape *s, const uimk2_shape_desc *d, uint16_t n) {
     uint16_t c;
     if (d->nchildren > (uint16_t)UIMK2_SHAPE_MAX_CHILDREN) {
@@ -455,7 +585,13 @@ static bool copy_shape(uimk2_shape *s, const uimk2_shape_desc *d, uint16_t n) {
     return true;
 }
 
-/* False when a child edge closes a cycle. */
+/* False when a child edge closes a cycle.
+ * Arguments:
+ *   sh: in, const uimk2_shape *sh
+ *   n: in, uint16_t n
+ *   idx: in, uint16_t idx
+ *   on_path: inout, uint8_t *on_path
+ * Returns: bool. */
 static bool walk_ok(const uimk2_shape *sh, uint16_t n, uint16_t idx,
                     uint8_t *on_path) {
     uint16_t c;
@@ -472,6 +608,11 @@ static bool walk_ok(const uimk2_shape *sh, uint16_t n, uint16_t idx,
     return true;
 }
 
+/* forest_ok -- Forest ok.
+ * Arguments:
+ *   sh: in, const uimk2_shape *sh
+ *   n: in, uint16_t n
+ * Returns: bool. */
 static bool forest_ok(const uimk2_shape *sh, uint16_t n) {
     uint16_t i;
     uint8_t on_path[UIMK2_ZLIST_MAX];
@@ -484,6 +625,10 @@ static bool forest_ok(const uimk2_shape *sh, uint16_t n) {
     return true;
 }
 
+/* collect_roots -- Collect roots.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ * Returns: nothing. */
 static void collect_roots(uimk2_zlist *z) {
     uint8_t is_child[UIMK2_ZLIST_MAX];
     uint16_t i, c;
@@ -501,11 +646,26 @@ static void collect_roots(uimk2_zlist *z) {
     }
 }
 
+/* fail_build -- Fail build.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ * Returns: bool. */
 static bool fail_build(uimk2_zlist *z) {
     memset(z, 0, sizeof *z);
     return false;
 }
 
+/* uimk2_zlist_build -- Uimk2 zlist build.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ *   desc: in, const uimk2_shape_desc *desc
+ *   n: in, uint16_t n
+ *   curr: inout, uint8_t *curr
+ *   next: inout, uint8_t *next
+ *   ring: inout, uimk2_ring *ring
+ *   ping_a: in, uimk2_zlist_ping_fn ping_a
+ *   ping_ctx: inout, void *ping_ctx
+ * Returns: bool. */
 bool uimk2_zlist_build(uimk2_zlist *z, const uimk2_shape_desc *desc, uint16_t n,
                        uint8_t *curr, uint8_t *next, uimk2_ring *ring,
                        uimk2_zlist_ping_fn ping_a, void *ping_ctx) {

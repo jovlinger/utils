@@ -43,6 +43,11 @@ static bool gReady = false;
 /* Sole panel-sized pixmap; also FOLLOW_BASE.px in the zlist. */
 static uint8_t *gBg = nullptr;
 
+/* alloc_px -- Alloc px.
+ * Arguments:
+ *   w: in, int w
+ *   h: in, int h
+ * Returns: uint8_t *. */
 static uint8_t *alloc_px(int w, int h) {
   size_t bytes;
   uint8_t *p;
@@ -64,13 +69,22 @@ static uint8_t *alloc_px(int w, int h) {
   return p;
 }
 
+/* free_px -- Free px.
+ * Arguments:
+ *   p: inout, uint8_t *p
+ * Returns: nothing. */
 static void free_px(uint8_t *p) {
   if (p != nullptr) {
     free(p);
   }
 }
 
-/* Grow or shrink the text map for index. Keeps exterior gW/gH unchanged. */
+/* Grow or shrink the text map for index. Keeps exterior gW/gH unchanged.
+ * Arguments:
+ *   index: in, int index
+ *   pw: in, int pw
+ *   ph: in, int ph
+ * Returns: bool. */
 static bool ensure_map(int index, int pw, int ph) {
   if (pw < 1) {
     pw = 1;
@@ -91,6 +105,16 @@ static bool ensure_map(int index, int pw, int ph) {
   return gPx[index] != nullptr;
 }
 
+/* fill_px -- Fill px.
+ * Arguments:
+ *   dst: inout, uint8_t *dst
+ *   w: in, int w
+ *   h: in, int h
+ *   r: in, uint8_t r
+ *   g: in, uint8_t g
+ *   b: in, uint8_t b
+ *   a: in, uint8_t a
+ * Returns: nothing. */
 static void fill_px(uint8_t *dst, int w, int h, uint8_t r, uint8_t g, uint8_t b,
                     uint8_t a) {
   const int n = w * h;
@@ -103,6 +127,14 @@ static void fill_px(uint8_t *dst, int w, int h, uint8_t r, uint8_t g, uint8_t b,
   }
 }
 
+/* blend_ink -- Blend ink.
+ * Arguments:
+ *   dst: inout, uint8_t *dst
+ *   r: in, uint8_t r
+ *   g: in, uint8_t g
+ *   b: in, uint8_t b
+ *   alpha: in, int alpha
+ * Returns: nothing. */
 static void blend_ink(uint8_t *dst, uint8_t r, uint8_t g, uint8_t b, int alpha) {
   int inv;
   if (alpha <= 0) {
@@ -122,6 +154,21 @@ static void blend_ink(uint8_t *dst, uint8_t r, uint8_t g, uint8_t b, int alpha) 
   dst[3] = 255;
 }
 
+/* blit_glyph -- Blit glyph.
+ * Arguments:
+ *   dst: inout, uint8_t *dst
+ *   dw: in, int dw
+ *   dh: in, int dh
+ *   ox: in, int ox
+ *   oy: in, int oy
+ *   gw: in, int gw
+ *   gh: in, int gh
+ *   rgba: in, const uint8_t *rgba
+ *   r: in, uint8_t r
+ *   g: in, uint8_t g
+ *   b: in, uint8_t b
+ *   scale: in, int scale
+ * Returns: nothing. */
 static void blit_glyph(uint8_t *dst, int dw, int dh, int ox, int oy, int gw,
                        int gh, const uint8_t *rgba, uint8_t r, uint8_t g,
                        uint8_t b, int scale) {
@@ -146,6 +193,19 @@ static void blit_glyph(uint8_t *dst, int dw, int dh, int ox, int oy, int gw,
   }
 }
 
+/* blit_line -- Blit line.
+ * Arguments:
+ *   dst: inout, uint8_t *dst
+ *   dw: in, int dw
+ *   dh: in, int dh
+ *   ox: in, int ox
+ *   oy: in, int oy
+ *   text: in, const char *text
+ *   r: in, uint8_t r
+ *   g: in, uint8_t g
+ *   b: in, uint8_t b
+ *   scale: in, int scale
+ * Returns: nothing. */
 static void blit_line(uint8_t *dst, int dw, int dh, int ox, int oy,
                       const char *text, uint8_t r, uint8_t g, uint8_t b,
                       int scale) {
@@ -176,7 +236,12 @@ static void blit_line(uint8_t *dst, int dw, int dh, int ox, int oy,
   }
 }
 
-/* Full L2R ink width (clamped only by kContentMax). */
+/* Full L2R ink width (clamped only by kContentMax).
+ * Arguments:
+ *   text: in, const char *text
+ *   w: inout, int *w
+ *   h: inout, int *h
+ * Returns: nothing. */
 static void measure_content(const char *text, int *w, int *h) {
   int tw = 0;
   int th = 0;
@@ -191,6 +256,12 @@ static void measure_content(const char *text, int *w, int *h) {
   *h = th;
 }
 
+/* measure -- Measure.
+ * Arguments:
+ *   text: in, const char *text
+ *   w: inout, int *w
+ *   h: inout, int *h
+ * Returns: nothing. */
 static void measure(const char *text, int *w, int *h) {
   measure_content(text, w, h);
   if (*w > kViewW) {
@@ -198,6 +269,12 @@ static void measure(const char *text, int *w, int *h) {
   }
 }
 
+/* copy_cap -- Copy cap.
+ * Arguments:
+ *   dst: inout, char *dst
+ *   dst_len: in, size_t dst_len
+ *   src: in, const char *src
+ * Returns: nothing. */
 static void copy_cap(char *dst, size_t dst_len, const char *src) {
   size_t i = 0;
   if (dst_len == 0) {
@@ -214,6 +291,12 @@ static void copy_cap(char *dst, size_t dst_len, const char *src) {
   dst[i] = '\0';
 }
 
+/* follow_glass_set_track -- Follow glass set track.
+ * Arguments:
+ *   artist: in, const char *artist
+ *   album: in, const char *album
+ *   title: in, const char *title
+ * Returns: nothing. */
 void follow_glass_set_track(const char *artist, const char *album,
                             const char *title) {
   copy_cap(gArtist, sizeof gArtist, artist);
@@ -222,9 +305,21 @@ void follow_glass_set_track(const char *artist, const char *album,
   gRewindOrigins = true;
 }
 
+/* clear_desc -- Clear desc.
+ * Arguments:
+ *   d: inout, uimk2_shape_desc *d
+ * Returns: nothing. */
 static void clear_desc(uimk2_shape_desc *d) { memset(d, 0, sizeof *d); }
 
-/* Exterior is the viewport; pw/ph describe the full-width text map. */
+/* Exterior is the viewport; pw/ph describe the full-width text map.
+ * Arguments:
+ *   d: inout, uimk2_shape_desc *d
+ *   index: in, int index
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ * Returns: nothing. */
 static void place_line(uimk2_shape_desc *d, int index, int x, int y, int w,
                        int h) {
   clear_desc(d);
@@ -241,7 +336,14 @@ static void place_line(uimk2_shape_desc *d, int index, int x, int y, int w,
 /* Paint full-width L2R into the text map. Update selector:
  * CLOCKTEXT stays CLOCKTEXT (string comes from the update switch);
  * otherwise SCROLL when the map is wider than the viewport, else FIXED.
- * Scrolling maps append three spaces so the wrap seam has a gap. */
+ * Scrolling maps append three spaces so the wrap seam has a gap.
+ * Arguments:
+ *   index: in, int index
+ *   text: in, const char *text
+ *   r: in, uint8_t r
+ *   g: in, uint8_t g
+ *   b: in, uint8_t b
+ * Returns: nothing. */
 static void paint_text_map(int index, const char *text, uint8_t r, uint8_t g,
                            uint8_t b) {
   char padded[160];
@@ -302,6 +404,15 @@ static void paint_text_map(int index, const char *text, uint8_t r, uint8_t g,
   }
 }
 
+/* follow_glass_build -- Follow glass build.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ *   curr: inout, uint8_t *curr
+ *   next: inout, uint8_t *next
+ *   ring: inout, uimk2_ring *ring
+ *   ping: in, uimk2_zlist_ping_fn ping
+ *   ctx: inout, void *ctx
+ * Returns: bool. */
 bool follow_glass_build(uimk2_zlist *z, uint8_t *curr, uint8_t *next,
                         uimk2_ring *ring, uimk2_zlist_ping_fn ping, void *ctx) {
   uimk2_shape_desc desc[FOLLOW_COUNT];
@@ -440,6 +551,18 @@ bool follow_glass_build(uimk2_zlist *z, uint8_t *curr, uint8_t *next,
   return true;
 }
 
+/* paint_digits -- Paint digits.
+ * Arguments:
+ *   dst: inout, uint8_t *dst
+ *   w: in, int w
+ *   h: in, int h
+ *   value: in, int value
+ *   r: in, uint8_t r
+ *   g: in, uint8_t g
+ *   b: in, uint8_t b
+ *   scale: in, int scale
+ *   clear: in, bool clear
+ * Returns: nothing. */
 static void paint_digits(uint8_t *dst, int w, int h, int value, uint8_t r,
                          uint8_t g, uint8_t b, int scale, bool clear) {
   char text[8];
@@ -460,6 +583,13 @@ static void paint_digits(uint8_t *dst, int w, int h, int value, uint8_t r,
   blit_line(dst, w, h, 0, 0, text, r, g, b, scale);
 }
 
+/* follow_glass_raster -- Follow glass raster.
+ * Arguments:
+ *   polled: in, int polled
+ *   desired: in, int desired
+ *   playing: in, bool playing
+ *   desired_on: in, bool desired_on
+ * Returns: nothing. */
 void follow_glass_raster(int polled, int desired, bool playing,
                          bool desired_on) {
   const char *label = playing ? "stop" : "play";
@@ -509,8 +639,14 @@ void follow_glass_raster(int polled, int desired, bool playing,
             ox, oy, label, 0, 0, 0, 255);
 }
 
+/* follow_glass_bg_rgba -- Follow glass bg rgba.
+ * Arguments: none.
+ * Returns: uint8_t *. */
 uint8_t *follow_glass_bg_rgba(void) { return gBg; }
 
+/* follow_glass_bg_mark_dirty -- Follow glass bg mark dirty.
+ * Arguments: none.
+ * Returns: nothing. */
 void follow_glass_bg_mark_dirty(void) {
   if (gZ == nullptr || FOLLOW_BASE >= (int)gZ->n) {
     return;

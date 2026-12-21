@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from typing import ClassVar, List, Optional, Sequence, Tuple
 
 from .shape import (
+    register_shape_class,
     TA_SD_SLOTS,
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_XY,
@@ -114,7 +115,7 @@ class XYShape(XYShapeBase):
 from .emitters_c import install_xy  # noqa: E402
 
 install_xy(XYShape)
-XYShape.register(XYShape)
+register_shape_class(XYShape)
 
 
 # Target paint assembly: 2a local bake, 2b XY screen, then clear dirty.

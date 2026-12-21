@@ -22,10 +22,21 @@ typedef struct ta_net_mpd {
     ta_session_id_t session_id;
 } ta_net_mpd_t;
 
+/* ta_net_mpd_reset -- Ta net mpd reset.
+ * Arguments:
+ *   m: inout, ta_net_mpd_t *m
+ * Returns: nothing. */
 void ta_net_mpd_reset(ta_net_mpd_t *m);
-/* Handle Net events for MPD dialect. */
+/* Handle Net events for MPD dialect.
+ * Arguments:
+ *   m: inout, ta_net_mpd_t *m
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_net_mpd_handle(ta_net_mpd_t *m, const ta_event_envelope_t *env);
-/* Fake host tick: complete pending poll/albumart with reply_to. */
+/* Fake host tick: complete pending poll/albumart with reply_to.
+ * Arguments:
+ *   m: inout, ta_net_mpd_t *m
+ * Returns: int. */
 int ta_net_mpd_tick(ta_net_mpd_t *m);
 
 #endif

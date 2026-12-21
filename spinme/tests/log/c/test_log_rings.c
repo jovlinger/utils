@@ -17,12 +17,21 @@ static int checks;
         }                                                                      \
     } while (0)
 
+/* fill11 -- Fill a fixed-length test message.
+ * Arguments:
+ *   dst: out, char *dst
+ *   tag: in, char tag
+ *   nibble: in, char nibble
+ * Returns: nothing. */
 static void fill11(char *dst, char tag, char nibble) {
     memcpy(dst, "X-message-X", 12);
     dst[0] = tag;
     dst[10] = nibble;
 }
 
+/* test_levels -- Test levels.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_levels(void) {
     ta_log_rings_entry_t ent;
 
@@ -65,6 +74,9 @@ static void test_levels(void) {
     CHECK(ta_log_rings_count(TA_LOG_RING_ERROR) == 1u);
 }
 
+/* test_repeat -- Test repeat.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_repeat(void) {
     ta_log_rings_entry_t ent;
     ta_log_rings_iter_t it;
@@ -106,6 +118,9 @@ static void test_repeat(void) {
     ta_log_rings_iter_end(&it);
 }
 
+/* test_overrun_drop_head -- Test overrun drop head.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_overrun_drop_head(void) {
     ta_log_rings_entry_t ent;
     uint32_t nb;
@@ -150,6 +165,9 @@ static void test_overrun_drop_head(void) {
     CHECK(ta_log_rings_count(TA_LOG_RING_WARN) == 1u);
 }
 
+/* test_overrun_drops_until_fit -- Test overrun drops until fit.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_overrun_drops_until_fit(void) {
     ta_log_rings_entry_t ent;
     uint32_t small;
@@ -174,6 +192,9 @@ static void test_overrun_drops_until_fit(void) {
     CHECK(strcmp(ent.text, TA_LOG_RINGS_OVERRUN_TEXT) == 0);
 }
 
+/* test_overrun_keeps_other_rings -- Test overrun keeps other rings.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_overrun_keeps_other_rings(void) {
     ta_log_rings_entry_t ent;
     uint32_t nb;
@@ -203,6 +224,9 @@ static void test_overrun_keeps_other_rings(void) {
     CHECK(ta_log_rings_count(TA_LOG_RING_WARN) == 1u);
 }
 
+/* test_warn_ring_overrun -- Test warn ring overrun.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_warn_ring_overrun(void) {
     ta_log_rings_entry_t ent;
     uint32_t nb;
@@ -227,6 +251,9 @@ static void test_warn_ring_overrun(void) {
     CHECK(ent.time_ms == 3u);
 }
 
+/* test_overrun_stress -- Test overrun stress.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_overrun_stress(void) {
     ta_log_rings_entry_t ent;
     uint32_t nb;
@@ -254,6 +281,9 @@ static void test_overrun_stress(void) {
     CHECK(ent.repeat == 26u);
 }
 
+/* test_merge_order -- Test merge order.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_merge_order(void) {
     ta_log_rings_entry_t ent;
     ta_log_rings_iter_t it;
@@ -313,6 +343,9 @@ static void test_merge_order(void) {
     ta_log_rings_iter_end(&it);
 }
 
+/* test_caps -- Test caps.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_caps(void) {
     ta_log_rings_entry_t ent;
 
@@ -345,6 +378,9 @@ static void test_caps(void) {
     CHECK(ta_log_rings_node_bytes(TA_LOG_RINGS_TEXT_MAX + 1u) == 0u);
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     test_levels();
     test_repeat();

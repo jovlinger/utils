@@ -33,6 +33,9 @@ typedef struct {
 static ta_mpd_state_t g_mpd;
 static ta_controller_stats_t g_sonos;
 
+/* ta_mpd_reset -- Ta mpd reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_mpd_reset(void) {
     memset(&g_mpd, 0, sizeof(g_mpd));
     g_mpd.volume = TA_MPD_VOL_DEFAULT;
@@ -41,15 +44,23 @@ void ta_mpd_reset(void) {
     g_mpd.playing_polled = TA_NET_STATUS_UNKNOWN;
 }
 
+/* ta_mpd_polled -- Ta mpd polled.
+ * Arguments: none.
+ * Returns: int. */
 int ta_mpd_polled(void) {
     return g_mpd.polled == TA_NET_STATUS_UNKNOWN ? -1 : (int)g_mpd.polled;
 }
 
+/* ta_mpd_playing -- Ta mpd playing.
+ * Arguments: none.
+ * Returns: int. */
 int ta_mpd_playing(void) {
     return g_mpd.playing == TA_NET_STATUS_UNKNOWN ? -1 : (int)g_mpd.playing;
 }
 
-/* Chrome follows the model: DRAW_UPDATE status (Draw absent = unit test). */
+/* Chrome follows the model: DRAW_UPDATE status (Draw absent = unit test).
+ * Arguments: none.
+ * Returns: nothing. */
 static void mpd_post_status(void) {
     if (ta_draw_post_status(g_mpd.polled, (uint8_t)g_mpd.volume, g_mpd.playing,
                             g_mpd.playing_polled, g_mpd.session,
@@ -58,30 +69,55 @@ static void mpd_post_status(void) {
     }
 }
 
+/* ta_sonos_reset -- Ta sonos reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_sonos_reset(void) {
     memset(&g_sonos, 0, sizeof(g_sonos));
 }
 
+/* ta_mpd_stats -- Ta mpd stats.
+ * Arguments: none.
+ * Returns: const ta_controller_stats_t *. */
 const ta_controller_stats_t *ta_mpd_stats(void) {
     return &g_mpd.st;
 }
 
+/* ta_sonos_stats -- Ta sonos stats.
+ * Arguments: none.
+ * Returns: const ta_controller_stats_t *. */
 const ta_controller_stats_t *ta_sonos_stats(void) {
     return &g_sonos;
 }
 
+/* ta_mpd_volume -- Ta mpd volume.
+ * Arguments: none.
+ * Returns: int. */
 int ta_mpd_volume(void) {
     return g_mpd.volume;
 }
 
+/* ta_mpd_set_inflight -- Ta mpd set inflight.
+ * Arguments: none.
+ * Returns: int. */
 int ta_mpd_set_inflight(void) {
     return g_mpd.set_inflight;
 }
 
+/* ta_mpd_poll_inflight -- Ta mpd poll inflight.
+ * Arguments: none.
+ * Returns: int. */
 int ta_mpd_poll_inflight(void) {
     return g_mpd.poll_inflight;
 }
 
+/* origin_reply -- Origin reply.
+ * Arguments:
+ *   st: inout, ta_controller_stats_t *st
+ *   o: in, const ta_origin_t *o
+ *   fallback_type: in, ta_event_type_t fallback_type
+ *   src: in, const char *src
+ * Returns: nothing. */
 static void origin_reply(ta_controller_stats_t *st, const ta_origin_t *o,
                          ta_event_type_t fallback_type, const char *src) {
     ta_event_envelope_t reply;
@@ -98,6 +134,13 @@ static void origin_reply(ta_controller_stats_t *st, const ta_origin_t *o,
     }
 }
 
+/* origin_from_reply -- Origin from reply.
+ * Arguments:
+ *   o: inout, ta_origin_t *o
+ *   reply_to: in, const char *reply_to
+ *   reply_type: in, ta_event_type_t reply_type
+ *   session: in, ta_session_id_t session
+ * Returns: nothing. */
 static void origin_from_reply(ta_origin_t *o, const char *reply_to,
                               ta_event_type_t reply_type,
                               ta_session_id_t session) {
@@ -109,6 +152,12 @@ static void origin_from_reply(ta_origin_t *o, const char *reply_to,
     o->session_id = session;
 }
 
+/* maybe_reply_toggle -- Maybe reply toggle.
+ * Arguments:
+ *   st: inout, ta_controller_stats_t *st
+ *   env: in, const ta_event_envelope_t *env
+ *   src: in, const char *src
+ * Returns: nothing. */
 static void maybe_reply_toggle(ta_controller_stats_t *st,
                                const ta_event_envelope_t *env, const char *src) {
     ta_origin_t o;
@@ -118,6 +167,12 @@ static void maybe_reply_toggle(ta_controller_stats_t *st,
     origin_reply(st, &o, TA_EV_CTRL_TOGGLE, src);
 }
 
+/* maybe_reply_active -- Maybe reply active.
+ * Arguments:
+ *   st: inout, ta_controller_stats_t *st
+ *   env: in, const ta_event_envelope_t *env
+ *   src: in, const char *src
+ * Returns: nothing. */
 static void maybe_reply_active(ta_controller_stats_t *st,
                                const ta_event_envelope_t *env, const char *src) {
     ta_origin_t o;
@@ -127,6 +182,12 @@ static void maybe_reply_active(ta_controller_stats_t *st,
     origin_reply(st, &o, TA_EV_CTRL_SET_ACTIVE, src);
 }
 
+/* maybe_reply_volume -- Maybe reply volume.
+ * Arguments:
+ *   st: inout, ta_controller_stats_t *st
+ *   env: in, const ta_event_envelope_t *env
+ *   src: in, const char *src
+ * Returns: nothing. */
 static void maybe_reply_volume(ta_controller_stats_t *st,
                                const ta_event_envelope_t *env, const char *src) {
     ta_origin_t o;
@@ -136,7 +197,10 @@ static void maybe_reply_volume(ta_controller_stats_t *st,
     origin_reply(st, &o, TA_EV_CTRL_VOLUME, src);
 }
 
-/* ---- MPDController ---------------------------------------------------- */
+/* ---- MPDController ----------------------------------------------------
+ * Arguments:
+ *   v: in, int v
+ * Returns: int. */
 
 static int clamp_vol(int v) {
     if (v < 0) {
@@ -150,7 +214,12 @@ static int clamp_vol(int v) {
 
 /* Post NET_SET with reply_to=MPDController; mark in flight. Note that Net
  * may complete synchronously (host stub), so in-flight is set BEFORE post
- * and the DONE handler clears it. */
+ * and the DONE handler clears it.
+ * Arguments:
+ *   op: in, uint8_t op
+ *   volume: in, ta_volume_t volume
+ *   origin: in, const ta_origin_t *origin
+ * Returns: int. */
 static int mpd_post_set(uint8_t op, ta_volume_t volume,
                         const ta_origin_t *origin) {
     ta_event_envelope_t out;
@@ -171,15 +240,26 @@ static int mpd_post_set(uint8_t op, ta_volume_t volume,
     return 0;
 }
 
+/* mpd_post_toggle -- Mpd post toggle.
+ * Arguments:
+ *   origin: in, const ta_origin_t *origin
+ * Returns: int. */
 static int mpd_post_toggle(const ta_origin_t *origin) {
     return mpd_post_set((uint8_t)TA_NET_SET_OP_TOGGLE, 0, origin);
 }
 
+/* mpd_post_volume -- Mpd post volume.
+ * Arguments:
+ *   origin: in, const ta_origin_t *origin
+ * Returns: int. */
 static int mpd_post_volume(const ta_origin_t *origin) {
     return mpd_post_set((uint8_t)TA_NET_SET_OP_VOLUME, (ta_volume_t)g_mpd.volume,
                         origin);
 }
 
+/* mpd_post_poll -- Mpd post poll.
+ * Arguments: none.
+ * Returns: int. */
 static int mpd_post_poll(void) {
     ta_event_envelope_t out;
 
@@ -197,6 +277,9 @@ static int mpd_post_poll(void) {
     return 0;
 }
 
+/* mpd_flush_or_poll -- Mpd flush or poll.
+ * Arguments: none.
+ * Returns: nothing. */
 static void mpd_flush_or_poll(void) {
     ta_origin_t o = g_mpd.queued_origin;
 
@@ -217,6 +300,10 @@ static void mpd_flush_or_poll(void) {
     }
 }
 
+/* mpd_handle -- Mpd handle.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int mpd_handle(const ta_event_envelope_t *env) {
     ta_controller_stats_t *st = &g_mpd.st;
     ta_event_envelope_t out;
@@ -355,7 +442,10 @@ static int mpd_handle(const ta_event_envelope_t *env) {
     }
 }
 
-/* ---- SonosController (stub: counts + echo) ----------------------------- */
+/* ---- SonosController (stub: counts + echo) -----------------------------
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 
 static int sonos_handle(const ta_event_envelope_t *env) {
     ta_controller_stats_t *st = &g_sonos;
@@ -399,18 +489,32 @@ static int sonos_handle(const ta_event_envelope_t *env) {
     }
 }
 
+/* ta_mpd_enqueue -- Ta mpd enqueue.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_mpd_enqueue(const ta_event_envelope_t *env) {
     return mpd_handle(env);
 }
 
+/* ta_sonos_enqueue -- Ta sonos enqueue.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_sonos_enqueue(const ta_event_envelope_t *env) {
     return sonos_handle(env);
 }
 
+/* ta_mpd_start -- Ta mpd start.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_mpd_start(void) {
     (void)ta_registry_register(TA_MPD_NAME, ta_mpd_enqueue);
 }
 
+/* ta_sonos_start -- Ta sonos start.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_sonos_start(void) {
     (void)ta_registry_register(TA_SONOS_NAME, ta_sonos_enqueue);
 }

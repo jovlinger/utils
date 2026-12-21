@@ -5,12 +5,23 @@
 
 #include <string.h>
 
+/* rect_contains -- Rect contains.
+ * Arguments:
+ *   outer: in, const ta_rect_t *outer
+ *   inner: in, const ta_rect_t *inner
+ * Returns: int. */
 static int rect_contains(const ta_rect_t *outer, const ta_rect_t *inner) {
     return inner->x >= outer->x && inner->y >= outer->y &&
            inner->x + inner->w <= outer->x + outer->w &&
            inner->y + inner->h <= outer->y + outer->h;
 }
 
+/* fully_covered -- Fully covered.
+ * Arguments:
+ *   covered: in, const ta_rect_t *covered
+ *   n: in, size_t n
+ *   r: in, const ta_rect_t *r
+ * Returns: int. */
 static int fully_covered(const ta_rect_t *covered, size_t n,
                          const ta_rect_t *r) {
     size_t i;
@@ -23,6 +34,12 @@ static int fully_covered(const ta_rect_t *covered, size_t n,
     return 0;
 }
 
+/* ta_draw_phase2 -- Ta draw phase2.
+ * Arguments:
+ *   scene: inout, ta_draw_scene_t *scene
+ *   out: out, ta_phase2_push_t *out
+ *   out_cap: in, size_t out_cap
+ * Returns: int. */
 int ta_draw_phase2(ta_draw_scene_t *scene, ta_phase2_push_t *out,
                    size_t out_cap) {
     size_t i;

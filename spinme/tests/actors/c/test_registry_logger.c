@@ -22,16 +22,26 @@ static int checks;
 
 static int g_other_started;
 
+/* other_enqueue -- Other enqueue.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int other_enqueue(const ta_event_envelope_t *env) {
     (void)env;
     return 0;
 }
 
+/* start_other -- Start other.
+ * Arguments: none.
+ * Returns: nothing. */
 static void start_other(void) {
     g_other_started = 1;
     CHECK(ta_registry_register("Other", other_enqueue) == 0);
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     const ta_log_stats_t *st;
 

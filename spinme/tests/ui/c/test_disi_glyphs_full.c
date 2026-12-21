@@ -60,10 +60,23 @@ static const ta_pack66_t kBaseInk = /* opaque mid so AA fringes are visible */
     ((ta_pack66_t)0x10) | ((ta_pack66_t)0x18 << 8) | ((ta_pack66_t)0x20 << 16) |
     ((ta_pack66_t)3u << TA_PACK66_A2_SHIFT);
 
+/* fake_alloc -- Fake alloc.
+ * Arguments:
+ *   count: in, size_t count
+ * Returns: ta_pack66_t *. */
 static ta_pack66_t *fake_alloc(size_t count) {
     return (ta_pack66_t *)calloc(count, sizeof(ta_pack66_t));
 }
 
+/* fake_push -- Fake push.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   px: in, const ta_pack66_t *px
+ *   stride_px: in, int stride_px
+ * Returns: nothing. */
 static void fake_push(int x, int y, int w, int h, const ta_pack66_t *px,
                       int stride_px) {
     ta_pack66_blit_fb(g_fb, PANEL, PANEL, x, y, w, h, px, stride_px);
@@ -72,6 +85,10 @@ static void fake_push(int x, int y, int w, int h, const ta_pack66_t *px,
 static const ta_glass_backend_t k_be = {fake_alloc, fake_push, NULL, NULL,
                                         NULL};
 
+/* mkdir_p -- Mkdir p.
+ * Arguments:
+ *   path: in, const char *path
+ * Returns: int. */
 static int mkdir_p(const char *path) {
     char tmp[256];
     size_t len;
@@ -96,17 +113,24 @@ static int mkdir_p(const char *path) {
     return 0;
 }
 
+/* glyph_ink -- Glyph ink.
+ * Arguments:
+ *   gpx: in, ta_pack66_t gpx
+ * Returns: int. */
 static int glyph_ink(ta_pack66_t gpx) {
     uint8_t a = (uint8_t)((gpx >> TA_PACK66_A2_SHIFT) & 3u);
 
     return gpx != TA_PACK66_TRANSPARENT && a != 0u;
 }
 
-/* Horizontal origin of char_index within an L2R (0 = first glyph). */
+/* Horizontal origin of char_index within an L2R (0 = first glyph).
+ * Arguments:
+ *   l2r: in, const ta_shape_l2r_t *l2r
+ *   char_index: in, int char_index
+ * Returns: int. */
 static int l2r_char_ox(const ta_shape_l2r_t *l2r, int char_index) {
     size_t wi = 0;
-    unsigned tmp[8];
-    int ox = 0;
+        int ox = 0;
     int seen = 0;
     size_t item = 0;
 
@@ -114,23 +138,23 @@ static int l2r_char_ox(const ta_shape_l2r_t *l2r, int char_index) {
         return -1;
     }
     for (;;) {
-        size_t got = ta_shapepack_decode_word(l2r->pack[wi], tmp, 8);
+        size_t got = ta_count_shapepack_word_slots(l2r->pack[wi]);
         size_t i;
 
-        if (got == 0) {
+        if (ta_check_shapepack_word_empty(l2r->pack[wi])) {
             break;
         }
         for (i = 0; i < got; i++) {
             ta_shape_bitmap_t *ch;
             int kern = 0;
 
-            if (tmp[i] == 0) {
+            if (ta_get_shapepack_word_index(l2r->pack[wi], (unsigned)i) == 0) {
                 continue;
             }
             if (seen == char_index) {
                 return ox;
             }
-            ch = ta_shape_table_get(tmp[i]);
+            ch = ta_shape_table_get(ta_get_shapepack_word_index(l2r->pack[wi], (unsigned)i));
             if (ch == NULL || ch->tag != TA_SHAPE_TAG_BITMAP) {
                 return -1;
             }
@@ -147,11 +171,14 @@ static int l2r_char_ox(const ta_shape_l2r_t *l2r, int char_index) {
     return -1;
 }
 
-/* Panel y of T2B child item_index top (0 = first). */
+/* Panel y of T2B child item_index top (0 = first).
+ * Arguments:
+ *   t2b: in, const ta_shape_t2b_t *t2b
+ *   item_index: in, int item_index
+ * Returns: int. */
 static int t2b_child_oy(const ta_shape_t2b_t *t2b, int item_index) {
     size_t wi = 0;
-    unsigned tmp[8];
-    int oy = 0;
+        int oy = 0;
     int seen = 0;
     size_t item = 0;
 
@@ -159,10 +186,10 @@ static int t2b_child_oy(const ta_shape_t2b_t *t2b, int item_index) {
         return -1;
     }
     for (;;) {
-        size_t got = ta_shapepack_decode_word(t2b->pack[wi], tmp, 8);
+        size_t got = ta_count_shapepack_word_slots(t2b->pack[wi]);
         size_t i;
 
-        if (got == 0) {
+        if (ta_check_shapepack_word_empty(t2b->pack[wi])) {
             break;
         }
         for (i = 0; i < got; i++) {
@@ -170,13 +197,13 @@ static int t2b_child_oy(const ta_shape_t2b_t *t2b, int item_index) {
             int kern = 0;
             int chh;
 
-            if (tmp[i] == 0) {
+            if (ta_get_shapepack_word_index(t2b->pack[wi], (unsigned)i) == 0) {
                 continue;
             }
             if (seen == item_index) {
                 return oy;
             }
-            ch = ta_shape_table_get(tmp[i]);
+            ch = ta_shape_table_get(ta_get_shapepack_word_index(t2b->pack[wi], (unsigned)i));
             if (ch == NULL) {
                 return -1;
             }
@@ -203,10 +230,21 @@ static int t2b_child_oy(const ta_shape_t2b_t *t2b, int item_index) {
 /* Max |dr|+|dg|+|db| on 6-bit channels between clipped top and unclipped bottom. */
 static const int kRgbTolSum = 8;
 
+/* rgb_abs -- Rgb abs.
+ * Arguments:
+ *   a: in, int a
+ *   b: in, int b
+ * Returns: int. */
 static int rgb_abs(int a, int b) {
     return a >= b ? a - b : b - a;
 }
 
+/* pack66_rgb_near -- Pack66 rgb near.
+ * Arguments:
+ *   a: in, ta_pack66_t a
+ *   b: in, ta_pack66_t b
+ *   tol_sum: in, int tol_sum
+ * Returns: int. */
 static int pack66_rgb_near(ta_pack66_t a, ta_pack66_t b, int tol_sum) {
     uint8_t ar;
     uint8_t ag;
@@ -231,7 +269,12 @@ static int pack66_rgb_near(ta_pack66_t a, ta_pack66_t b, int tol_sum) {
  * Prefer a column with a2==3 ink near both ends of the glyph span so AA
  * fringes do not dominate. Sample the first/last solid a3 rows (not the
  * outermost a1 fringe). Require FB top near FB bottom (clip => base vs ink).
- */
+
+ * Arguments:
+ *   glyph: in, const ta_shape_bitmap_t *glyph
+ *   ox: in, int ox
+ *   oy: in, int oy
+ * Returns: int. */
 static int s_top_matches_bottom(const ta_shape_bitmap_t *glyph, int ox, int oy) {
     uint16_t gx;
     int best_col = -1;
@@ -328,6 +371,9 @@ static int s_top_matches_bottom(const ta_shape_bitmap_t *glyph, int ox, int oy) 
     return 0;
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     ta_glass_cfg_t cfg;
     const ta_follow_chrome_t *chrome;

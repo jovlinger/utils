@@ -7,10 +7,16 @@
 static ta_actor_t g_actors[TA_BOOT_MAX];
 static int g_n;
 
+/* ta_boot_running_count -- Ta boot running count.
+ * Arguments: none.
+ * Returns: int. */
 int ta_boot_running_count(void) {
     return g_n;
 }
 
+/* ta_boot_from_kv -- Ta boot from kv.
+ * Arguments: none.
+ * Returns: int. */
 int ta_boot_from_kv(void) {
     size_t n;
     size_t i;
@@ -50,6 +56,9 @@ int ta_boot_from_kv(void) {
     return g_n;
 }
 
+/* ta_boot_exit_all -- Ta boot exit all.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_boot_exit_all(void) {
     while (g_n > 0) {
         g_n--;

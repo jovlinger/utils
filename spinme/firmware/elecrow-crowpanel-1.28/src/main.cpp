@@ -15,6 +15,9 @@
 
 static bool wifi_ok = false;
 
+/* ensure_wifi -- Ensure wifi.
+ * Arguments: none.
+ * Returns: bool. */
 static bool ensure_wifi(void) {
   if (WIFI_SSID[0] == '\0') {
     Serial.println("WIFI_SSID empty; set build_flags -DWIFI_SSID=... -DWIFI_PASS=...");
@@ -41,6 +44,10 @@ static bool ensure_wifi(void) {
   return true;
 }
 
+/* volumio_get -- Volumio get.
+ * Arguments:
+ *   path: in, const char *path
+ * Returns: nothing. */
 static void volumio_get(const char *path) {
   HTTPClient http;
   String url = String("http://") + VOLUMIO_HOST + path;
@@ -57,6 +64,9 @@ static void volumio_get(const char *path) {
   http.end();
 }
 
+/* setup -- Setup.
+ * Arguments: none.
+ * Returns: nothing. */
 void setup() {
   Serial.begin(115200);
   delay(200);
@@ -70,6 +80,9 @@ void setup() {
   }
 }
 
+/* loop -- Loop.
+ * Arguments: none.
+ * Returns: nothing. */
 void loop() {
   static int last_sw = HIGH;
   const int sw = digitalRead(PIN_ENC_SW);

@@ -81,6 +81,10 @@ static const integ_snap TWO_SNAP[] = {
     {11, "play"},
 };
 
+/* on_ping -- On ping.
+ * Arguments:
+ *   ctx: inout, void *ctx
+ * Returns: nothing. */
 static void on_ping(void *ctx) {
     integ_world *w = (integ_world *)ctx;
     w->pings++;
@@ -88,14 +92,29 @@ static void on_ping(void *ctx) {
     memset(w->z.row_dirty, 0, sizeof w->z.row_dirty);
 }
 
+/* sel_at -- Sel at.
+ * Arguments:
+ *   r: in, const uimk2_ring *r
+ *   i: in, uint32_t i
+ * Returns: uimk2_event_sel. */
 static uimk2_event_sel sel_at(const uimk2_ring *r, uint32_t i) {
     return (uimk2_event_sel)r->slot[(r->head + i) % QUEUE_DEPTH].selector;
 }
 
+/* vol_at -- Vol at.
+ * Arguments:
+ *   r: in, const uimk2_ring *r
+ *   i: in, uint32_t i
+ * Returns: int. */
 static int vol_at(const uimk2_ring *r, uint32_t i) {
     return r->slot[(r->head + i) % QUEUE_DEPTH].u.volume.new_val;
 }
 
+/* ring_has -- Ring has.
+ * Arguments:
+ *   r: in, const uimk2_ring *r
+ *   sel: in, uimk2_event_sel sel
+ * Returns: int. */
 static int ring_has(const uimk2_ring *r, uimk2_event_sel sel) {
     uint32_t i;
     for (i = 0; i < r->len; i++) {
@@ -106,6 +125,10 @@ static int ring_has(const uimk2_ring *r, uimk2_event_sel sel) {
     return 0;
 }
 
+/* once_n -- Once n.
+ * Arguments:
+ *   h: in, const uimk2_host *h
+ * Returns: uint32_t. */
 static uint32_t once_n(const uimk2_host *h) {
     uint32_t i;
     for (i = 0; i < UIMK2_HOST_ONCE; i++) {
@@ -116,6 +139,11 @@ static uint32_t once_n(const uimk2_host *h) {
     return UIMK2_HOST_ONCE;
 }
 
+/* record_cmd -- Record cmd.
+ * Arguments:
+ *   p: inout, integ_player *p
+ *   text: in, const char *text
+ * Returns: nothing. */
 static void record_cmd(integ_player *p, const char *text) {
     if (p->ncmd >= INTEG_CMD_MAX) {
         return;
@@ -124,6 +152,12 @@ static void record_cmd(integ_player *p, const char *text) {
     p->ncmd++;
 }
 
+/* apply_snap -- Apply snap.
+ * Arguments:
+ *   p: inout, integ_player *p
+ *   snaps: in, const integ_snap *snaps
+ *   n: in, int n
+ * Returns: nothing. */
 static void apply_snap(integ_player *p, const integ_snap *snaps, int n) {
     int i;
     const integ_snap *s;
@@ -140,6 +174,9 @@ static void apply_snap(integ_player *p, const integ_snap *snaps, int n) {
     p->snaps_applied++;
 }
 
+/* step_one -- Step one.
+ * Arguments: none.
+ * Returns: int. */
 static int step_one(void) {
     uimk2_event *e;
     uint8_t sel;
@@ -179,11 +216,23 @@ static int step_one(void) {
     return 1;
 }
 
+/* pump -- Pump.
+ * Arguments: none.
+ * Returns: nothing. */
 static void pump(void) {
     while (step_one()) {
     }
 }
 
+/* box -- Box.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   hit: in, int hit
+ *   transport: in, int transport
+ * Returns: uimk2_shape_desc. */
 static uimk2_shape_desc box(int x, int y, int w, int h, int hit, int transport) {
     uimk2_shape_desc d;
     memset(&d, 0, sizeof d);
@@ -200,6 +249,9 @@ static uimk2_shape_desc box(int x, int y, int w, int h, int hit, int transport) 
     return d;
 }
 
+/* build_scene -- Build scene.
+ * Arguments: none.
+ * Returns: nothing. */
 static void build_scene(void) {
     uimk2_shape_desc d[4];
     memset(&sim, 0, sizeof sim);
@@ -226,6 +278,9 @@ static void build_scene(void) {
     uimk2_host_bind(&sim.host, &sim.z);
 }
 
+/* wake_asserts -- Wake asserts.
+ * Arguments: none.
+ * Returns: nothing. */
 static void wake_asserts(void) {
     CHECK(sim.host.backlight);
     CHECK(sim.host.poll_enabled);
@@ -252,7 +307,9 @@ static void wake_asserts(void) {
 }
 
 /* Poll is in the ring (possibly behind URD/CLOCK). Volumes sit behind it.
- * Then a transport press and a miss, still at this now. */
+ * Then a transport press and a miss, still at this now.
+ * Arguments: none.
+ * Returns: nothing. */
 static void behind_poll_and_presses(void) {
     uint32_t off_last;
     uint32_t toggles;
@@ -331,6 +388,9 @@ static void behind_poll_and_presses(void) {
     CHECK(sim.player.ncmd == 4);
 }
 
+/* sequence -- Sequence.
+ * Arguments: none.
+ * Returns: nothing. */
 static void sequence(void) {
     int guard = 0;
     int saw_poll = 0;
@@ -420,6 +480,9 @@ static void sequence(void) {
     }
 }
 
+/* overflow -- Overflow.
+ * Arguments: none.
+ * Returns: nothing. */
 static void overflow(void) {
     uint32_t i;
     uimk2_ring_init(&sim.ring);
@@ -478,12 +541,20 @@ static void overflow(void) {
     CHECK(uimk2_ring_len(&sim.ring) == 0u);
 }
 
+/* finish -- Finish.
+ * Arguments:
+ *   checks: inout, int *checks
+ * Returns: nothing. */
 static void finish(int *checks) {
     if (checks != NULL) {
         *checks = g_checks;
     }
 }
 
+/* integ_sequence_run -- Integ sequence run.
+ * Arguments:
+ *   checks: inout, int *checks
+ * Returns: int. */
 int integ_sequence_run(int *checks) {
     g_checks = 0;
     g_failures = 0;
@@ -492,6 +563,10 @@ int integ_sequence_run(int *checks) {
     return g_failures;
 }
 
+/* integ_script_run -- Integ script run.
+ * Arguments:
+ *   checks: inout, int *checks
+ * Returns: int. */
 int integ_script_run(int *checks) {
     g_checks = 0;
     g_failures = 0;

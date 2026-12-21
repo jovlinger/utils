@@ -60,6 +60,9 @@ static volatile uint32_t gClickLockUs = 0;
 static volatile uint32_t gClickHighUs = 0;
 static volatile int gRotation = 0;
 
+/* notify_draw -- Notify draw.
+ * Arguments: none.
+ * Returns: nothing. */
 static void notify_draw(void) {
   if (gDrawTask != nullptr) {
     xTaskNotifyGive(gDrawTask);
@@ -75,6 +78,9 @@ struct DecodeJob {
   size_t nbytes;
 };
 
+/* post_base_dirty -- Post base dirty.
+ * Arguments: none.
+ * Returns: nothing. */
 static void post_base_dirty(void) {
   ta_event_envelope_t env;
   ta_env_clear(&env);
@@ -86,6 +92,10 @@ static void post_base_dirty(void) {
   notify_draw();
 }
 
+/* albumart_decode_task -- Albumart decode task.
+ * Arguments:
+ *   arg: inout, void *arg
+ * Returns: nothing. */
 static void albumart_decode_task(void *arg) {
   DecodeJob *job = static_cast<DecodeJob *>(arg);
   uint8_t *rgba = ta_glass_device_rgba_scratch();
@@ -131,6 +141,9 @@ static void albumart_decode_task(void *arg) {
   vTaskDelete(nullptr);
 }
 
+/* on_albumart_ok -- On albumart ok.
+ * Arguments: none.
+ * Returns: nothing. */
 static void on_albumart_ok(void) {
   uint8_t *jpeg = nullptr;
   size_t nbytes = 0;
@@ -161,7 +174,9 @@ static void on_albumart_ok(void) {
   }
 }
 
-/* Net wire pump: completions become Net DONE events (and text/status). */
+/* Net wire pump: completions become Net DONE events (and text/status).
+ * Arguments: none.
+ * Returns: nothing. */
 static void pump_player_http(void) {
   PlayerHttpEvent ev = player_http_tick();
   if (ev != PLAYER_HTTP_EV_NONE) {
@@ -180,7 +195,10 @@ static void pump_player_http(void) {
   }
 }
 
-/* ---- Draw task: glass owner + fabric runner ---------------------------- */
+/* ---- Draw task: glass owner + fabric runner ----------------------------
+ * Arguments:
+ *   arg: inout, void *arg
+ * Returns: nothing. */
 
 static void draw_task(void *arg) {
   (void)arg;
@@ -211,7 +229,9 @@ static void draw_task(void *arg) {
   }
 }
 
-/* ---- input edges -------------------------------------------------------- */
+/* ---- input edges --------------------------------------------------------
+ * Arguments: none.
+ * Returns: nothing. */
 
 static void IRAM_ATTR on_encoder(void) {
   const uint32_t now = static_cast<uint32_t>(esp_timer_get_time());
@@ -234,6 +254,9 @@ static void IRAM_ATTR on_encoder(void) {
   }
 }
 
+/* encoder_begin -- Encoder begin.
+ * Arguments: none.
+ * Returns: nothing. */
 static void encoder_begin(void) {
   pinMode(PIN_ENC_A, INPUT_PULLUP);
   pinMode(PIN_ENC_B, INPUT_PULLUP);
@@ -246,6 +269,9 @@ static void encoder_begin(void) {
   Serial.printf("enc init ab=%u\n", gEncLast);
 }
 
+/* touch_init -- Touch init.
+ * Arguments: none.
+ * Returns: nothing. */
 static void touch_init(void) {
   pinMode(PIN_TOUCH_RST, OUTPUT);
   digitalWrite(PIN_TOUCH_RST, LOW);
@@ -262,6 +288,11 @@ static void touch_init(void) {
   Serial.printf("touch init %u\n", err);
 }
 
+/* touch_pressed -- Touch pressed.
+ * Arguments:
+ *   x: inout, uint16_t *x
+ *   y: inout, uint16_t *y
+ * Returns: bool. */
 static bool touch_pressed(uint16_t *x, uint16_t *y) {
   Wire.beginTransmission(TOUCH_I2C_ADDR);
   Wire.write(0x00);
@@ -292,7 +323,9 @@ static bool touch_pressed(uint16_t *x, uint16_t *y) {
   return true;
 }
 
-/* Press edge -> touch mail -> Draw. No hit-test here; Draw owns it. */
+/* Press edge -> touch mail -> Draw. No hit-test here; Draw owns it.
+ * Arguments: none.
+ * Returns: nothing. */
 static void take_touch(void) {
   uint16_t x = 0;
   uint16_t y = 0;
@@ -307,7 +340,9 @@ static void take_touch(void) {
 }
 
 /* Serial: "query" dumps counters; "tap X Y" / "rot N" inject into the same
- * mails the sampler/ISR use (bench smoke without hands on the knob). */
+ * mails the sampler/ISR use (bench smoke without hands on the knob).
+ * Arguments: none.
+ * Returns: nothing. */
 static void service_query(void) {
   static char buf[24];
   static size_t n = 0;
@@ -371,6 +406,9 @@ static void service_query(void) {
   }
 }
 
+/* setup -- Setup.
+ * Arguments: none.
+ * Returns: nothing. */
 void setup() {
   Serial.begin(115200);
   delay(300);
@@ -402,6 +440,9 @@ void setup() {
                           0);
 }
 
+/* loop -- Loop.
+ * Arguments: none.
+ * Returns: nothing. */
 void loop() {
   take_touch();
   service_query();

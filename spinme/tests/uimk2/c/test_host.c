@@ -29,11 +29,18 @@ static uint8_t next_mem[UIMK2_FRAME_BYTES];
 static uint8_t base_mem[UIMK2_FRAME_BYTES];
 static int pings;
 
+/* on_ping -- On ping.
+ * Arguments:
+ *   ctx: inout, void *ctx
+ * Returns: nothing. */
 static void on_ping(void *ctx) {
     int *n = ctx;
     (*n)++;
 }
 
+/* wipe_frames -- Wipe frames.
+ * Arguments: none.
+ * Returns: nothing. */
 static void wipe_frames(void) {
     memset(curr_mem, 0, sizeof curr_mem);
     memset(next_mem, 0, sizeof next_mem);
@@ -42,10 +49,20 @@ static void wipe_frames(void) {
     pings = 0;
 }
 
+/* sel_at -- Sel at.
+ * Arguments:
+ *   r: in, const uimk2_ring *r
+ *   i: in, uint32_t i
+ * Returns: uimk2_event_sel. */
 static uimk2_event_sel sel_at(const uimk2_ring *r, uint32_t i) {
     return (uimk2_event_sel)r->slot[(r->head + i) % QUEUE_DEPTH].selector;
 }
 
+/* ring_has -- Ring has.
+ * Arguments:
+ *   r: in, const uimk2_ring *r
+ *   sel: in, uimk2_event_sel sel
+ * Returns: bool. */
 static bool ring_has(const uimk2_ring *r, uimk2_event_sel sel) {
     uint32_t i;
     for (i = 0; i < r->len; i++) {
@@ -56,6 +73,10 @@ static bool ring_has(const uimk2_ring *r, uimk2_event_sel sel) {
     return false;
 }
 
+/* once_n -- Once n.
+ * Arguments:
+ *   h: in, const uimk2_host *h
+ * Returns: uint32_t. */
 static uint32_t once_n(const uimk2_host *h) {
     uint32_t i;
     for (i = 0; i < UIMK2_HOST_ONCE; i++) {
@@ -66,11 +87,25 @@ static uint32_t once_n(const uimk2_host *h) {
     return UIMK2_HOST_ONCE;
 }
 
+/* drain -- Drain.
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   now: in, uint32_t now
+ * Returns: nothing. */
 static void drain(uimk2_host *h, uint32_t now) {
     while (uimk2_host_step(h, now)) {
     }
 }
 
+/* box -- Box.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   hit: in, bool hit
+ *   transport: in, bool transport
+ * Returns: uimk2_shape_desc. */
 static uimk2_shape_desc box(int x, int y, int w, int h, bool hit,
                             bool transport) {
     uimk2_shape_desc d;
@@ -88,6 +123,13 @@ static uimk2_shape_desc box(int x, int y, int w, int h, bool hit,
     return d;
 }
 
+/* build -- Build.
+ * Arguments:
+ *   h: inout, uimk2_host *h
+ *   r: inout, uimk2_ring *r
+ *   d: in, const uimk2_shape_desc *d
+ *   n: in, uint16_t n
+ * Returns: bool. */
 static bool build(uimk2_host *h, uimk2_ring *r, const uimk2_shape_desc *d,
                   uint16_t n) {
     bool ok = uimk2_zlist_build(&z, d, n, curr_mem, next_mem, r, on_ping,
@@ -98,7 +140,9 @@ static bool build(uimk2_host *h, uimk2_ring *r, const uimk2_shape_desc *d,
     return ok;
 }
 
-/* A full ring still advances last_run before the refused push. */
+/* A full ring still advances last_run before the refused push.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_last_run_before_push(void) {
     uimk2_host h;
     uimk2_ring r;
@@ -123,6 +167,9 @@ static void test_last_run_before_push(void) {
     CHECK(!ring_has(&r, UIMK2_EV_UPDATE_RENDER_DRAW));
 }
 
+/* test_render_cadence -- Test render cadence.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_render_cadence(void) {
     uimk2_host h;
     uimk2_ring r;
@@ -150,6 +197,9 @@ static void test_render_cadence(void) {
     CHECK(!ring_has(&r, UIMK2_EV_PLAYER_POLL));
 }
 
+/* test_clock_while_asleep -- Test clock while asleep.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_clock_while_asleep(void) {
     uimk2_host h;
     uimk2_ring r;
@@ -173,6 +223,9 @@ static void test_clock_while_asleep(void) {
     CHECK(h.clock_tick == UIMK2_HOST_CLOCK_EVERY + 1u);
 }
 
+/* test_poll_backoff -- Test poll backoff.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_poll_backoff(void) {
     uimk2_host h;
     uimk2_ring r;
@@ -202,6 +255,9 @@ static void test_poll_backoff(void) {
     CHECK(h.perm[UIMK2_HOST_PERM_POLL].every == POLL_EVERY_MAX);
 }
 
+/* test_screen_off_and_poll_stop -- Test screen off and poll stop.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_screen_off_and_poll_stop(void) {
     uimk2_host h;
     uimk2_ring r;
@@ -247,6 +303,9 @@ static void test_screen_off_and_poll_stop(void) {
     CHECK(uimk2_ring_len(&r) == 0u);
 }
 
+/* test_one_off_pack_and_expire -- Test one off pack and expire.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_one_off_pack_and_expire(void) {
     uimk2_host h;
     uimk2_ring r;
@@ -312,6 +371,9 @@ static void test_one_off_pack_and_expire(void) {
     CHECK(h.once[UIMK2_HOST_ONCE - 1u].attempt == (int)UIMK2_HOST_ONCE - 1);
 }
 
+/* test_redraw_retry -- Test redraw retry.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_redraw_retry(void) {
     uimk2_host h;
     uimk2_ring r;
@@ -394,6 +456,9 @@ static void test_redraw_retry(void) {
     CHECK(z.curr == curr_mem);
 }
 
+/* test_hit -- Test hit.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_hit(void) {
     uimk2_host h;
     uimk2_ring r;
@@ -461,6 +526,9 @@ static void test_hit(void) {
     CHECK(uimk2_zlist_hit_test_pct(&z, 1, 1, 50u) == 0);
 }
 
+/* test_press_transport -- Test press transport.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_press_transport(void) {
     uimk2_host h;
     uimk2_ring r;
@@ -537,7 +605,9 @@ static void test_press_transport(void) {
     CHECK(ring_has(&r, UIMK2_EV_PLAYER_POLL));
 }
 
-/* B stores desired. Later volume values do not replace earlier ones. */
+/* B stores desired. Later volume values do not replace earlier ones.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_desired_volume(void) {
     uimk2_host h;
     uimk2_ring r;
@@ -566,6 +636,9 @@ static void test_desired_volume(void) {
     CHECK(!h.playing);
 }
 
+/* test_volume_resets_poll_gap -- Test volume resets poll gap.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_volume_resets_poll_gap(void) {
     uimk2_host h;
     uimk2_ring r;
@@ -589,6 +662,9 @@ static void test_volume_resets_poll_gap(void) {
     CHECK(h.once[0].last_run == now);
 }
 
+/* test_clock_reaches_zlist -- Test clock reaches zlist.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_clock_reaches_zlist(void) {
     uimk2_host h;
     uimk2_ring r;
@@ -605,6 +681,9 @@ static void test_clock_reaches_zlist(void) {
     CHECK(z.clock_tick == UIMK2_HOST_CLOCK_EVERY + 1u);
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     test_last_run_before_push();
     test_render_cadence();

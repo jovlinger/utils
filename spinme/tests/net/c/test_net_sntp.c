@@ -16,6 +16,9 @@ static int checks;
         }                                                                      \
     } while (0)
 
+/* main -- Run this test program and return 0 when every check passes.
+ * Arguments: none.
+ * Returns: 0 if the test passed, otherwise nonzero. */
 int main(void) {
     ta_net_sntp_reset();
     CHECK(ta_net_sntp_started() == 0);

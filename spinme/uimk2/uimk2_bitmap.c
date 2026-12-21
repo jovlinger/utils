@@ -4,10 +4,20 @@
 #include <stddef.h>
 #include <string.h>
 
-/* ---- rects ------------------------------------------------------------- */
+/* ---- rects -------------------------------------------------------------
+ * Arguments:
+ *   r: in, uimk2_rect r
+ * Returns: bool. */
 
 static bool rect_empty(uimk2_rect r) { return r.w == 0 || r.h == 0; }
 
+/* rect_make -- Rect make.
+ * Arguments:
+ *   x0: in, int32_t x0
+ *   y0: in, int32_t y0
+ *   x1: in, int32_t x1
+ *   y1: in, int32_t y1
+ * Returns: uimk2_rect. */
 static uimk2_rect rect_make(int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
     uimk2_rect r = {0, 0, 0, 0};
     if (x1 > x0 && y1 > y0) {
@@ -19,6 +29,11 @@ static uimk2_rect rect_make(int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
     return r;
 }
 
+/* uimk2_rect_union -- Uimk2 rect union.
+ * Arguments:
+ *   a: in, uimk2_rect a
+ *   b: in, uimk2_rect b
+ * Returns: uimk2_rect. */
 uimk2_rect uimk2_rect_union(uimk2_rect a, uimk2_rect b) {
     int32_t x0, y0, x1, y1;
     if (rect_empty(a)) {
@@ -36,7 +51,12 @@ uimk2_rect uimk2_rect_union(uimk2_rect a, uimk2_rect b) {
     return rect_make(x0, y0, x1, y1);
 }
 
-/* r clipped to (0, 0, w, h). */
+/* r clipped to (0, 0, w, h).
+ * Arguments:
+ *   r: in, uimk2_rect r
+ *   w: in, uint16_t w
+ *   h: in, uint16_t h
+ * Returns: uimk2_rect. */
 static uimk2_rect rect_clip_box(uimk2_rect r, uint16_t w, uint16_t h) {
     int32_t x0 = r.x, y0 = r.y;
     int32_t x1 = (int32_t)r.x + r.w, y1 = (int32_t)r.y + r.h;
@@ -50,7 +70,12 @@ static uimk2_rect rect_clip_box(uimk2_rect r, uint16_t w, uint16_t h) {
     return rect_make(x0, y0, x1, y1);
 }
 
-/* ---- table ------------------------------------------------------------- */
+/* ---- table -------------------------------------------------------------
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   storage: inout, uimk2_bm *storage
+ *   cap: in, uint16_t cap
+ * Returns: nothing. */
 
 void uimk2_bmtab_init(uimk2_bmtab *t, uimk2_bm *storage, uint16_t cap) {
     t->bm = storage;
@@ -66,6 +91,11 @@ void uimk2_bmtab_init(uimk2_bmtab *t, uimk2_bm *storage, uint16_t cap) {
     }
 }
 
+/* uimk2_bm_new -- Uimk2 bm new.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   kind: in, uimk2_bm_kind kind
+ * Returns: uint16_t. */
 uint16_t uimk2_bm_new(uimk2_bmtab *t, uimk2_bm_kind kind) {
     uint16_t i;
     if (t->count >= t->cap) {
@@ -77,7 +107,12 @@ uint16_t uimk2_bm_new(uimk2_bmtab *t, uimk2_bm_kind kind) {
     return i;
 }
 
-/* ---- combiner ---------------------------------------------------------- */
+/* ---- combiner ----------------------------------------------------------
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   comb: in, const uimk2_combiner *comb
+ *   n: in, uint16_t n
+ * Returns: nothing. */
 
 void uimk2_bmtab_set_combiners(uimk2_bmtab *t, const uimk2_combiner *comb,
                                uint16_t n) {
@@ -85,6 +120,12 @@ void uimk2_bmtab_set_combiners(uimk2_bmtab *t, const uimk2_combiner *comb,
     t->ncomb = n;
 }
 
+/* uimk2_combine -- Uimk2 combine.
+ * Arguments:
+ *   t: in, const uimk2_bmtab *t
+ *   ci: in, uint8_t ci
+ *   s: inout, uint8_t s[4]
+ * Returns: nothing. */
 void uimk2_combine(const uimk2_bmtab *t, uint8_t ci, uint8_t s[4]) {
     const uimk2_combiner *k;
     int c;
@@ -131,6 +172,12 @@ typedef struct {
     uint32_t rown;
 } child_it;
 
+/* it_init -- It init.
+ * Arguments:
+ *   it: inout, child_it *it
+ *   t: in, const uimk2_bmtab *t
+ *   parent: in, uint16_t parent
+ * Returns: nothing. */
 static void it_init(child_it *it, const uimk2_bmtab *t, uint16_t parent) {
     it->t = t;
     it->p = &t->bm[parent];
@@ -141,7 +188,13 @@ static void it_init(child_it *it, const uimk2_bmtab *t, uint16_t parent) {
 }
 
 /* Children of parent that may cover row y: the row's overlap list when
- * parent is a Layout whose lists are built, otherwise every child. */
+ * parent is a Layout whose lists are built, otherwise every child.
+ * Arguments:
+ *   it: inout, child_it *it
+ *   t: in, const uimk2_bmtab *t
+ *   parent: in, uint16_t parent
+ *   y: in, int32_t y
+ * Returns: nothing. */
 static void it_init_row(child_it *it, const uimk2_bmtab *t, uint16_t parent,
                         int32_t y) {
     const uimk2_bm *p = &t->bm[parent];
@@ -154,6 +207,12 @@ static void it_init_row(child_it *it, const uimk2_bmtab *t, uint16_t parent,
     }
 }
 
+/* it_next -- It next.
+ * Arguments:
+ *   it: inout, child_it *it
+ *   dx: inout, int32_t *dx
+ *   dy: inout, int32_t *dy
+ * Returns: uint16_t. */
 static uint16_t it_next(child_it *it, int32_t *dx, int32_t *dy) {
     const uimk2_bm *p = it->p;
     const uimk2_bm *c;
@@ -229,6 +288,14 @@ static uint16_t it_next(child_it *it, int32_t *dx, int32_t *dy) {
     }
 }
 
+/* uimk2_bm_child_offset -- Uimk2 bm child offset.
+ * Arguments:
+ *   t: in, const uimk2_bmtab *t
+ *   parent: in, uint16_t parent
+ *   child: in, uint16_t child
+ *   dx: inout, int32_t *dx
+ *   dy: inout, int32_t *dy
+ * Returns: bool. */
 bool uimk2_bm_child_offset(const uimk2_bmtab *t, uint16_t parent,
                            uint16_t child, int32_t *dx, int32_t *dy) {
     child_it it;
@@ -242,6 +309,11 @@ bool uimk2_bm_child_offset(const uimk2_bmtab *t, uint16_t parent,
     return false;
 }
 
+/* uimk2_bm_measure -- Uimk2 bm measure.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   idx: in, uint16_t idx
+ * Returns: nothing. */
 void uimk2_bm_measure(uimk2_bmtab *t, uint16_t idx) {
     uimk2_bm *p = &t->bm[idx];
     uint32_t along = 0, cross = 0;
@@ -271,7 +343,13 @@ void uimk2_bm_measure(uimk2_bmtab *t, uint16_t idx) {
     }
 }
 
-/* ---- invalidate -------------------------------------------------------- */
+/* ---- invalidate --------------------------------------------------------
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   node: in, uint16_t node
+ *   r: in, uimk2_rect r
+ *   geometry: in, bool geometry
+ * Returns: nothing. */
 
 void uimk2_invalidate(uimk2_bmtab *t, uint16_t node, uimk2_rect r,
                       bool geometry) {
@@ -298,7 +376,10 @@ void uimk2_invalidate(uimk2_bmtab *t, uint16_t node, uimk2_rect r,
     }
 }
 
-/* ---- scroll ------------------------------------------------------------ */
+/* ---- scroll ------------------------------------------------------------
+ * Arguments:
+ *   v: in, int64_t v
+ * Returns: int16_t. */
 
 static int16_t clamp_i16(int64_t v) {
     if (v < INT16_MIN) {
@@ -310,6 +391,13 @@ static int16_t clamp_i16(int64_t v) {
     return (int16_t)v;
 }
 
+/* uimk2_view_scroll -- Uimk2 view scroll.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   viewport: in, uint16_t viewport
+ *   dx: in, int32_t dx
+ *   dy: in, int32_t dy
+ * Returns: nothing. */
 void uimk2_view_scroll(uimk2_bmtab *t, uint16_t viewport, int32_t dx,
                        int32_t dy) {
     uimk2_bm *b;
@@ -331,6 +419,11 @@ void uimk2_view_scroll(uimk2_bmtab *t, uint16_t viewport, int32_t dx,
     uimk2_invalidate(t, viewport, box, false);
 }
 
+/* uimk2_cache_dirty -- Uimk2 cache dirty.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   cache: in, uint16_t cache
+ * Returns: nothing. */
 void uimk2_cache_dirty(uimk2_bmtab *t, uint16_t cache) {
     uimk2_bm *b;
     uimk2_rect box;
@@ -355,6 +448,11 @@ typedef struct {
     uint32_t a;
 } accum;
 
+/* acc_under -- Acc under.
+ * Arguments:
+ *   acc: inout, accum *acc
+ *   s: in, const uint8_t s[4]
+ * Returns: nothing. */
 static void acc_under(accum *acc, const uint8_t s[4]) {
     uint32_t contrib = ((255u - acc->a) * s[3] + 127u) / 255u;
     acc->cp[0] += contrib * s[0];
@@ -363,6 +461,11 @@ static void acc_under(accum *acc, const uint8_t s[4]) {
     acc->a += contrib;
 }
 
+/* acc_out -- Acc out.
+ * Arguments:
+ *   acc: in, const accum *acc
+ *   out: out, uint8_t out[4]
+ * Returns: nothing. */
 static void acc_out(const accum *acc, uint8_t out[4]) {
     int c;
     if (acc->a == 0) {
@@ -376,11 +479,26 @@ static void acc_out(const accum *acc, uint8_t out[4]) {
     out[3] = (uint8_t)acc->a;
 }
 
+/* sample -- Sample.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   idx: in, uint16_t idx
+ *   x: in, int32_t x
+ *   y: in, int32_t y
+ *   out: out, uint8_t out[4]
+ * Returns: bool. */
 static bool sample(uimk2_bmtab *t, uint16_t idx, int32_t x, int32_t y,
                    uint8_t out[4]);
 
 /* Composite the children of idx covering (x, y), front to back, stopping
- * when the accumulator is opaque. Returns whether any child covered. */
+ * when the accumulator is opaque. Returns whether any child covered.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   idx: in, uint16_t idx
+ *   x: in, int32_t x
+ *   y: in, int32_t y
+ *   acc: inout, accum *acc
+ * Returns: bool. */
 static bool composite(uimk2_bmtab *t, uint16_t idx, int32_t x, int32_t y,
                       accum *acc) {
     child_it it;
@@ -400,6 +518,14 @@ static bool composite(uimk2_bmtab *t, uint16_t idx, int32_t x, int32_t y,
     return covered;
 }
 
+/* sample -- Sample.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   idx: in, uint16_t idx
+ *   x: in, int32_t x
+ *   y: in, int32_t y
+ *   out: out, uint8_t out[4]
+ * Returns: bool. */
 static bool sample(uimk2_bmtab *t, uint16_t idx, int32_t x, int32_t y,
                    uint8_t out[4]) {
     const uimk2_bm *b = &t->bm[idx];
@@ -463,7 +589,14 @@ static bool sample(uimk2_bmtab *t, uint16_t idx, int32_t x, int32_t y,
 
 /* ---- root overlap lists ------------------------------------------------ */
 
-/* Rows [*y0, *y1) of a Layout of height h that item li overlaps. */
+/* Rows [*y0, *y1) of a Layout of height h that item li overlaps.
+ * Arguments:
+ *   t: in, const uimk2_bmtab *t
+ *   li: in, const uimk2_layout_item *li
+ *   h: in, uint16_t h
+ *   y0: inout, int32_t *y0
+ *   y1: inout, int32_t *y1
+ * Returns: nothing. */
 static void item_rows(const uimk2_bmtab *t, const uimk2_layout_item *li,
                       uint16_t h, int32_t *y0, int32_t *y1) {
     const uimk2_bm *c = &t->bm[li->idx];
@@ -475,7 +608,11 @@ static void item_rows(const uimk2_bmtab *t, const uimk2_layout_item *li,
 }
 
 /* Rebuild the per-row overlap lists, front to back. rows_ok is false
- * afterwards when they do not fit in row_cap. */
+ * afterwards when they do not fit in row_cap.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   idx: in, uint16_t idx
+ * Returns: nothing. */
 static void rebuild_rows(uimk2_bmtab *t, uint16_t idx) {
     uimk2_bm *b = &t->bm[idx];
     uint32_t *rs = b->u.layout.row_start;
@@ -518,7 +655,13 @@ static void rebuild_rows(uimk2_bmtab *t, uint16_t idx) {
 
 /* Recompose the owner's damage rect into px; uncovered pixels take paper,
  * and paper is the backmost layer under a covered pixel that is not
- * opaque. */
+ * opaque.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   idx: in, uint16_t idx
+ *   px: inout, uint8_t *px
+ *   paper: in, const uint8_t paper[4]
+ * Returns: nothing. */
 static void recompose(uimk2_bmtab *t, uint16_t idx, uint8_t *px,
                       const uint8_t paper[4]) {
     const uimk2_bm *b = &t->bm[idx];
@@ -542,7 +685,11 @@ static void recompose(uimk2_bmtab *t, uint16_t idx, uint8_t *px,
 }
 
 /* Start from bg, composite fg over it, write px. A miss on both leaves
- * transparent. The previous bytes in px are not a layer. */
+ * transparent. The previous bytes in px are not a layer.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   idx: in, uint16_t idx
+ * Returns: nothing. */
 static void bake_cache(uimk2_bmtab *t, uint16_t idx) {
     uimk2_bm *b = &t->bm[idx];
     uimk2_rect r = rect_clip_box(b->damage, b->w, b->h);
@@ -599,6 +746,11 @@ static void bake_cache(uimk2_bmtab *t, uint16_t idx) {
     }
 }
 
+/* repaint_node -- Repaint node.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   idx: in, uint16_t idx
+ * Returns: nothing. */
 static void repaint_node(uimk2_bmtab *t, uint16_t idx) {
     uimk2_bm *b = &t->bm[idx];
     child_it it;
@@ -627,6 +779,10 @@ static void repaint_node(uimk2_bmtab *t, uint16_t idx) {
     memset(&b->damage, 0, sizeof b->damage);
 }
 
+/* uimk2_repaint -- Uimk2 repaint.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ * Returns: uimk2_rect. */
 uimk2_rect uimk2_repaint(uimk2_bmtab *t) {
     uimk2_rect blit = {0, 0, 0, 0};
     uimk2_bm *root;
@@ -641,13 +797,24 @@ uimk2_rect uimk2_repaint(uimk2_bmtab *t) {
     return blit;
 }
 
-/* ---- bezel ------------------------------------------------------------- */
+/* ---- bezel -------------------------------------------------------------
+ * Arguments:
+ *   w: in, uint16_t w
+ *   h: in, uint16_t h
+ * Returns: int64_t. */
 
 static int64_t diam2(uint16_t w, uint16_t h) {
     int64_t d = w < h ? w : h;
     return d * d;
 }
 
+/* uimk2_bezel_visible -- Uimk2 bezel visible.
+ * Arguments:
+ *   w: in, uint16_t w
+ *   h: in, uint16_t h
+ *   x: in, int32_t x
+ *   y: in, int32_t y
+ * Returns: bool. */
 bool uimk2_bezel_visible(uint16_t w, uint16_t h, int32_t x, int32_t y) {
     int64_t ex = 2 * (int64_t)x + 1 - w, ey = 2 * (int64_t)y + 1 - h;
     if (x < 0 || y < 0 || x >= w || y >= h) {
@@ -656,7 +823,10 @@ bool uimk2_bezel_visible(uint16_t w, uint16_t h, int32_t x, int32_t y) {
     return ex * ex + ey * ey <= diam2(w, h);
 }
 
-/* floor(sqrt(v)) for v >= 0 */
+/* floor(sqrt(v)) for v >= 0
+ * Arguments:
+ *   v: in, int64_t v
+ * Returns: int64_t. */
 static int64_t isqrt64(int64_t v) {
     int64_t lo = 0, hi = 1;
     while (hi * hi <= v) {
@@ -673,8 +843,21 @@ static int64_t isqrt64(int64_t v) {
     return lo;
 }
 
+/* floor_div2 -- Floor div2.
+ * Arguments:
+ *   v: in, int64_t v
+ * Returns: int64_t. */
 static int64_t floor_div2(int64_t v) { return v >= 0 ? v / 2 : -((1 - v) / 2); }
 
+/* uimk2_bezel_span -- Uimk2 bezel span.
+ * Arguments:
+ *   w: in, uint16_t w
+ *   h: in, uint16_t h
+ *   r: in, uimk2_rect r
+ *   y: in, int32_t y
+ *   x0: inout, int32_t *x0
+ *   x1: inout, int32_t *x1
+ * Returns: bool. */
 bool uimk2_bezel_span(uint16_t w, uint16_t h, uimk2_rect r, int32_t y,
                       int32_t *x0, int32_t *x1) {
     int64_t ey = 2 * (int64_t)y + 1 - h, rem, s, lo, hi;

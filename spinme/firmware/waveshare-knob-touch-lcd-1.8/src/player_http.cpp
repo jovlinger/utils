@@ -29,6 +29,9 @@ extern "C" int ta_net_mdns_advertise(void);
 #define VOLUMIO_PORT 3000
 #endif
 
+/* volumio_host -- Volumio host.
+ * Arguments: none.
+ * Returns: const char *. */
 static const char *volumio_host(void) {
   const ta_runtime_cfg_t *rc = ta_runtime_cfg();
   return rc->mpd_host[0] != '\0' ? rc->mpd_host : TA_KV_DEF_MPD_HOST;
@@ -96,6 +99,9 @@ static char gAlbumartActive[256];
 static size_t gAlbumartCap = 0;
 static bool gHaveAlbumart = false;
 
+/* note_missing_ssid -- Note missing ssid.
+ * Arguments: none.
+ * Returns: nothing. */
 static void note_missing_ssid(void) {
   if (gMissingNoted) {
     return;
@@ -106,8 +112,14 @@ static void note_missing_ssid(void) {
       "-DWIFI_SSID=... -DWIFI_PASS=...");
 }
 
+/* player_http_configured -- Player http configured.
+ * Arguments: none.
+ * Returns: bool. */
 bool player_http_configured(void) { return WIFI_SSID[0] != '\0'; }
 
+/* close_sock -- Close sock.
+ * Arguments: none.
+ * Returns: nothing. */
 static void close_sock(void) {
   if (gSock >= 0) {
     lwip_close(gSock);
@@ -115,6 +127,9 @@ static void close_sock(void) {
   }
 }
 
+/* free_body -- Free body.
+ * Arguments: none.
+ * Returns: nothing. */
 static void free_body(void) {
   if (gBody != nullptr) {
     free(gBody);
@@ -125,6 +140,9 @@ static void free_body(void) {
   gHaveAlbumart = false;
 }
 
+/* reset_op -- Reset op.
+ * Arguments: none.
+ * Returns: nothing. */
 static void reset_op(void) {
   close_sock();
   gKind = OP_NONE;
@@ -139,6 +157,10 @@ static void reset_op(void) {
   }
 }
 
+/* ensure_wifi_boot -- Ensure wifi boot.
+ * Arguments:
+ *   timeout_ms: in, uint32_t timeout_ms
+ * Returns: bool. */
 static bool ensure_wifi_boot(uint32_t timeout_ms) {
   uint32_t start;
   if (!player_http_configured()) {
@@ -170,6 +192,9 @@ static bool ensure_wifi_boot(uint32_t timeout_ms) {
   return true;
 }
 
+/* ensure_volumio_ip_boot -- Ensure volumio ip boot.
+ * Arguments: none.
+ * Returns: bool. */
 static bool ensure_volumio_ip_boot(void) {
   (void)ta_runtime_cfg_load(nullptr);
   IPAddress ip;
@@ -190,11 +215,19 @@ static bool ensure_volumio_ip_boot(void) {
   return true;
 }
 
+/* wifi_ready -- Wifi ready.
+ * Arguments: none.
+ * Returns: bool. */
 static bool wifi_ready(void) {
   return player_http_configured() && WiFi.status() == WL_CONNECTED &&
          gVolumioResolved;
 }
 
+/* json_value -- Json value.
+ * Arguments:
+ *   body: in, const char *body
+ *   key: in, const char *key
+ * Returns: const char *. */
 static const char *json_value(const char *body, const char *key) {
   char pat[40];
   int n;
@@ -214,6 +247,13 @@ static const char *json_value(const char *body, const char *key) {
   return p;
 }
 
+/* json_string_field -- Json string field.
+ * Arguments:
+ *   body: in, const char *body
+ *   key: in, const char *key
+ *   out: out, char *out
+ *   out_len: in, size_t out_len
+ * Returns: bool. */
 static bool json_string_field(const char *body, const char *key, char *out,
                               size_t out_len) {
   const char *p;
@@ -237,6 +277,12 @@ static bool json_string_field(const char *body, const char *key, char *out,
   return true;
 }
 
+/* json_int_field -- Json int field.
+ * Arguments:
+ *   body: in, const char *body
+ *   key: in, const char *key
+ *   fallback: in, int fallback
+ * Returns: int. */
 static int json_int_field(const char *body, const char *key, int fallback) {
   const char *p;
   bool neg = false;
@@ -259,6 +305,10 @@ static int json_int_field(const char *body, const char *key, int fallback) {
   return neg ? -value : value;
 }
 
+/* parse_getstate -- Parse getstate.
+ * Arguments:
+ *   json: in, const char *json
+ * Returns: nothing. */
 static void parse_getstate(const char *json) {
   memset(&gSnap, 0, sizeof gSnap);
   gSnap.volume = -1;
@@ -277,6 +327,10 @@ static void parse_getstate(const char *json) {
   }
 }
 
+/* build_request -- Build request.
+ * Arguments:
+ *   kind: in, OpKind kind
+ * Returns: bool. */
 static bool build_request(OpKind kind) {
   const char *path = "/";
   char vol_path[72];
@@ -323,6 +377,10 @@ static bool build_request(OpKind kind) {
   return true;
 }
 
+/* alloc_body -- Alloc body.
+ * Arguments:
+ *   cap: in, size_t cap
+ * Returns: bool. */
 static bool alloc_body(size_t cap) {
   free_body();
   if (cap == 0u) {
@@ -341,6 +399,10 @@ static bool alloc_body(size_t cap) {
   return true;
 }
 
+/* start_connect -- Start connect.
+ * Arguments:
+ *   kind: in, OpKind kind
+ * Returns: bool. */
 static bool start_connect(OpKind kind) {
   struct sockaddr_in addr;
   int flags;
@@ -399,6 +461,9 @@ static bool start_connect(OpKind kind) {
   return true;
 }
 
+/* kick_pending -- Kick pending.
+ * Arguments: none.
+ * Returns: nothing. */
 static void kick_pending(void) {
   OpKind next = OP_NONE;
   if (gPhase != PH_IDLE || gKind != OP_NONE) {
@@ -432,6 +497,9 @@ static void kick_pending(void) {
   }
 }
 
+/* parse_status_line -- Parse status line.
+ * Arguments: none.
+ * Returns: bool. */
 static bool parse_status_line(void) {
   /* HTTP/1.x NNN */
   const char *p = gHdr;
@@ -447,6 +515,9 @@ static bool parse_status_line(void) {
   return gHttpStatus > 0;
 }
 
+/* parse_headers_done -- Parse headers done.
+ * Arguments: none.
+ * Returns: nothing. */
 static void parse_headers_done(void) {
   char *cl;
   (void)parse_status_line();
@@ -481,6 +552,9 @@ static void parse_headers_done(void) {
   }
 }
 
+/* hdr_complete -- Hdr complete.
+ * Arguments: none.
+ * Returns: bool. */
 static bool hdr_complete(void) {
   char *sp = strstr(gHdr, "\r\n\r\n");
   size_t hdr_bytes;
@@ -499,6 +573,9 @@ static bool hdr_complete(void) {
   return true;
 }
 
+/* finish_ok -- Finish ok.
+ * Arguments: none.
+ * Returns: PlayerHttpEvent. */
 static PlayerHttpEvent finish_ok(void) {
   PlayerHttpEvent ev = PLAYER_HTTP_EV_CMD_OK;
   OpKind kind = gKind;
@@ -536,6 +613,9 @@ static PlayerHttpEvent finish_ok(void) {
   return ev;
 }
 
+/* finish_fail -- Finish fail.
+ * Arguments: none.
+ * Returns: PlayerHttpEvent. */
 static PlayerHttpEvent finish_fail(void) {
   PlayerHttpEvent ev;
   OpKind kind = gKind;
@@ -556,6 +636,11 @@ static PlayerHttpEvent finish_fail(void) {
   return ev;
 }
 
+/* select_sock -- Select sock.
+ * Arguments:
+ *   want_read: in, bool want_read
+ *   want_write: in, bool want_write
+ * Returns: int. */
 static int select_sock(bool want_read, bool want_write) {
   fd_set rfds;
   fd_set wfds;
@@ -591,6 +676,9 @@ static int select_sock(bool want_read, bool want_write) {
   return 0;
 }
 
+/* player_http_boot -- Player http boot.
+ * Arguments: none.
+ * Returns: nothing. */
 void player_http_boot(void) {
   memset(&gPend, 0, sizeof gPend);
   memset(&gSnap, 0, sizeof gSnap);
@@ -605,8 +693,14 @@ void player_http_boot(void) {
   (void)ensure_volumio_ip_boot();
 }
 
+/* player_http_busy -- Player http busy.
+ * Arguments: none.
+ * Returns: bool. */
 bool player_http_busy(void) { return gPhase != PH_IDLE || gKind != OP_NONE; }
 
+/* player_http_request_getstate -- Player http request getstate.
+ * Arguments: none.
+ * Returns: bool. */
 bool player_http_request_getstate(void) {
   if (!player_http_configured()) {
     note_missing_ssid();
@@ -617,6 +711,9 @@ bool player_http_request_getstate(void) {
   return true;
 }
 
+/* player_http_request_toggle -- Player http request toggle.
+ * Arguments: none.
+ * Returns: bool. */
 bool player_http_request_toggle(void) {
   if (!player_http_configured()) {
     note_missing_ssid();
@@ -627,6 +724,10 @@ bool player_http_request_toggle(void) {
   return true;
 }
 
+/* player_http_request_volume -- Player http request volume.
+ * Arguments:
+ *   volume: in, int volume
+ * Returns: bool. */
 bool player_http_request_volume(int volume) {
   if (!player_http_configured()) {
     note_missing_ssid();
@@ -638,6 +739,11 @@ bool player_http_request_volume(int volume) {
   return true;
 }
 
+/* player_http_request_albumart -- Player http request albumart.
+ * Arguments:
+ *   albumart: in, const char *albumart
+ *   cap: in, size_t cap
+ * Returns: bool. */
 bool player_http_request_albumart(const char *albumart, size_t cap) {
   if (!player_http_configured()) {
     note_missing_ssid();
@@ -654,8 +760,17 @@ bool player_http_request_albumart(const char *albumart, size_t cap) {
   return true;
 }
 
+/* player_http_snapshot -- Player http snapshot.
+ * Arguments: none.
+ * Returns: const PlayerSnapshot *. */
 const PlayerSnapshot *player_http_snapshot(void) { return &gSnap; }
 
+/* player_http_take_albumart -- Player http take albumart.
+ * Arguments:
+ *   buf_out: out, uint8_t **buf_out
+ *   bytes_out: out, size_t *bytes_out
+ *   ms_out: out, uint32_t *ms_out
+ * Returns: bool. */
 bool player_http_take_albumart(uint8_t **buf_out, size_t *bytes_out,
                                uint32_t *ms_out) {
   if (!gHaveAlbumart || gBody == nullptr || gBodyGot == 0u) {
@@ -677,6 +792,9 @@ bool player_http_take_albumart(uint8_t **buf_out, size_t *bytes_out,
   return true;
 }
 
+/* player_http_tick -- Player http tick.
+ * Arguments: none.
+ * Returns: PlayerHttpEvent. */
 PlayerHttpEvent player_http_tick(void) {
   PlayerHttpEvent ev = PLAYER_HTTP_EV_NONE;
   int ready;

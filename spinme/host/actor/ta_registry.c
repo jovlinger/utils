@@ -5,7 +5,12 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Canonical actor names are ASCII-lowercase; strcmp stays case-sensitive. */
+/* Canonical actor names are ASCII-lowercase; strcmp stays case-sensitive.
+ * Arguments:
+ *   dst: inout, char *dst
+ *   cap: in, size_t cap
+ *   src: in, const char *src
+ * Returns: nothing. */
 static void name_downcase(char *dst, size_t cap, const char *src) {
     size_t i;
 
@@ -40,6 +45,9 @@ static ta_mutex_t g_mu;
 static int g_mu_ok;
 static int g_ready;
 
+/* ensure_mutex -- Ensure mutex.
+ * Arguments: none.
+ * Returns: nothing. */
 static void ensure_mutex(void) {
     if (!g_mu_ok) {
         if (ta_mutex_init(&g_mu) == 0) {
@@ -48,6 +56,9 @@ static void ensure_mutex(void) {
     }
 }
 
+/* ensure_init -- Ensure init.
+ * Arguments: none.
+ * Returns: nothing. */
 static void ensure_init(void) {
     if (!g_ready) {
         g_n = 0;
@@ -56,6 +67,9 @@ static void ensure_init(void) {
     }
 }
 
+/* ta_registry_reset -- Ta registry reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_registry_reset(void) {
     ensure_mutex();
     if (!g_mu_ok) {
@@ -68,6 +82,11 @@ void ta_registry_reset(void) {
     ta_mutex_unlock(&g_mu);
 }
 
+/* ta_registry_register -- Ta registry register.
+ * Arguments:
+ *   name: in, const char *name
+ *   fn: in, ta_enqueue_fn fn
+ * Returns: int. */
 int ta_registry_register(const char *name, ta_enqueue_fn fn) {
     size_t i;
     size_t nlen;
@@ -106,6 +125,10 @@ int ta_registry_register(const char *name, ta_enqueue_fn fn) {
     return 0;
 }
 
+/* ta_registry_unregister -- Ta registry unregister.
+ * Arguments:
+ *   name: in, const char *name
+ * Returns: int. */
 int ta_registry_unregister(const char *name) {
     size_t i;
     char key[TA_NAME_MAX];
@@ -134,6 +157,10 @@ int ta_registry_unregister(const char *name) {
     return -1;
 }
 
+/* ta_registry_lookup -- Ta registry lookup.
+ * Arguments:
+ *   name: in, const char *name
+ * Returns: ta_enqueue_fn. */
 ta_enqueue_fn ta_registry_lookup(const char *name) {
     size_t i;
     ta_enqueue_fn fn = NULL;
@@ -160,6 +187,12 @@ ta_enqueue_fn ta_registry_lookup(const char *name) {
     return fn;
 }
 
+/* ta_registry_copy_names -- Ta registry copy names.
+ * Arguments:
+ *   dst: inout, char *dst
+ *   stride: in, size_t stride
+ *   max: in, size_t max
+ * Returns: size_t. */
 size_t ta_registry_copy_names(char *dst, size_t stride, size_t max) {
     size_t i;
     size_t n;
@@ -184,6 +217,11 @@ size_t ta_registry_copy_names(char *dst, size_t stride, size_t max) {
     return n;
 }
 
+/* ta_registry_post -- Ta registry post.
+ * Arguments:
+ *   name: in, const char *name
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_registry_post(const char *name, const ta_event_envelope_t *env) {
     ta_enqueue_fn fn;
 
@@ -194,6 +232,12 @@ int ta_registry_post(const char *name, const ta_event_envelope_t *env) {
     return fn(env);
 }
 
+/* ta_debug_status_reply -- Ta debug status reply.
+ * Arguments:
+ *   req: in, const ta_event_envelope_t *req
+ *   actor_name: in, const char *actor_name
+ *   text: in, const char *text
+ * Returns: int. */
 int ta_debug_status_reply(const ta_event_envelope_t *req, const char *actor_name,
                           const char *text) {
     ta_event_envelope_t reply;

@@ -20,6 +20,14 @@ static int checks;
         }                                                                      \
     } while (0)
 
+/* build_put -- Build an HTTP PUT request for one KV key.
+ * Arguments:
+ *   dst: out, char *dst
+ *   cap: in, size_t cap
+ *   key: in, const char *key
+ *   body: in, const void *body
+ *   n: in, size_t n
+ * Returns: size_t. */
 static size_t build_put(char *dst, size_t cap, const char *key,
                         const void *body, size_t n) {
     int hdr;
@@ -32,6 +40,9 @@ static size_t build_put(char *dst, size_t cap, const char *key,
     return (size_t)hdr + n;
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     char req[2048];
     size_t n;

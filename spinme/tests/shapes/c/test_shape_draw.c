@@ -21,6 +21,16 @@ static int g_push_n;
 static int g_push_h[16];
 static int g_push_y[16];
 
+/* rec_push -- Rec push.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   px: in, const ta_pack66_t *px
+ *   stride_px: in, int stride_px
+ *   ctx: inout, void *ctx
+ * Returns: nothing. */
 static void rec_push(int x, int y, int w, int h, const ta_pack66_t *px,
                      int stride_px, void *ctx) {
     (void)x;
@@ -35,6 +45,9 @@ static void rec_push(int x, int y, int w, int h, const ta_pack66_t *px,
     g_push_n++;
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     unsigned a, b, c;
     ta_pack66_t add;

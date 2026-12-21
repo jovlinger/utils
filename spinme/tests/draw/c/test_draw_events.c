@@ -23,12 +23,19 @@ static int checks;
 static ta_event_envelope_t g_last_reply;
 static int g_replies;
 
+/* sink_enqueue -- Sink enqueue.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int sink_enqueue(const ta_event_envelope_t *env) {
     g_last_reply = *env;
     g_replies++;
     return 0;
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     ta_event_envelope_t env;
     const ta_draw_stats_t *st;

@@ -9,13 +9,40 @@
 
 #include <string.h>
 
+/* bake_viewport -- Bake viewport.
+ * Arguments:
+ *   vp: inout, ta_shape_viewport_t *vp
+ *   ex: in, int ex
+ *   ey: in, int ey
+ *   base: in, const ta_shape_bitmap_t *base
+ *   base_x: in, int base_x
+ *   base_y: in, int base_y
+ * Returns: int. */
 static int bake_viewport(ta_shape_viewport_t *vp, int ex, int ey,
                          const ta_shape_bitmap_t *base, int base_x,
                          int base_y);
+/* bake_recolor -- Bake recolor.
+ * Arguments:
+ *   rc: inout, ta_shape_recolor_t *rc
+ *   ex: in, int ex
+ *   ey: in, int ey
+ *   base: in, const ta_shape_bitmap_t *base
+ *   base_x: in, int base_x
+ *   base_y: in, int base_y
+ * Returns: int. */
 static int bake_recolor(ta_shape_recolor_t *rc, int ex, int ey,
                         const ta_shape_bitmap_t *base, int base_x,
                         int base_y);
 
+/* ta_draw_blit_bitmap -- Ta draw blit bitmap.
+ * Arguments:
+ *   dst: inout, ta_pack66_t *dst
+ *   dst_w: in, uint16_t dst_w
+ *   dst_h: in, uint16_t dst_h
+ *   ox: in, int ox
+ *   oy: in, int oy
+ *   src: in, const ta_shape_bitmap_t *src
+ * Returns: nothing. */
 void ta_draw_blit_bitmap(ta_pack66_t *dst, uint16_t dst_w, uint16_t dst_h,
                          int ox, int oy, const ta_shape_bitmap_t *src) {
     uint16_t y;
@@ -49,7 +76,17 @@ void ta_draw_blit_bitmap(ta_pack66_t *dst, uint16_t dst_w, uint16_t dst_h,
 }
 
 /* Copy the base crop that sits under exterior (ex,ey,w,h) into dst.
- * Album art is always opaque (a2=3); not a special blend case. */
+ * Album art is always opaque (a2=3); not a special blend case.
+ * Arguments:
+ *   dst: inout, ta_pack66_t *dst
+ *   w: in, uint16_t w
+ *   h: in, uint16_t h
+ *   ex: in, int ex
+ *   ey: in, int ey
+ *   base: in, const ta_shape_bitmap_t *base
+ *   base_x: in, int base_x
+ *   base_y: in, int base_y
+ * Returns: nothing. */
 static void blit_base_crop(ta_pack66_t *dst, uint16_t w, uint16_t h, int ex,
                            int ey, const ta_shape_bitmap_t *base, int base_x,
                            int base_y) {
@@ -75,18 +112,32 @@ static void blit_base_crop(ta_pack66_t *dst, uint16_t w, uint16_t h, int ex,
             p = base->pixels[(size_t)sy * base->w + (size_t)sx];
             ta_unpack66(p, &r, &g, &b, &a);
             (void)a;
+            /* ta_pack66_rgba -- Ta pack66 rgba.
+             * Arguments:
+             *   r: in, r
+             *   g: in, g
+             *   b: in, b
+             * Returns: dst[(size_t)y * w + x] =. */
             dst[(size_t)y * w + x] = ta_pack66_rgba(r, g, b, 3);
         }
     }
 }
 
-/* Clear, base crop (optional), under (optional), then children L->R. */
+/* Clear, base crop (optional), under (optional), then children L->R.
+ * Arguments:
+ *   l2r: inout, ta_shape_l2r_t *l2r
+ *   under: in, const ta_shape_bitmap_t *under
+ *   ex: in, int ex
+ *   ey: in, int ey
+ *   base: in, const ta_shape_bitmap_t *base
+ *   base_x: in, int base_x
+ *   base_y: in, int base_y
+ * Returns: int. */
 static int rebuild_l2r(ta_shape_l2r_t *l2r, const ta_shape_bitmap_t *under,
                        int ex, int ey, const ta_shape_bitmap_t *base,
                        int base_x, int base_y) {
     size_t wi;
-    unsigned tmp[8];
-    int ox = 0;
+        int ox = 0;
     size_t item = 0;
 
     if (l2r->pixels == NULL || l2r->w == 0 || l2r->h == 0) {
@@ -108,15 +159,15 @@ static int rebuild_l2r(ta_shape_l2r_t *l2r, const ta_shape_bitmap_t *under,
         size_t got;
         size_t i;
 
-        got = ta_shapepack_decode_word(l2r->pack[wi], tmp, 8);
+        got = ta_count_shapepack_word_slots(l2r->pack[wi]);
         for (i = 0; i < got; i++) {
             ta_shape_bitmap_t *ch;
             int kern = 0;
 
-            if (tmp[i] == 0) {
+            if (ta_get_shapepack_word_index(l2r->pack[wi], (unsigned)i) == 0) {
                 continue;
             }
-            ch = ta_shape_table_get(tmp[i]);
+            ch = ta_shape_table_get(ta_get_shapepack_word_index(l2r->pack[wi], (unsigned)i));
             if (ch == NULL || ch->tag != TA_SHAPE_TAG_BITMAP) {
                 return -1;
             }
@@ -137,26 +188,28 @@ static int rebuild_l2r(ta_shape_l2r_t *l2r, const ta_shape_bitmap_t *under,
     return 0;
 }
 
-/* Bake dirty L2R children of a T2B (transparent paper). */
+/* Bake dirty L2R children of a T2B (transparent paper).
+ * Arguments:
+ *   t2b: inout, ta_shape_t2b_t *t2b
+ * Returns: int. */
 static int bake_t2b_children(ta_shape_t2b_t *t2b) {
     size_t wi;
-    unsigned tmp[8];
 
     if (t2b == NULL || t2b->pack == NULL) {
         return -1;
     }
     wi = 0;
     for (;;) {
-        size_t got = ta_shapepack_decode_word(t2b->pack[wi], tmp, 8);
+        size_t got = ta_count_shapepack_word_slots(t2b->pack[wi]);
         size_t i;
 
         for (i = 0; i < got; i++) {
             ta_shape_bitmap_t *ch;
 
-            if (tmp[i] == 0) {
+            if (ta_get_shapepack_word_index(t2b->pack[wi], (unsigned)i) == 0) {
                 continue;
             }
-            ch = ta_shape_table_get(tmp[i]);
+            ch = ta_shape_table_get(ta_get_shapepack_word_index(t2b->pack[wi], (unsigned)i));
             if (ch == NULL) {
                 return -1;
             }
@@ -177,12 +230,19 @@ static int bake_t2b_children(ta_shape_t2b_t *t2b) {
     return 0;
 }
 
-/* Clear, optional base crop, then children top->bottom with H justify. */
+/* Clear, optional base crop, then children top->bottom with H justify.
+ * Arguments:
+ *   t2b: inout, ta_shape_t2b_t *t2b
+ *   ex: in, int ex
+ *   ey: in, int ey
+ *   base: in, const ta_shape_bitmap_t *base
+ *   base_x: in, int base_x
+ *   base_y: in, int base_y
+ * Returns: int. */
 static int rebuild_t2b(ta_shape_t2b_t *t2b, int ex, int ey,
                        const ta_shape_bitmap_t *base, int base_x, int base_y) {
     size_t wi;
-    unsigned tmp[8];
-    int oy = 0;
+        int oy = 0;
     size_t item = 0;
 
     if (t2b->pixels == NULL || t2b->w == 0 || t2b->h == 0) {
@@ -204,7 +264,7 @@ static int rebuild_t2b(ta_shape_t2b_t *t2b, int ex, int ey,
         size_t got;
         size_t i;
 
-        got = ta_shapepack_decode_word(t2b->pack[wi], tmp, 8);
+        got = ta_count_shapepack_word_slots(t2b->pack[wi]);
         for (i = 0; i < got; i++) {
             ta_shape_bitmap_t *ch;
             int kern = 0;
@@ -213,10 +273,10 @@ static int rebuild_t2b(ta_shape_t2b_t *t2b, int ex, int ey,
             int chh;
             ta_shape_bitmap_t as_bm;
 
-            if (tmp[i] == 0) {
+            if (ta_get_shapepack_word_index(t2b->pack[wi], (unsigned)i) == 0) {
                 continue;
             }
-            ch = ta_shape_table_get(tmp[i]);
+            ch = ta_shape_table_get(ta_get_shapepack_word_index(t2b->pack[wi], (unsigned)i));
             if (ch == NULL || ch->pixels == NULL) {
                 return -1;
             }
@@ -254,7 +314,15 @@ static int rebuild_t2b(ta_shape_t2b_t *t2b, int ex, int ey,
     return 0;
 }
 
-/* Bake a generation child (L2R / Viewport / Recolor) before a parent reads it. */
+/* Bake a generation child (L2R / Viewport / Recolor) before a parent reads it.
+ * Arguments:
+ *   child: inout, ta_shape_bitmap_t *child
+ *   ex: in, int ex
+ *   ey: in, int ey
+ *   base: in, const ta_shape_bitmap_t *base
+ *   base_x: in, int base_x
+ *   base_y: in, int base_y
+ * Returns: int. */
 static int bake_gen_child(ta_shape_bitmap_t *child, int ex, int ey,
                           const ta_shape_bitmap_t *base, int base_x,
                           int base_y) {
@@ -301,7 +369,15 @@ static int bake_gen_child(ta_shape_bitmap_t *child, int ex, int ey,
     return -1;
 }
 
-/* Recolor: bake child, then remap exact from RGB -> to RGB (a2 unchanged). */
+/* Recolor: bake child, then remap exact from RGB -> to RGB (a2 unchanged).
+ * Arguments:
+ *   rc: inout, ta_shape_recolor_t *rc
+ *   ex: in, int ex
+ *   ey: in, int ey
+ *   base: in, const ta_shape_bitmap_t *base
+ *   base_x: in, int base_x
+ *   base_y: in, int base_y
+ * Returns: int. */
 static int bake_recolor(ta_shape_recolor_t *rc, int ex, int ey,
                         const ta_shape_bitmap_t *base, int base_x,
                         int base_y) {
@@ -317,7 +393,15 @@ static int bake_recolor(ta_shape_recolor_t *rc, int ex, int ey,
     return ta_shape_recolor_bake(rc);
 }
 
-/* Viewport: window = base crop + child at -ox (+ wrapped copy). */
+/* Viewport: window = base crop + child at -ox (+ wrapped copy).
+ * Arguments:
+ *   vp: inout, ta_shape_viewport_t *vp
+ *   ex: in, int ex
+ *   ey: in, int ey
+ *   base: in, const ta_shape_bitmap_t *base
+ *   base_x: in, int base_x
+ *   base_y: in, int base_y
+ * Returns: int. */
 static int bake_viewport(ta_shape_viewport_t *vp, int ex, int ey,
                          const ta_shape_bitmap_t *base, int base_x,
                          int base_y) {
@@ -352,6 +436,11 @@ static int bake_viewport(ta_shape_viewport_t *vp, int ex, int ey,
     return 0;
 }
 
+/* ta_draw_phase1 -- Ta draw phase1.
+ * Arguments:
+ *   scene: inout, ta_draw_scene_t *scene
+ *   opts: in, const ta_phase1_opts_t *opts
+ * Returns: int. */
 int ta_draw_phase1(ta_draw_scene_t *scene, const ta_phase1_opts_t *opts) {
     size_t i;
     ta_shape_bitmap_t *under = NULL;

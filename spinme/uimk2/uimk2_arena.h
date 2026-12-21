@@ -29,36 +29,66 @@ typedef struct {
     bool sealed;
 } uimk2_arena;
 
-/* buf must be 4-aligned. */
+/* buf must be 4-aligned.
+ * Arguments:
+ *   a: inout, uimk2_arena *a
+ *   buf: inout, void *buf
+ *   cap: in, uint32_t cap
+ * Returns: nothing. */
 void uimk2_arena_init(uimk2_arena *a, void *buf, uint32_t cap);
 
 /* Bump-allocate n bytes, rounded up to 4. NULL when top would pass cap;
- * the arena is unchanged then. */
+ * the arena is unchanged then.
+ * Arguments:
+ *   a: inout, uimk2_arena *a
+ *   n: in, uint32_t n
+ * Returns: void *. */
 void *uimk2_arena_alloc(uimk2_arena *a, uint32_t n);
 
 /* An alloc that is not part of the dynamic text stack. After seal it must
  * survive: a rewind to any mark below its end is refused, so the bytes a
  * refused rewind would have freed stay as a hole. Only uimk2_arena_reset
- * drops it. Before seal it is an ordinary static alloc. */
+ * drops it. Before seal it is an ordinary static alloc.
+ * Arguments:
+ *   a: inout, uimk2_arena *a
+ *   n: in, uint32_t n
+ * Returns: void *. */
 void *uimk2_arena_alloc_pinned(uimk2_arena *a, uint32_t n);
 
-/* static_top = album_mark = song_mark = top. Once only. */
+/* static_top = album_mark = song_mark = top. Once only.
+ * Arguments:
+ *   a: inout, uimk2_arena *a
+ * Returns: nothing. */
 void uimk2_arena_seal(uimk2_arena *a);
 
-/* song_mark = top. Called after the album region is built. */
+/* song_mark = top. Called after the album region is built.
+ * Arguments:
+ *   a: inout, uimk2_arena *a
+ * Returns: nothing. */
 void uimk2_arena_mark_song(uimk2_arena *a);
 
 /* top = mark. Legal only when sealed, mark is static_top, album_mark, or
  * song_mark, mark <= top, and no pinned alloc ends above mark. Returns
- * false and changes nothing otherwise. */
+ * false and changes nothing otherwise.
+ * Arguments:
+ *   a: inout, uimk2_arena *a
+ *   mark: in, uint32_t mark
+ * Returns: bool. */
 bool uimk2_arena_rewind(uimk2_arena *a, uint32_t mark);
 
 /* The overflow path and the only reclamation: top = album_mark = song_mark
  * = static_top, and pinned allocs are dropped. Every pointer above
- * static_top is invalid afterwards. */
+ * static_top is invalid afterwards.
+ * Arguments:
+ *   a: inout, uimk2_arena *a
+ * Returns: nothing. */
 void uimk2_arena_reset(uimk2_arena *a);
 
-/* Offset of p within the arena. */
+/* Offset of p within the arena.
+ * Arguments:
+ *   a: in, const uimk2_arena *a
+ *   p: in, const void *p
+ * Returns: uint32_t. */
 uint32_t uimk2_arena_off(const uimk2_arena *a, const void *p);
 
 /* ---- dynamic text stack ------------------------------------------------ */
@@ -78,6 +108,11 @@ typedef enum {
     UIMK2_TT_FAIL       /* the text does not fit even after a reset */
 } uimk2_tt_result;
 
+/* uimk2_track_text_init -- Uimk2 track text init.
+ * Arguments:
+ *   t: inout, uimk2_track_text *t
+ *   a: inout, uimk2_arena *a
+ * Returns: nothing. */
 void uimk2_track_text_init(uimk2_track_text *t, uimk2_arena *a);
 
 /* Apply a new snapshot. An artist or album change rewinds to album_mark and
@@ -85,7 +120,13 @@ void uimk2_track_text_init(uimk2_track_text *t, uimk2_arena *a);
  * change rewinds to song_mark and rebuilds the title; the album region bytes
  * stay. A refused rewind leaves the old bytes as a hole and allocates at
  * top. If top would pass cap, reset to static_top and rebuild album then
- * song. The inputs must not point into the arena. */
+ * song. The inputs must not point into the arena.
+ * Arguments:
+ *   t: inout, uimk2_track_text *t
+ *   artist: in, const char *artist
+ *   album: in, const char *album
+ *   title: in, const char *title
+ * Returns: uimk2_tt_result. */
 uimk2_tt_result uimk2_track_text_set(uimk2_track_text *t, const char *artist,
                                      const char *album, const char *title);
 

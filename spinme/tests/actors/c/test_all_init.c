@@ -23,6 +23,11 @@ static int g_draw;
 static int g_net;
 static int g_log;
 
+/* count_init -- Count init.
+ * Arguments:
+ *   slot: inout, int *slot
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int count_init(int *slot, const ta_event_envelope_t *env) {
     if (env->event.type == TA_EV_ALL_PERFORM_INIT) {
         (*slot)++;
@@ -30,16 +35,31 @@ static int count_init(int *slot, const ta_event_envelope_t *env) {
     return 0;
 }
 
+/* enq_draw -- Enq draw.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int enq_draw(const ta_event_envelope_t *env) {
     return count_init(&g_draw, env);
 }
+/* enq_net -- Enq net.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int enq_net(const ta_event_envelope_t *env) {
     return count_init(&g_net, env);
 }
+/* enq_log -- Enq log.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int enq_log(const ta_event_envelope_t *env) {
     return count_init(&g_log, env);
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     ta_event_t ev;
     const char *blob = "http://gmk.local:9";

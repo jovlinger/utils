@@ -5,12 +5,22 @@
 
 #include <string.h>
 
+/* ta_net_mpd_reset -- Ta net mpd reset.
+ * Arguments:
+ *   m: inout, ta_net_mpd_t *m
+ * Returns: nothing. */
 void ta_net_mpd_reset(ta_net_mpd_t *m) {
     if (m != NULL) {
         memset(m, 0, sizeof(*m));
     }
 }
 
+/* remember_reply -- Remember reply.
+ * Arguments:
+ *   m: inout, ta_net_mpd_t *m
+ *   reply_to: in, const char *reply_to
+ *   session: in, ta_session_id_t session
+ * Returns: nothing. */
 static void remember_reply(ta_net_mpd_t *m, const char *reply_to,
                            ta_session_id_t session) {
     if (reply_to != NULL && reply_to[0] != '\0') {
@@ -21,6 +31,11 @@ static void remember_reply(ta_net_mpd_t *m, const char *reply_to,
     m->session_id = session;
 }
 
+/* complete_reply -- Complete reply.
+ * Arguments:
+ *   m: inout, ta_net_mpd_t *m
+ *   done: in, ta_event_type_t done
+ * Returns: int. */
 static int complete_reply(ta_net_mpd_t *m, ta_event_type_t done) {
     ta_event_envelope_t reply;
 
@@ -38,6 +53,11 @@ static int complete_reply(ta_net_mpd_t *m, ta_event_type_t done) {
     return ta_registry_post(m->reply_to, &reply);
 }
 
+/* ta_net_mpd_handle -- Ta net mpd handle.
+ * Arguments:
+ *   m: inout, ta_net_mpd_t *m
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_net_mpd_handle(ta_net_mpd_t *m, const ta_event_envelope_t *env) {
     if (m == NULL || env == NULL) {
         return -1;
@@ -80,6 +100,10 @@ int ta_net_mpd_handle(ta_net_mpd_t *m, const ta_event_envelope_t *env) {
     }
 }
 
+/* ta_net_mpd_tick -- Ta net mpd tick.
+ * Arguments:
+ *   m: inout, ta_net_mpd_t *m
+ * Returns: int. */
 int ta_net_mpd_tick(ta_net_mpd_t *m) {
     if (m == NULL) {
         return -1;

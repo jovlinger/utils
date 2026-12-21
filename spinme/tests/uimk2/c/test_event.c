@@ -45,10 +45,19 @@ typedef struct {
     uint32_t nhandled;
 } model;
 
+/* model_init -- Model init.
+ * Arguments:
+ *   m: inout, model *m
+ * Returns: nothing. */
 static void model_init(model *m) {
     memset(m, 0, sizeof *m);
 }
 
+/* hit_button -- Hit button.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ * Returns: bool. */
 static bool hit_button(int x, int y) {
     return x >= BUTTON_X && y >= BUTTON_Y && x < BUTTON_X + BUTTON_W &&
            y < BUTTON_Y + BUTTON_H;
@@ -56,7 +65,12 @@ static bool hit_button(int x, int y) {
 
 /* The event handler: one switch on the selector. The event pointer is a
  * slot in the ring, still owned, so the handler may push without the
- * pointer going stale. */
+ * pointer going stale.
+ * Arguments:
+ *   m: inout, model *m
+ *   r: inout, uimk2_ring *r
+ *   e: in, const uimk2_event *e
+ * Returns: nothing. */
 static void handle(model *m, uimk2_ring *r, const uimk2_event *e) {
     if (m->nhandled < sizeof m->handled) {
         m->handled[m->nhandled++] = e->selector;
@@ -99,7 +113,11 @@ static void handle(model *m, uimk2_ring *r, const uimk2_event *e) {
     }
 }
 
-/* One pass of the B loop body: peek, handle, pop. False when idle. */
+/* One pass of the B loop body: peek, handle, pop. False when idle.
+ * Arguments:
+ *   m: inout, model *m
+ *   r: inout, uimk2_ring *r
+ * Returns: bool. */
 static bool step(model *m, uimk2_ring *r) {
     uimk2_event *e = uimk2_ring_peek(r);
     if (e == NULL) {
@@ -110,21 +128,37 @@ static bool step(model *m, uimk2_ring *r) {
     return true;
 }
 
+/* drain -- Drain.
+ * Arguments:
+ *   m: inout, model *m
+ *   r: inout, uimk2_ring *r
+ * Returns: nothing. */
 static void drain(model *m, uimk2_ring *r) {
     while (step(m, r)) {
     }
 }
 
-/* Selector of the i-th queued event, counting from the head. */
+/* Selector of the i-th queued event, counting from the head.
+ * Arguments:
+ *   r: in, const uimk2_ring *r
+ *   i: in, uint32_t i
+ * Returns: uimk2_event_sel. */
 static uimk2_event_sel sel_at(const uimk2_ring *r, uint32_t i) {
     return (uimk2_event_sel)r->slot[(r->head + i) % QUEUE_DEPTH].selector;
 }
 
+/* ev_at -- Ev at.
+ * Arguments:
+ *   r: in, const uimk2_ring *r
+ *   i: in, uint32_t i
+ * Returns: const uimk2_event *. */
 static const uimk2_event *ev_at(const uimk2_ring *r, uint32_t i) {
     return &r->slot[(r->head + i) % QUEUE_DEPTH];
 }
 
-/* ---- tests ---- */
+/* ---- tests ----
+ * Arguments: none.
+ * Returns: nothing. */
 
 static void test_init_empty(void) {
     uimk2_ring r;
@@ -136,6 +170,9 @@ static void test_init_empty(void) {
     CHECK(QUEUE_DEPTH == 8u);
 }
 
+/* test_event_shape -- Test event shape.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_event_shape(void) {
     uimk2_event e;
     CHECK(sizeof e.selector == 1);
@@ -144,6 +181,9 @@ static void test_event_shape(void) {
     CHECK(UIMK2_EV_COUNT <= 255);
 }
 
+/* test_fifo_order -- Test fifo order.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_fifo_order(void) {
     uimk2_ring r;
     uimk2_ring_init(&r);
@@ -164,6 +204,9 @@ static void test_fifo_order(void) {
     CHECK(!uimk2_ring_pop(&r));
 }
 
+/* test_full_ring_drops -- Test full ring drops.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_full_ring_drops(void) {
     uimk2_ring r;
     uint32_t i;
@@ -191,6 +234,9 @@ static void test_full_ring_drops(void) {
     CHECK(r.dropped == 1);
 }
 
+/* test_wraparound_keeps_order -- Test wraparound keeps order.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_wraparound_keeps_order(void) {
     uimk2_ring r;
     model m;
@@ -220,6 +266,9 @@ static void test_wraparound_keeps_order(void) {
     CHECK(uimk2_ring_peek(&r) == NULL);
 }
 
+/* test_peek_handle_pop_ownership -- Test peek handle pop ownership.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_peek_handle_pop_ownership(void) {
     uimk2_ring r;
     uimk2_event *e;
@@ -246,7 +295,9 @@ static void test_peek_handle_pop_ownership(void) {
 }
 
 /* DESIGN sample: a detent at t = 0 with the screen off. A pools the rotation
- * and posts screen_on plus one volume message. */
+ * and posts screen_on plus one volume message.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_sample_wake_detent(void) {
     uimk2_ring r;
     model m;
@@ -278,7 +329,9 @@ static void test_sample_wake_detent(void) {
 }
 
 /* DESIGN sample: the poll scheduler fires, then A messages 42 and 43. The
- * ring holds values, so 43 does not replace 42. */
+ * ring holds values, so 43 does not replace 42.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_sample_volume_behind_poll(void) {
     uimk2_ring r;
     model m;
@@ -308,7 +361,9 @@ static void test_sample_volume_behind_poll(void) {
 
 /* DESIGN sample: touch at (180, 20) and a second touch before the first is
  * handled. Both presses are kept. Each hit on the transport button makes B
- * push toggle behind whatever is already queued. */
+ * push toggle behind whatever is already queued.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_sample_two_presses(void) {
     uimk2_ring r;
     model m;
@@ -349,6 +404,9 @@ static void test_sample_two_presses(void) {
     CHECK(m.toggles == 2);
 }
 
+/* test_a_side_posts_only -- Test a side posts only.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_a_side_posts_only(void) {
     uimk2_ring r;
     model m;
@@ -371,6 +429,9 @@ static void test_a_side_posts_only(void) {
     CHECK(m.presses == 1);
 }
 
+/* test_b_side_pushes -- Test b side pushes.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_b_side_pushes(void) {
     uimk2_ring r;
     model m;
@@ -390,6 +451,9 @@ static void test_b_side_pushes(void) {
     CHECK(m.polls == 1);
 }
 
+/* test_toggle_appends_never_coalesces -- Test toggle appends never coalesces.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_toggle_appends_never_coalesces(void) {
     uimk2_ring r;
     model m;
@@ -404,6 +468,9 @@ static void test_toggle_appends_never_coalesces(void) {
     CHECK(m.playing);
 }
 
+/* test_selector_names -- Test selector names.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_selector_names(void) {
     int i, j;
     const char *names[UIMK2_EV_COUNT];
@@ -422,6 +489,9 @@ static void test_selector_names(void) {
                  "update_render_draw") == 0);
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     test_init_empty();
     test_event_shape();

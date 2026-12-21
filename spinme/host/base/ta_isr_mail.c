@@ -3,6 +3,10 @@
 #include <stdio.h>
 #include <string.h>
 
+/* ta_isr_mail_reset -- Ta isr mail reset.
+ * Arguments:
+ *   m: inout, ta_isr_mail_t *m
+ * Returns: nothing. */
 void ta_isr_mail_reset(ta_isr_mail_t *m) {
     if (m == NULL) {
         return;
@@ -10,6 +14,11 @@ void ta_isr_mail_reset(ta_isr_mail_t *m) {
     memset(m, 0, sizeof(*m));
 }
 
+/* ta_isr_mail_push_from_isr -- Ta isr mail push from isr.
+ * Arguments:
+ *   m: inout, ta_isr_mail_t *m
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int TA_ISR_ATTR. */
 int TA_ISR_ATTR ta_isr_mail_push_from_isr(ta_isr_mail_t *m,
                                           const ta_event_envelope_t *env) {
     uint32_t head;
@@ -46,6 +55,11 @@ int TA_ISR_ATTR ta_isr_mail_push_from_isr(ta_isr_mail_t *m,
     return 0;
 }
 
+/* ta_isr_mail_drain_to_queue -- Ta isr mail drain to queue.
+ * Arguments:
+ *   m: inout, ta_isr_mail_t *m
+ *   draw_q: inout, ta_queue_t *draw_q
+ * Returns: size_t. */
 size_t ta_isr_mail_drain_to_queue(ta_isr_mail_t *m, ta_queue_t *draw_q) {
     size_t n = 0;
     uint32_t head;

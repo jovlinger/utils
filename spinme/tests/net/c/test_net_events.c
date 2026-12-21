@@ -29,22 +29,36 @@ static int g_be_toggle;
 static int g_be_vol;
 static int g_be_vol_last;
 
+/* mpd_sink -- Mpd sink.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int mpd_sink(const ta_event_envelope_t *env) {
     g_reply = *env;
     g_n++;
     return 0;
 }
 
+/* be_poll -- Be poll.
+ * Arguments: none.
+ * Returns: int. */
 static int be_poll(void) {
     g_be_poll++;
     return 0;
 }
 
+/* be_toggle -- Be toggle.
+ * Arguments: none.
+ * Returns: int. */
 static int be_toggle(void) {
     g_be_toggle++;
     return 0;
 }
 
+/* be_volume -- Be volume.
+ * Arguments:
+ *   volume: in, int volume
+ * Returns: int. */
 static int be_volume(int volume) {
     g_be_vol++;
     g_be_vol_last = volume;
@@ -53,6 +67,9 @@ static int be_volume(int volume) {
 
 static const ta_net_backend_t g_fake_be = {be_poll, be_toggle, be_volume, NULL};
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     ta_event_envelope_t env;
     const ta_net_stats_t *st;

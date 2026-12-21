@@ -18,6 +18,13 @@ static int checks;
         }                                                                      \
     } while (0)
 
+/* ok_send -- Test sender that accepts a log batch and reports success.
+ * Arguments:
+ *   url: in, const char *url
+ *   rows: in, const ta_log_accept_event_t *rows
+ *   n: in, size_t n
+ *   ud: inout, void *ud
+ * Returns: int. */
 static int ok_send(const char *url, const ta_log_accept_event_t *rows, size_t n,
                    void *ud) {
     (void)url;
@@ -27,6 +34,9 @@ static int ok_send(const char *url, const ta_log_accept_event_t *rows, size_t n,
     return 0;
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     const ta_log_accept_event_t *ev;
     char big[TA_LOG_MSG_MAX + 8];

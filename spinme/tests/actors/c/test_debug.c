@@ -24,6 +24,13 @@ static int checks;
 
 static int g_sends;
 
+/* send_log -- Send log.
+ * Arguments:
+ *   url: in, const char *url
+ *   rows: in, const ta_log_accept_event_t *rows
+ *   n: in, size_t n
+ *   ud: inout, void *ud
+ * Returns: int. */
 static int send_log(const char *url, const ta_log_accept_event_t *rows,
                     size_t n, void *ud) {
     (void)url;
@@ -35,6 +42,10 @@ static int send_log(const char *url, const ta_log_accept_event_t *rows,
     return 0;
 }
 
+/* alloc_px -- Alloc px.
+ * Arguments:
+ *   count: in, size_t count
+ * Returns: ta_pack66_t *. */
 static ta_pack66_t *alloc_px(size_t count) {
     static ta_pack66_t pool[360 * 360];
     static size_t used;
@@ -48,6 +59,15 @@ static ta_pack66_t *alloc_px(size_t count) {
     return p;
 }
 
+/* push_rect -- Push rect.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   px: in, const ta_pack66_t *px
+ *   stride_px: in, int stride_px
+ * Returns: nothing. */
 static void push_rect(int x, int y, int w, int h, const ta_pack66_t *px,
                       int stride_px) {
     (void)x;
@@ -58,6 +78,9 @@ static void push_rect(int x, int y, int w, int h, const ta_pack66_t *px,
     (void)stride_px;
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     ta_follow_chrome_t chrome;
     unsigned shapes[TA_FOLLOW_N] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};

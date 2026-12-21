@@ -28,6 +28,13 @@ static uint8_t screen[SW * SH * 4];
 
 static const uint8_t PAPER[4] = {10, 20, 30, 255};
 
+/* R -- R.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ * Returns: uimk2_rect. */
 static uimk2_rect R(int x, int y, int w, int h) {
     uimk2_rect r;
     r.x = (int16_t)x;
@@ -37,19 +44,47 @@ static uimk2_rect R(int x, int y, int w, int h) {
     return r;
 }
 
+/* rect_eq -- Rect eq.
+ * Arguments:
+ *   a: in, uimk2_rect a
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ * Returns: int. */
 static int rect_eq(uimk2_rect a, int x, int y, int w, int h) {
     return a.x == x && a.y == y && a.w == w && a.h == h;
 }
 
+/* px_at -- Px at.
+ * Arguments:
+ *   px: in, const uint8_t *px
+ *   w: in, int w
+ *   x: in, int x
+ *   y: in, int y
+ * Returns: const uint8_t *. */
 static const uint8_t *px_at(const uint8_t *px, int w, int x, int y) {
     return &px[(y * w + x) * 4];
 }
 
+/* px_eq -- Px eq.
+ * Arguments:
+ *   p: in, const uint8_t *p
+ *   r: in, int r
+ *   g: in, int g
+ *   b: in, int b
+ *   a: in, int a
+ * Returns: int. */
 static int px_eq(const uint8_t *p, int r, int g, int b, int a) {
     return p[0] == r && p[1] == g && p[2] == b && p[3] == a;
 }
 
-/* Root Layout of SW x SH over the screen buffer, prefilled with SENTINEL. */
+/* Root Layout of SW x SH over the screen buffer, prefilled with SENTINEL.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   items: in, const uimk2_layout_item *items
+ *   n: in, uint16_t n
+ * Returns: uint16_t. */
 static uint16_t make_root(uimk2_bmtab *t, const uimk2_layout_item *items,
                           uint16_t n) {
     uint16_t root;
@@ -66,6 +101,13 @@ static uint16_t make_root(uimk2_bmtab *t, const uimk2_layout_item *items,
     return root;
 }
 
+/* make_glyph -- Make glyph.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   w: in, uint16_t w
+ *   h: in, uint16_t h
+ *   alpha: in, const uint8_t *alpha
+ * Returns: uint16_t. */
 static uint16_t make_glyph(uimk2_bmtab *t, uint16_t w, uint16_t h,
                            const uint8_t *alpha) {
     uint16_t g = uimk2_bm_new(t, UIMK2_BM_GLYPH);
@@ -75,6 +117,13 @@ static uint16_t make_glyph(uimk2_bmtab *t, uint16_t w, uint16_t h,
     return g;
 }
 
+/* make_raster -- Make raster.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   w: in, uint16_t w
+ *   h: in, uint16_t h
+ *   px: inout, uint8_t *px
+ * Returns: uint16_t. */
 static uint16_t make_raster(uimk2_bmtab *t, uint16_t w, uint16_t h,
                             uint8_t *px) {
     uint16_t r = uimk2_bm_new(t, UIMK2_BM_RGBA);
@@ -84,6 +133,15 @@ static uint16_t make_raster(uimk2_bmtab *t, uint16_t w, uint16_t h,
     return r;
 }
 
+/* fill -- Fill.
+ * Arguments:
+ *   px: inout, uint8_t *px
+ *   n: in, int n
+ *   r: in, int r
+ *   g: in, int g
+ *   b: in, int b
+ *   a: in, int a
+ * Returns: nothing. */
 static void fill(uint8_t *px, int n, int r, int g, int b, int a) {
     int i;
     for (i = 0; i < n; i++) {
@@ -94,7 +152,9 @@ static void fill(uint8_t *px, int n, int r, int g, int b, int a) {
     }
 }
 
-/* ---- kinds and parent index ------------------------------------------- */
+/* ---- kinds and parent index -------------------------------------------
+ * Arguments: none.
+ * Returns: nothing. */
 
 static void test_kinds_offsets_and_measure(void) {
     uimk2_bmtab t;
@@ -179,7 +239,9 @@ static void test_kinds_offsets_and_measure(void) {
     CHECK(uimk2_bm_new(&t, UIMK2_BM_RGBA) == 0);
 }
 
-/* Each kind's samples, read back through an RGBA owner and the root. */
+/* Each kind's samples, read back through an RGBA owner and the root.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_kinds_sample(void) {
     uimk2_bmtab t;
     static uimk2_layout_item items[2];
@@ -250,7 +312,9 @@ static void test_kinds_sample(void) {
     CHECK(px_eq(px_at(screen, SW, 11, 10), 71, 79, 86, 255));
 }
 
-/* ---- invalidate -------------------------------------------------------- */
+/* ---- invalidate --------------------------------------------------------
+ * Arguments: none.
+ * Returns: nothing. */
 
 static void test_invalidate_walks_parents(void) {
     uimk2_bmtab t;
@@ -326,7 +390,9 @@ static void test_invalidate_walks_parents(void) {
     CHECK(rect_eq(t.bm[root].damage, 5, 3, 19, 11)); /* union with 21,11 */
 }
 
-/* ---- repaint ----------------------------------------------------------- */
+/* ---- repaint -----------------------------------------------------------
+ * Arguments: none.
+ * Returns: nothing. */
 
 static void test_repaint_paper_and_clean_sibling(void) {
     uimk2_bmtab t;
@@ -422,6 +488,9 @@ static void test_repaint_paper_and_clean_sibling(void) {
     CHECK(memcmp(screen, snap_screen, sizeof screen) == 0);
 }
 
+/* test_opaque_stops_blend -- Test opaque stops blend.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_opaque_stops_blend(void) {
     uimk2_bmtab t;
     static uimk2_layout_item items[2];
@@ -474,6 +543,12 @@ static void test_opaque_stops_blend(void) {
 static uint32_t row_start[SH + 1];
 static uint16_t row_item[SH * 8];
 
+/* give_rows -- Give rows.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   root: in, uint16_t root
+ *   cap: in, uint32_t cap
+ * Returns: nothing. */
 static void give_rows(uimk2_bmtab *t, uint16_t root, uint32_t cap) {
     t->bm[root].u.layout.row_start = row_start;
     t->bm[root].u.layout.row_item = row_item;
@@ -481,6 +556,12 @@ static void give_rows(uimk2_bmtab *t, uint16_t root, uint32_t cap) {
     t->bm[root].u.layout.rows_ok = false;
 }
 
+/* row_is -- Row is.
+ * Arguments:
+ *   y: in, int y
+ *   want: in, const uint16_t *want
+ *   n: in, int n
+ * Returns: int. */
 static int row_is(int y, const uint16_t *want, int n) {
     int k;
     if ((int)(row_start[y + 1] - row_start[y]) != n) {
@@ -494,6 +575,9 @@ static int row_is(int y, const uint16_t *want, int n) {
     return 1;
 }
 
+/* test_root_rows -- Test root rows.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_root_rows(void) {
     uimk2_bmtab t;
     static uimk2_layout_item items[3];
@@ -582,7 +666,9 @@ static void test_root_rows(void) {
 
 /* The lists change what is walked, never the pixels: a scene of
  * overlapping half-alpha rasters renders byte-identical with and without
- * them, and with fewer samples. */
+ * them, and with fewer samples.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_root_rows_match_linear(void) {
     uimk2_bmtab t;
     static uimk2_layout_item items[6];
@@ -616,7 +702,9 @@ static void test_root_rows_match_linear(void) {
     CHECK(s_rows < s_linear);
 }
 
-/* ---- pack alignment and viewport crop, in pixels ----------------------- */
+/* ---- pack alignment and viewport crop, in pixels -----------------------
+ * Arguments: none.
+ * Returns: nothing. */
 
 static void test_pack_and_viewport_pixels(void) {
     uimk2_bmtab t;
@@ -708,7 +796,12 @@ static void test_pack_and_viewport_pixels(void) {
 #undef PAPERP
 }
 
-/* ---- bezel blit clip --------------------------------------------------- */
+/* ---- bezel blit clip ---------------------------------------------------
+ * Arguments:
+ *   w: in, uint16_t w
+ *   h: in, uint16_t h
+ *   r: in, uimk2_rect r
+ * Returns: nothing. */
 
 static void check_spans(uint16_t w, uint16_t h, uimk2_rect r) {
     int32_t x, y, x0, x1;
@@ -717,6 +810,13 @@ static void check_spans(uint16_t w, uint16_t h, uimk2_rect r) {
         int ok = 1, seen = 0;
         for (x = -1; x <= w; x++) {
             int want = y >= r.y && y < r.y + r.h && x >= r.x &&
+                       /* uimk2_bezel_visible -- Uimk2 bezel visible.
+                        * Arguments:
+                        *   w: in, w
+                        *   h: in, h
+                        *   x: in, x
+                        *   y: in, y
+                        * Returns: x < r.x + r.w &&. */
                        x < r.x + r.w && uimk2_bezel_visible(w, h, x, y);
             int got = any && x >= x0 && x < x1;
             seen |= want;
@@ -726,6 +826,9 @@ static void check_spans(uint16_t w, uint16_t h, uimk2_rect r) {
     }
 }
 
+/* test_bezel -- Test bezel.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_bezel(void) {
     int32_t x0, x1;
     uimk2_rect all = R(0, 0, 360, 360);
@@ -773,7 +876,13 @@ static uimk2_combiner combs[NCOMB] = {
     {UIMK2_COMB_A, UIMK2_COMB_CURVE, {0, 0, 0, 128}},
 };
 
-/* alpha c through the alpha-only entry ci with value v; RGB must pass */
+/* alpha c through the alpha-only entry ci with value v; RGB must pass
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   ci: in, uint8_t ci
+ *   v: in, int v
+ *   c: in, int c
+ * Returns: int. */
 static int comb_alpha(uimk2_bmtab *t, uint8_t ci, int v, int c) {
     uint8_t s[4];
     s[0] = 11;
@@ -788,6 +897,9 @@ static int comb_alpha(uimk2_bmtab *t, uint8_t ci, int v, int c) {
     return s[3];
 }
 
+/* test_combiner_ops -- Test combiner ops.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_combiner_ops(void) {
     uimk2_bmtab t;
     uint8_t s[4];
@@ -876,7 +988,9 @@ static void test_combiner_ops(void) {
 }
 
 /* The child's combiner applies to its samples before the blend, and the
- * child's own pixels are not changed. */
+ * child's own pixels are not changed.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_combiner_before_blend(void) {
     uimk2_bmtab t;
     static uimk2_layout_item items[2];
@@ -936,7 +1050,12 @@ static void test_combiner_before_blend(void) {
 #define RW 12 /* backing raster size, wider than tall */
 #define RH 10
 
-/* raster pixel (x, y) = (x, y, 0, 255) */
+/* raster pixel (x, y) = (x, y, 0, 255)
+ * Arguments:
+ *   px: inout, uint8_t *px
+ *   w: in, int w
+ *   h: in, int h
+ * Returns: nothing. */
 static void fill_coords(uint8_t *px, int w, int h) {
     int x, y;
     for (y = 0; y < h; y++) {
@@ -951,7 +1070,15 @@ static void fill_coords(uint8_t *px, int w, int h) {
 }
 
 /* The VW x VH window of px at (bx, by) shows the coordinate raster seen
- * from origin (ox, oy). */
+ * from origin (ox, oy).
+ * Arguments:
+ *   px: in, const uint8_t *px
+ *   stride: in, int stride
+ *   bx: in, int bx
+ *   by: in, int by
+ *   ox: in, int ox
+ *   oy: in, int oy
+ * Returns: int. */
 static int window_is(const uint8_t *px, int stride, int bx, int by, int ox,
                      int oy) {
     int x, y, ok = 1;
@@ -964,6 +1091,13 @@ static int window_is(const uint8_t *px, int stride, int bx, int by, int ox,
     return ok;
 }
 
+/* outside_is -- Outside is.
+ * Arguments:
+ *   px: in, const uint8_t *px
+ *   snap: in, const uint8_t *snap
+ *   bx: in, int bx
+ *   by: in, int by
+ * Returns: int. */
 static int outside_is(const uint8_t *px, const uint8_t *snap, int bx, int by) {
     int x, y, ok = 1;
     for (y = 0; y < SH; y++) {
@@ -977,6 +1111,9 @@ static int outside_is(const uint8_t *px, const uint8_t *snap, int bx, int by) {
     return ok;
 }
 
+/* test_scroll_viewport_direct -- Test scroll viewport direct.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_scroll_viewport_direct(void) {
     uimk2_bmtab t;
     static uimk2_layout_item items[1];
@@ -1045,7 +1182,9 @@ static void test_scroll_viewport_direct(void) {
     CHECK(outside_is(screen, snap, 5, 3));
 }
 
-/* Sums clamp to int16; the damage is the whole box either way. */
+/* Sums clamp to int16; the damage is the whole box either way.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_scroll_clamp(void) {
     uimk2_bmtab t;
     static uimk2_layout_item items[1];
@@ -1082,7 +1221,9 @@ static void test_scroll_clamp(void) {
 
 /* Scene: root -> hinted line cache (VW x VH, at (5, 3)) -> viewport ->
  * coordinate raster. Scrolling resamples the whole line and the screen
- * window, and nothing outside it. */
+ * window, and nothing outside it.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_scroll_through_cache(void) {
     uimk2_bmtab t;
     static uimk2_layout_item items[1];
@@ -1137,7 +1278,9 @@ static void test_scroll_through_cache(void) {
 
 /* Cache is its own kind. It stores fg composited over bg. A child
  * invalidate does not mark it. uimk2_cache_dirty does, and the bake starts
- * from bg again rather than from the bytes already in the store. */
+ * from bg again rather than from the bytes already in the store.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_cache_bakes_over_background(void) {
     uimk2_bmtab t;
     static uimk2_layout_item items[1];
@@ -1249,7 +1392,9 @@ static void test_cache_bakes_over_background(void) {
 }
 
 /* Pixel (x, y) of a w x h buffer is at index (y * w + x) * 4, in every
- * buffer the library writes: wide and tall shapes tell it from y-major. */
+ * buffer the library writes: wide and tall shapes tell it from y-major.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_row_major_buffers(void) {
     uimk2_bmtab t;
     static uimk2_layout_item items[1];
@@ -1302,6 +1447,9 @@ static void test_row_major_buffers(void) {
     CHECK(px_eq(&cache[(1 * VW + 0) * 4], 4, 4, 3 * RW + 3, 255));
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     test_kinds_offsets_and_measure();
     test_kinds_sample();

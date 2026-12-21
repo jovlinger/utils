@@ -21,14 +21,25 @@ static int selecting_on;
         }                                                                      \
     } while (0)
 
+/* on_glyph -- Record whether the glyph input is pressed.
+ * Arguments:
+ *   down: in, int down
+ * Returns: nothing. */
 static void on_glyph(int down) {
     glyph_down = down;
 }
 
+/* on_sel -- On sel.
+ * Arguments:
+ *   on: in, int on
+ * Returns: nothing. */
 static void on_sel(int on) {
     selecting_on = on;
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     ta_pack66_t a[4], b[4];
     ta_shape_bitmap_t sa, sb;

@@ -12,17 +12,27 @@
 #ifndef TA_IR_GLASS_H
 #define TA_IR_GLASS_H
 
+#include "ta_shape_dispatch.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/* Bind an IR XY root for subsequent ta_ir_glass_paint. 0 or -1. */
-int ta_ir_glass_add_xy(void *xy_root);
+/* Record one XYShape root for a later ta_ir_glass_paint.
+ * Arguments:
+ *   xy_root: in, XYShape to paint
+ * Returns: 0 on success, -1 if xy_root is NULL or the list of roots is full. */
+int ta_ir_glass_add_xy(Shape *xy_root);
+/* ta_ir_glass_reset -- Ta ir glass reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_ir_glass_reset(void);
 
 /* 2a+2b+clear on bound XY roots. No roots: still enters IR dispatch
  * (NULL no-op) so the product path uses the linked twin. Returns 1 if
- * any root was painted, 0 if dispatch-only. */
+ * any root was painted, 0 if dispatch-only.
+ * Arguments: none.
+ * Returns: int. */
 int ta_ir_glass_paint(void);
 
 #ifdef __cplusplus

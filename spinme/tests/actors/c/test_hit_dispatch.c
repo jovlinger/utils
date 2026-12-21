@@ -21,6 +21,9 @@ static int checks;
         }                                                                      \
     } while (0)
 
+/* main -- Run this test program and return 0 when every check passes.
+ * Arguments: none.
+ * Returns: 0 if the test passed, otherwise nonzero. */
 int main(void) {
     ta_follow_chrome_t chrome;
     unsigned shapes[TA_FOLLOW_N] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};

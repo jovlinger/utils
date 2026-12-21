@@ -1,7 +1,7 @@
 """Python shape tests combined by subject."""
 
 from __future__ import annotations
-from shapes.shape import draw_all, is_dirty, shape_table_clear, shape_table_set, update_all
+from shapes.shape import draw_all, is_dirty, registered_shape_classes, shape_table_clear, shape_table_get, shape_table_set, update_all
 
 # ---- from test_compose.py ----
 """Iteration 3: Python composition of library shapes (idx table).
@@ -220,7 +220,7 @@ class ComposeLayerTests(unittest.TestCase):
 
     def test_compose_does_not_register_an_app_tag(self) -> None:
         """Composition is idx wiring, not a library shape tag."""
-        names = [c.__name__ for c in ContentShape.walk_registered()]
+        names = [c.__name__ for c in registered_shape_classes(ContentShape)]
         self.assertEqual(
             names,
             [
@@ -232,9 +232,9 @@ class ComposeLayerTests(unittest.TestCase):
                 "RecolorShape",
             ],
         )
-        tags = [int(c.enum_value) for c in ContentShape.walk_registered()]
+        tags = [int(c.enum_value) for c in registered_shape_classes(ContentShape)]
         self.assertEqual(tags, [1, 2, 3, 4, 5, 6])
-        union = [c.__name__ for c in Shape.walk_registered()]
+        union = [c.__name__ for c in registered_shape_classes()]
         self.assertIn("XYShape", union)
         self.assertNotIn("TitleCompose", union)
         self.assertTrue(issubclass(XYShape, Shape))
@@ -276,11 +276,11 @@ class TitleComposeTests(unittest.TestCase):
 
 
     def test_not_a_library_shape_tag(self) -> None:
-        names = [c.__name__ for c in Shape.walk_registered()]
+        names = [c.__name__ for c in registered_shape_classes()]
         self.assertNotIn("TitleCompose", names)
         from shapes import ContentShape
 
-        self.assertEqual(len(ContentShape.walk_registered()), 6)
+        self.assertEqual(len(registered_shape_classes(ContentShape)), 6)
         self.assertEqual(len(names), 7)
 
     def test_product_idxs_are_10bit(self) -> None:
@@ -364,12 +364,12 @@ class TitleComposeTests(unittest.TestCase):
         update_c: str = self.app.update_c()
         draw_c: str = self.app.draw_c()
         self.assertIn(
-            "void TitleCompose_update(void *self, uint32_t time_millis)", update_c
+            "void TitleCompose_update(TitleCompose_struct *self, uint32_t time_millis)", update_c
         )
         self.assertNotIn("bool TitleCompose_update", update_c)
-        self.assertIn("void TitleCompose_draw(void *self)", draw_c)
+        self.assertIn("void TitleCompose_draw(TitleCompose_struct *self)", draw_c)
         self.assertNotIn(
-            "void TitleCompose_draw(void *self, uint32_t time_millis)", draw_c
+            "void TitleCompose_draw(TitleCompose_struct *self, uint32_t time_millis)", draw_c
         )
         self.assertIn("l2r_idx=905", update_c)
         self.assertIn("vp_idx=904", update_c)
@@ -460,18 +460,18 @@ _SPINME_DIR: Path = _SHAPES_DIR.parent
 
 class FollowChromeTests(unittest.TestCase):
     def setUp(self) -> None:
-        Shape.clear_slots()
+        shape_table_clear()
         self.app: FollowChrome = follow_body_fixture()
 
     def tearDown(self) -> None:
-        Shape.clear_slots()
+        shape_table_clear()
 
 
     def test_not_a_library_shape_tag(self) -> None:
-        names: List[str] = [c.__name__ for c in Shape.walk_registered()]
+        names: List[str] = [c.__name__ for c in registered_shape_classes()]
         self.assertNotIn("FollowChrome", names)
         self.assertNotIn("TitleCompose", names)
-        self.assertEqual(len(ContentShape.walk_registered()), 6)
+        self.assertEqual(len(registered_shape_classes(ContentShape)), 6)
         self.assertEqual(len(names), 7)
 
     def test_ten_slots_match_product(self) -> None:
@@ -556,17 +556,20 @@ class FollowChromeTests(unittest.TestCase):
         )
 
     def test_xy_roots_are_xyshape_over_content(self) -> None:
-        roots: List[XYShape] = self.app.xy_roots()
-        self.assertEqual(len(roots), TA_FOLLOW_N)
-        i: int
-        xy: XYShape
-        for i, xy in enumerate(roots):
+        seen: List[int] = [0]
+
+        def check(acc: int, xy: Optional[object]) -> int:
             self.assertIsInstance(xy, XYShape)
+            assert isinstance(xy, XYShape)
             child: Optional[Shape] = self.app.table[int(xy.child_idx)]
             self.assertIsInstance(child, ContentShape)
             self.assertNotIsInstance(child, XYShape)
-            self.assertEqual(xy.x, self.app.x[i])
-            self.assertEqual(xy.y, self.app.y[i])
+            self.assertEqual(xy.x, self.app.x[acc])
+            self.assertEqual(xy.y, self.app.y[acc])
+            return acc + 1
+
+        count: int = self.app.fold_xy(check, seen[0])
+        self.assertEqual(count, TA_FOLLOW_N)
 
     def test_title_outside_root_is_recolor(self) -> None:
         self.app.nest = TitleRecolorNest.OUTSIDE
@@ -655,15 +658,15 @@ class FollowChromeTests(unittest.TestCase):
         paint_c: str = self.app.paint_c()
         struct_c: str = self.app.struct_c()
         self.assertIn(
-            "void FollowChrome_update(void *self, uint32_t time_millis)",
+            "void FollowChrome_update(FollowChrome_struct *self, uint32_t time_millis)",
             update_c,
         )
         self.assertNotIn("bool FollowChrome_update", update_c)
-        self.assertIn("void FollowChrome_draw(void *self)", draw_c)
+        self.assertIn("void FollowChrome_draw(FollowChrome_struct *self)", draw_c)
         self.assertNotIn(
-            "void FollowChrome_draw(void *self, uint32_t time_millis)", draw_c
+            "void FollowChrome_draw(FollowChrome_struct *self, uint32_t time_millis)", draw_c
         )
-        self.assertIn("void FollowChrome_paint(void *self)", paint_c)
+        self.assertIn("void FollowChrome_paint(FollowChrome_struct *self)", paint_c)
         self.assertIn("TitleCompose_update", update_c)
         self.assertIn("XYShape_paint_screen_dispatch", paint_c)
         self.assertIn("XYShape_paint_local_dispatch", paint_c)

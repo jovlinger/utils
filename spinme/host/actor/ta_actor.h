@@ -17,9 +17,16 @@ typedef struct ta_actor {
     pthread_t thread;
 } ta_actor_t;
 
-/* Register name, set running, start the loop. 0 on success. */
+/* Register name, set running, start the loop. 0 on success.
+ * Arguments:
+ *   actor: inout, ta_actor_t *actor
+ *   name: in, const char *name
+ * Returns: int. */
 int ta_actor_init(ta_actor_t *actor, const char *name);
-/* Stop the loop, join it, unregister. Inverse of init. */
+/* Stop the loop, join it, unregister. Inverse of init.
+ * Arguments:
+ *   actor: inout, ta_actor_t *actor
+ * Returns: nothing. */
 void ta_actor_exit(ta_actor_t *actor);
 
 #endif

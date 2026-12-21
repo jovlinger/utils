@@ -66,6 +66,11 @@ static const bench_scene SCENES[] = {
     {"matched_poll", "Song", 0, 0, 0, "play", 0, 40, 40, 0, 1},
 };
 
+/* emit -- Emit.
+ * Arguments:
+ *   fmt: in, const char *fmt
+ *   ...: in, variadic arguments
+ * Returns: nothing. */
 static void emit(const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
@@ -78,11 +83,20 @@ static void emit(const char *fmt, ...) {
     }
 }
 
+/* on_ping -- On ping.
+ * Arguments:
+ *   ctx: inout, void *ctx
+ * Returns: nothing. */
 static void on_ping(void *ctx) {
     int *n = (int *)ctx;
     (*n)++;
 }
 
+/* set_text -- Set text.
+ * Arguments:
+ *   s: inout, uimk2_shape *s
+ *   text: in, const char *text
+ * Returns: nothing. */
 static void set_text(uimk2_shape *s, const char *text) {
     size_t n = strlen(text);
     if (n >= (size_t)UIMK2_ZLIST_TEXT) {
@@ -92,6 +106,18 @@ static void set_text(uimk2_shape *s, const char *text) {
     memcpy(s->text, text, n);
 }
 
+/* box -- Box.
+ * Arguments:
+ *   sel: in, uint8_t sel
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   r: in, int r
+ *   g: in, int g
+ *   b: in, int b
+ *   a: in, int a
+ * Returns: uimk2_shape_desc. */
 static uimk2_shape_desc box(uint8_t sel, int x, int y, int w, int h, int r,
                             int g, int b, int a) {
     uimk2_shape_desc d;
@@ -108,6 +134,10 @@ static uimk2_shape_desc box(uint8_t sel, int x, int y, int w, int h, int r,
     return d;
 }
 
+/* build_scene -- Build scene.
+ * Arguments:
+ *   sc: in, const bench_scene *sc
+ * Returns: int. */
 static int build_scene(const bench_scene *sc) {
     uimk2_shape_desc d[5];
     uint16_t n = 0;
@@ -168,6 +198,10 @@ static int build_scene(const bench_scene *sc) {
     return 1;
 }
 
+/* reset_frame -- Reset frame.
+ * Arguments:
+ *   sc: in, const bench_scene *sc
+ * Returns: nothing. */
 static void reset_frame(const bench_scene *sc) {
     z.curr = curr_mem;
     z.next = next_mem;
@@ -182,6 +216,10 @@ static void reset_frame(const bench_scene *sc) {
     z.shape[title_i].oy = 0;
 }
 
+/* prep_host -- Prep host.
+ * Arguments:
+ *   sc: in, const bench_scene *sc
+ * Returns: nothing. */
 static void prep_host(const bench_scene *sc) {
     uimk2_ring_init(&ring);
     uimk2_host_init(&host, &ring, 0);
@@ -199,11 +237,21 @@ static void prep_host(const bench_scene *sc) {
     }
 }
 
+/* print_row -- Print row.
+ * Arguments:
+ *   scenario: in, const char *scenario
+ *   op: in, const char *op
+ *   s: in, const bench_stats *s
+ * Returns: nothing. */
 static void print_row(const char *scenario, const char *op, const bench_stats *s) {
     emit("%-22s %-20s %5d %10.2f %10.2f %10.2f %10.2f\n", scenario, op, BENCH_N,
          s->mean_us, s->stdev_us, s->min_us, s->max_us);
 }
 
+/* warmup_urd -- Warmup urd.
+ * Arguments:
+ *   sc: in, const bench_scene *sc
+ * Returns: nothing. */
 static void warmup_urd(const bench_scene *sc) {
     int i;
     for (i = 0; i < BENCH_WARMUP; i++) {
@@ -213,6 +261,10 @@ static void warmup_urd(const bench_scene *sc) {
     }
 }
 
+/* warmup_host -- Warmup host.
+ * Arguments:
+ *   sc: in, const bench_scene *sc
+ * Returns: nothing. */
 static void warmup_host(const bench_scene *sc) {
     int i;
     for (i = 0; i < BENCH_WARMUP; i++) {
@@ -227,7 +279,9 @@ static void warmup_host(const bench_scene *sc) {
 }
 
 /* Full-frame paints before any sample, so the first row is not still
- * climbing onto the core's steady clock. Discarded. */
+ * climbing onto the core's steady clock. Discarded.
+ * Arguments: none.
+ * Returns: int. */
 static int global_warmup(void) {
     int i;
     const bench_scene *sc = &SCENES[1];
@@ -251,6 +305,10 @@ static int global_warmup(void) {
     return 1;
 }
 
+/* run_scenario -- Run scenario.
+ * Arguments:
+ *   sc: in, const bench_scene *sc
+ * Returns: int. */
 static int run_scenario(const bench_scene *sc) {
     double urd[BENCH_N];
     double burst[BENCH_N];
@@ -294,6 +352,9 @@ static int run_scenario(const bench_scene *sc) {
     return 1;
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     int i;
     int nscene = (int)(sizeof SCENES / sizeof SCENES[0]);

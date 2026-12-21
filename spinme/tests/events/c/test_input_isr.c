@@ -19,6 +19,9 @@ static int checks;
         }                                                                      \
     } while (0)
 
+/* main -- Run this test program and return 0 when every check passes.
+ * Arguments: none.
+ * Returns: 0 if the test passed, otherwise nonzero. */
 int main(void) {
     ta_isr_mail_t mail;
     ta_event_envelope_t qstore[8];

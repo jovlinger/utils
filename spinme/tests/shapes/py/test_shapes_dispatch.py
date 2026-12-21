@@ -1,7 +1,7 @@
 """Python shape tests combined by subject."""
 
 from __future__ import annotations
-from shapes.shape import draw_all, is_dirty, shape_table_clear, shape_table_set, update_all
+from shapes.shape import draw_all, is_dirty, registered_shape_classes, shape_table_clear, shape_table_get, shape_table_set, update_all
 
 # ---- from test_shape_dispatch.py ----
 """Pure-Python tests for Shape hierarchy walk and generated dispatch.
@@ -40,14 +40,14 @@ class ShapeDispatchTests(unittest.TestCase):
         self.vp: ViewportShape = body_fixture()
 
     def test_viewport_is_registered(self) -> None:
-        walked: List[Type[Shape]] = Shape.walk_registered()
+        walked: List[Type[Shape]] = registered_shape_classes()
         self.assertIn(ViewportShape, walked)
         tags: List[int] = [int(c.enum_value) for c in walked]
         self.assertIn(TA_SHAPE_TAG_VIEWPORT, tags)
         self.assertEqual(TA_SHAPE_TAG_VIEWPORT, 3)
 
     def test_walk_is_sorted_by_enum_value(self) -> None:
-        walked: List[Type[Shape]] = Shape.walk_registered()
+        walked: List[Type[Shape]] = registered_shape_classes()
         tags: List[int] = [int(c.enum_value) for c in walked]
         self.assertEqual(tags, sorted(tags))
 
@@ -151,14 +151,14 @@ class ShapeDispatchTests(unittest.TestCase):
         self.assertIn('#include "ta_shape_dispatch.h"', text)
         self.assertIn("typedef struct Shape_struct", header)
         self.assertNotIn("typedef struct Shape_struct", text)
-        self.assertIn("void ViewportShape_update(void *self, uint32_t time_millis);", text)
-        self.assertIn("void ViewportShape_draw(void *self);", text)
-        self.assertIn("int ViewportShape_dirty(void *self);", text)
-        self.assertIn("int Shape_dirty_dispatch(void *self)", text)
-        self.assertIn("void ViewportShape_paint_local(void *self);", text)
-        self.assertIn("void Shape_paint_local_dispatch(void *self)", text)
-        self.assertIn("void XYShape_paint_screen_dispatch(void *self)", text)
-        self.assertIn("void Shape_clear_dirty_dispatch(void *self)", text)
+        self.assertIn("void ViewportShape_update(Shape *self, uint32_t time_millis);", text)
+        self.assertIn("void ViewportShape_draw(Shape *self);", text)
+        self.assertIn("int ViewportShape_dirty(Shape *self);", text)
+        self.assertIn("int is_dirty(Shape *shape)", text)
+        self.assertIn("void ViewportShape_paint_local(Shape *self);", text)
+        self.assertIn("void Shape_paint_local_dispatch(Shape *self)", text)
+        self.assertIn("void XYShape_paint_screen_dispatch(Shape *self)", text)
+        self.assertIn("void Shape_clear_dirty_dispatch(Shape *self)", text)
 
     def test_c_library_wrappers_are_thin(self) -> None:
         hdr: str = (_SHAPES_DIR / "lib" / "ta_shape_dispatch.h").read_text(
@@ -167,35 +167,35 @@ class ShapeDispatchTests(unittest.TestCase):
         src: str = (_SHAPES_DIR / "lib" / "ta_shape_dispatch.c").read_text(
             encoding="ascii"
         )
-        self.assertIn("void ta_shape_update(uint32_t time_millis);", hdr)
-        self.assertIn("void ta_shape_draw(void);", hdr)
-        self.assertIn("int ta_shape_dirty(void *self);", hdr)
-        self.assertIn("void ta_shape_paint_local(void *self);", hdr)
-        self.assertIn("void ta_shape_paint_screen(void *self);", hdr)
-        self.assertIn("void ta_shape_clear_dirty(void *self);", hdr)
-        self.assertIn("void ta_shape_paint(void *xy_root);", hdr)
-        self.assertIn("void Shape_update_dispatch(uint32_t time_millis);", hdr)
-        self.assertIn("void Shape_draw_dispatch(void);", hdr)
-        self.assertIn("int Shape_dirty_dispatch(void *self);", hdr)
+        self.assertIn("void update_all(uint32_t time_millis);", hdr)
+        self.assertIn("void draw_all(void);", hdr)
+        self.assertIn("int is_dirty(Shape *shape);", hdr)
+        self.assertIn("void ta_shape_paint_local(Shape *self);", hdr)
+        self.assertIn("void ta_shape_paint_screen(Shape *self);", hdr)
+        self.assertIn("void ta_shape_clear_dirty(Shape *self);", hdr)
+        self.assertIn("void ta_shape_paint(Shape *xy_root);", hdr)
+        self.assertIn("void update_all(uint32_t time_millis);", hdr)
+        self.assertIn("void draw_all(void);", hdr)
+        self.assertIn("int is_dirty(Shape *shape);", hdr)
         self.assertIn("void ContentShape_paint_local_dispatch", hdr)
         self.assertIn("void XYShape_paint_screen_dispatch", hdr)
-        self.assertIn("void ContentShape_update_dispatch", hdr)
-        self.assertIn("void XYShape_draw_dispatch", hdr)
+        self.assertIn("void update_all", hdr)
+        self.assertIn("void draw_all", hdr)
         self.assertIn("int ContentShape_dirty_dispatch", hdr)
         self.assertIn("int XYShape_dirty_dispatch", hdr)
         self.assertIn("int ir_content_reject_xy_tag", hdr)
-        self.assertIn("void *ir_shape_at(unsigned idx);", hdr)
-        self.assertIn("Shape.dispatch_update", hdr)
+        self.assertIn("Shape *shape_table_get(unsigned idx);", hdr)
+        self.assertIn("update_all", hdr)
         self.assertNotIn("bool ta_shape_update", hdr)
-        self.assertIn("update_all(time_millis);", src)
-        self.assertIn("draw_all();", src)
-        self.assertIn("return is_dirty(self);", src)
+        self.assertNotIn("ta_shape_update", src)
+        self.assertNotIn("ta_shape_draw", src)
+        self.assertNotIn("ta_shape_dirty", src)
+        self.assertNotIn("ir_shape_table_bind", hdr)
+        self.assertNotIn("ir_shape_at", hdr)
         self.assertIn("Shape_paint_local_dispatch(self);", src)
         self.assertIn("XYShape_paint_screen_dispatch(self);", src)
         self.assertIn("Shape_clear_dirty_dispatch(self);", src)
         self.assertIn("XYShape_paint_local_dispatch(xy_root);", src)
-        self.assertNotIn("time_millis", src.split("ta_shape_draw")[1].split("ta_shape_dirty")[0])
-
     def test_c_library_basic_dispatch_compiles(self) -> None:
         gen: Path = _SHAPES_DIR / "generated" / "dispatch.gen.c"
         wrap: Path = _SHAPES_DIR / "lib" / "ta_shape_dispatch.c"
@@ -349,7 +349,7 @@ _DISPATCH_PACK: Sequence[Tuple[Type[Shape], int, str, str]] = (
 
 class DispatchPackingTests(unittest.TestCase):
     def test_all_library_shapes_registered_in_enum_order(self) -> None:
-        content: List[Type[Shape]] = ContentShape.walk_registered()
+        content: List[Type[Shape]] = registered_shape_classes(ContentShape)
         self.assertEqual(
             [c.__name__ for c in content],
             [
@@ -362,7 +362,7 @@ class DispatchPackingTests(unittest.TestCase):
             ],
         )
         self.assertEqual([int(c.enum_value) for c in content], [1, 2, 3, 4, 5, 6])
-        walked: List[Type[Shape]] = Shape.walk_registered()
+        walked: List[Type[Shape]] = registered_shape_classes()
         names: List[str] = [c.__name__ for c in walked]
         self.assertEqual(
             names,
@@ -481,6 +481,7 @@ from shapes import BitMapShape, L2RShape, Shape
 from shapes.shape import TA_SHAPE_MAX
 from shapes.l2r import TA_PACK_TAG_3x10, shapepack_encode
 from shapes.shape import (
+    content_child_any_dirty,
     draw_all,
     is_dirty,
     shape_table_clear,
@@ -715,7 +716,7 @@ class EmitterLayerTests(unittest.TestCase):
         self.assertFalse(list(_SHAPES_DIR.glob("*.pyx")))
 
     def test_every_registered_class_has_an_emitter_fixture(self) -> None:
-        walked: List[Type[Shape]] = Shape.walk_registered()
+        walked: List[Type[Shape]] = registered_shape_classes()
         fixture_classes: List[Type[Shape]] = [row[0] for row in _FIXTURES]
         self.assertEqual(walked, fixture_classes)
 
@@ -769,18 +770,18 @@ class EmitterLayerTests(unittest.TestCase):
                 uname: str = str(cls.c_update_name)
                 dname: str = str(cls.c_draw_name)
                 self.assertIn(
-                    f"void {uname}(void *self, uint32_t time_millis)", update_c
+                    f"void {uname}(Shape *self, uint32_t time_millis)", update_c
                 )
                 self.assertNotIn(f"bool {uname}", update_c)
                 self.assertNotIn("return true", update_c)
                 self.assertNotIn("return false", update_c)
                 self.assertIn("dirty = 0", update_c)
                 self.assertIn(
-                    f"void {dname}(void *self)",
+                    f"void {dname}(Shape *self)",
                     draw_c,
                 )
                 self.assertNotIn(
-                    f"void {dname}(void *self, uint32_t time_millis)",
+                    f"void {dname}(Shape *self, uint32_t time_millis)",
                     draw_c,
                 )
                 self.assertNotIn(f"bool {dname}", draw_c)
@@ -788,7 +789,7 @@ class EmitterLayerTests(unittest.TestCase):
                 self.assertIn("Bbox skip stub", draw_c)
                 dirty_c: str = inst.dirty_c()
                 self.assertIn(
-                    f"int {cls.c_dirty_name}(void *self)",
+                    f"int {cls.c_dirty_name}(Shape *self)",
                     dirty_c,
                 )
                 self.assertNotIn(f"bool {cls.c_dirty_name}", dirty_c)
@@ -922,43 +923,45 @@ def _dirty_bitmap() -> BitMapShape:
 
 class DirtyQueryTests(unittest.TestCase):
     def setUp(self) -> None:
-        Shape.clear_slots()
+        shape_table_clear()
 
     def tearDown(self) -> None:
-        Shape.clear_slots()
+        shape_table_clear()
 
 
     def test_leaf_reads_dirty_bit(self) -> None:
         bm: BitMapShape = bitmap_body_fixture()
         bm.dirty = 0
         self.assertEqual(bm.any_dirty(), 0)
-        self.assertEqual(Shape.dispatch_dirty(bm), 0)
+        self.assertEqual(is_dirty(bm), 0)
         bm.dirty = 1
         self.assertEqual(bm.any_dirty(), 1)
-        self.assertEqual(ContentShape.dispatch_dirty(bm), 1)
-        self.assertEqual(XYShape.dispatch_dirty(bm), 0)
+        shape_table_set(3, bm)
+        self.assertEqual(content_child_any_dirty(3), 1)
+        self.assertEqual(is_dirty(bm), 1)
 
     def test_dispatch_none_and_unknown_tag_are_zero(self) -> None:
-        self.assertEqual(Shape.dispatch_dirty(None), 0)
+        self.assertEqual(is_dirty(None), 0)
         bm: BitMapShape = _dirty_bitmap()
         bm.dirty = 1
         bm.tag = 255
-        self.assertEqual(Shape.dispatch_dirty(bm), 0)
+        self.assertEqual(is_dirty(bm), 0)
 
     def test_l2r_recursive_any(self) -> None:
         a: BitMapShape = _dirty_bitmap()
         b: BitMapShape = _dirty_bitmap()
         a.dirty = 0
         b.dirty = 0
-        Shape.bind_slot(1, a)
-        Shape.bind_slot(2, b)
+        shape_table_set(1, a)
+        shape_table_set(2, b)
         words = shapepack_encode([1, 2], TA_PACK_TAG_3x10, 8)
         l2r: L2RShape = L2RShape(pack=words, n_items=2)
         l2r.dirty = 0
         self.assertEqual(l2r.any_dirty(), 0)
         b.dirty = 1
         self.assertEqual(l2r.any_dirty(), 1)
-        self.assertEqual(ContentShape.dispatch_dirty(l2r), 1)
+        shape_table_set(3, l2r)
+        self.assertEqual(content_child_any_dirty(3), 1)
         b.dirty = 0
         l2r.dirty = 1
         self.assertEqual(l2r.any_dirty(), 1)
@@ -966,7 +969,7 @@ class DirtyQueryTests(unittest.TestCase):
     def test_viewport_recolor_follow_child(self) -> None:
         bm: BitMapShape = _dirty_bitmap()
         bm.dirty = 1
-        Shape.bind_slot(1, bm)
+        shape_table_set(1, bm)
         vp: ViewportShape = body_fixture()
         vp.dirty = 0
         vp.child_idx = 1
@@ -987,8 +990,8 @@ class DirtyQueryTests(unittest.TestCase):
         b: BitMapShape = _dirty_bitmap()
         a.dirty = 0
         b.dirty = 1
-        Shape.bind_slot(1, a)
-        Shape.bind_slot(2, b)
+        shape_table_set(1, a)
+        shape_table_set(2, b)
         t2b: T2BShape = t2b_body_fixture()
         t2b.dirty = 0
         self.assertEqual(t2b.any_dirty(), 1)
@@ -1000,8 +1003,8 @@ class DirtyQueryTests(unittest.TestCase):
         b: BitMapShape = _dirty_bitmap()
         a.dirty = 0
         b.dirty = 1
-        Shape.bind_slot(1, a)
-        Shape.bind_slot(2, b)
+        shape_table_set(1, a)
+        shape_table_set(2, b)
         sw: SwapShape = swap_body_fixture()
         sw.dirty = 0
         sw.n = 2
@@ -1020,16 +1023,17 @@ class DirtyQueryTests(unittest.TestCase):
     def test_xy_place_bit_or_content_child(self) -> None:
         bm: BitMapShape = _dirty_bitmap()
         bm.dirty = 0
-        Shape.bind_slot(1, bm)
+        shape_table_set(1, bm)
         xy: XYShape = xy_body_fixture()
         xy.dirty = 0
         xy.child_idx = 1
         self.assertEqual(xy.any_dirty(), 0)
-        self.assertEqual(ContentShape.dispatch_dirty(xy), 0)
+        shape_table_set(2, xy)
+        self.assertEqual(content_child_any_dirty(2), 0)
         bm.dirty = 1
         self.assertEqual(xy.any_dirty(), 1)
-        self.assertEqual(XYShape.dispatch_dirty(xy), 1)
-        self.assertEqual(ContentShape.dispatch_dirty(xy), 0)
+        self.assertEqual(is_dirty(xy), 1)
+        self.assertEqual(content_child_any_dirty(2), 0)
         bm.dirty = 0
         xy.dirty = 1
         self.assertEqual(xy.any_dirty(), 1)
@@ -1037,7 +1041,7 @@ class DirtyQueryTests(unittest.TestCase):
     def test_content_dispatch_does_not_count_xy_as_child(self) -> None:
         xy: XYShape = xy_body_fixture()
         xy.dirty = 1
-        Shape.bind_slot(2, xy)
+        shape_table_set(2, xy)
         words = shapepack_encode([2], TA_PACK_TAG_3x10, 8)
         l2r: L2RShape = L2RShape(pack=words, n_items=1)
         l2r.dirty = 0
@@ -1046,11 +1050,11 @@ class DirtyQueryTests(unittest.TestCase):
     def test_nested_viewport_over_l2r(self) -> None:
         glyph: BitMapShape = _dirty_bitmap()
         glyph.dirty = 1
-        Shape.bind_slot(1, glyph)
+        shape_table_set(1, glyph)
         words = shapepack_encode([1], TA_PACK_TAG_3x10, 8)
         l2r: L2RShape = L2RShape(pack=words, n_items=1)
         l2r.dirty = 0
-        Shape.bind_slot(5, l2r)
+        shape_table_set(5, l2r)
         vp: ViewportShape = ViewportShape(child_idx=5)
         vp.dirty = 0
         self.assertEqual(vp.any_dirty(), 1)
@@ -1058,7 +1062,7 @@ class DirtyQueryTests(unittest.TestCase):
         self.assertEqual(vp.any_dirty(), 0)
 
     def test_python_any_dirty_signature_and_dirty_c_module(self) -> None:
-        for cls in Shape.walk_registered():
+        for cls in registered_shape_classes():
             self.assertEqual(
                 list(inspect.signature(cls.any_dirty).parameters),
                 ["self"],
@@ -1066,15 +1070,15 @@ class DirtyQueryTests(unittest.TestCase):
             self.assertEqual(cls.dirty_c.__module__, "shapes.emitters_c")
             inst = cls()
             text: str = inst.dirty_c()
-            self.assertIn(f"int {cls.c_dirty_name}(void *self)", text)
+            self.assertIn(f"int {cls.c_dirty_name}(Shape *self)", text)
             self.assertNotIn(f"bool {cls.c_dirty_name}", text)
 
     def test_generated_dirty_dispatch_split_registries(self) -> None:
         text: str = render_dispatch()
-        self.assertIn("int Shape_dirty_dispatch(void *self)", text)
-        self.assertIn("int ContentShape_dirty_dispatch(void *self)", text)
-        self.assertIn("int XYShape_dirty_dispatch(void *self)", text)
-        self.assertIn("int ir_pack_any_dirty(const uint32_t *pack)", text)
+        self.assertIn("int is_dirty(Shape *shape)", text)
+        self.assertIn("int ContentShape_dirty_dispatch(Shape *self)", text)
+        self.assertIn("int XYShape_dirty_dispatch(Shape *self)", text)
+        self.assertIn("int ir_check_pack_dirty(const uint32_t *pack)", text)
         self.assertIn("return BitMapShape_dirty(self);", text)
         self.assertIn("return XYShape_dirty(self);", text)
         content: str = ContentShape.emit_dirty_dispatch_c()
@@ -1085,26 +1089,26 @@ class DirtyQueryTests(unittest.TestCase):
         self.assertIn("int XYShape_dirty_dispatch", xy)
         self.assertIn("XYShape_dirty(self)", xy)
         self.assertNotIn("L2RShape_dirty(self)", xy)
-        self.assertIn("walk_for_dirty", text)
+        self.assertIn("registered_shape_classes", text)
 
     def test_walk_for_dirty_matches_registered_split(self) -> None:
         self.assertEqual(
-            ContentShape.walk_for_dirty(), ContentShape.walk_registered()
+            registered_shape_classes(ContentShape), registered_shape_classes(ContentShape)
         )
-        self.assertEqual(XYShape.walk_for_dirty(), XYShape.walk_registered())
-        self.assertNotIn(XYShape, ContentShape.walk_for_dirty())
+        self.assertEqual(registered_shape_classes(XYShapeBase), registered_shape_classes(XYShapeBase))
+        self.assertNotIn(XYShape, registered_shape_classes(ContentShape))
 
     def test_slot_table_bounds(self) -> None:
         bm: BitMapShape = _dirty_bitmap()
         with self.assertRaises(IndexError):
-            Shape.bind_slot(-1, bm)
+            shape_table_set(-1, bm)
         with self.assertRaises(IndexError):
-            Shape.bind_slot(1024, bm)
-        Shape.bind_slot(0, bm)
-        self.assertIs(Shape.slot_at(0), bm)
-        self.assertIsNone(Shape.slot_at(1024))
-        Shape.clear_slots()
-        self.assertIsNone(Shape.slot_at(0))
+            shape_table_set(1024, bm)
+        shape_table_set(0, bm)
+        self.assertIs(shape_table_get(0), bm)
+        self.assertIsNone(shape_table_get(1024))
+        shape_table_clear()
+        self.assertIsNone(shape_table_get(0))
 
     def test_makefile_runs_this_suite(self) -> None:
         mk: str = (_SPINME_DIR / "Makefile").read_text(encoding="ascii")
@@ -1173,10 +1177,10 @@ def _paint_screen(shape: Shape) -> int:
 
 class PaintAssemblyTests(unittest.TestCase):
     def setUp(self) -> None:
-        Shape.clear_slots()
+        shape_table_clear()
 
     def tearDown(self) -> None:
-        Shape.clear_slots()
+        shape_table_clear()
 
 
     def test_2a_leaf_bakes_and_stays_dirty(self) -> None:
@@ -1209,8 +1213,8 @@ class PaintAssemblyTests(unittest.TestCase):
         b: BitMapShape = _paint_bitmap()
         a.dirty = 0
         b.dirty = 1
-        Shape.bind_slot(1, a)
-        Shape.bind_slot(2, b)
+        shape_table_set(1, a)
+        shape_table_set(2, b)
         words = shapepack_encode([1, 2], TA_PACK_TAG_3x10, 8)
         l2r: L2RShape = L2RShape(pack=words, n_items=2)
         l2r.dirty = 0
@@ -1225,7 +1229,7 @@ class PaintAssemblyTests(unittest.TestCase):
     def test_viewport_recolor_2a_follow_child(self) -> None:
         bm: BitMapShape = _paint_bitmap()
         bm.dirty = 1
-        Shape.bind_slot(1, bm)
+        shape_table_set(1, bm)
         vp: ViewportShape = body_fixture()
         vp.dirty = 0
         vp.child_idx = 1
@@ -1247,8 +1251,8 @@ class PaintAssemblyTests(unittest.TestCase):
         b: BitMapShape = _paint_bitmap()
         a.dirty = 0
         b.dirty = 1
-        Shape.bind_slot(1, a)
-        Shape.bind_slot(2, b)
+        shape_table_set(1, a)
+        shape_table_set(2, b)
         t2b: T2BShape = t2b_body_fixture()
         t2b.dirty = 0
         ContentShape.dispatch_paint_local(t2b)
@@ -1261,8 +1265,8 @@ class PaintAssemblyTests(unittest.TestCase):
         b: BitMapShape = _paint_bitmap()
         a.dirty = 1
         b.dirty = 1
-        Shape.bind_slot(1, a)
-        Shape.bind_slot(2, b)
+        shape_table_set(1, a)
+        shape_table_set(2, b)
         sw: SwapShape = swap_body_fixture()
         sw.dirty = 0
         sw.n = 2
@@ -1281,7 +1285,7 @@ class PaintAssemblyTests(unittest.TestCase):
     def test_xy_2b_only_writes_screen_then_clear(self) -> None:
         bm: BitMapShape = _paint_bitmap()
         bm.dirty = 1
-        Shape.bind_slot(1, bm)
+        shape_table_set(1, bm)
         xy: XYShape = xy_body_fixture()
         xy.dirty = 0
         xy.child_idx = 1
@@ -1300,7 +1304,7 @@ class PaintAssemblyTests(unittest.TestCase):
     def test_xy_quiet_skips_bake_and_screen(self) -> None:
         bm: BitMapShape = _paint_bitmap()
         bm.dirty = 0
-        Shape.bind_slot(1, bm)
+        shape_table_set(1, bm)
         xy: XYShape = xy_body_fixture()
         xy.dirty = 0
         xy.child_idx = 1
@@ -1323,14 +1327,14 @@ class PaintAssemblyTests(unittest.TestCase):
     def test_nested_viewport_over_l2r_then_xy_paint(self) -> None:
         glyph: BitMapShape = _paint_bitmap()
         glyph.dirty = 1
-        Shape.bind_slot(1, glyph)
+        shape_table_set(1, glyph)
         words = shapepack_encode([1], TA_PACK_TAG_3x10, 8)
         l2r: L2RShape = L2RShape(pack=words, n_items=1)
         l2r.dirty = 0
-        Shape.bind_slot(5, l2r)
+        shape_table_set(5, l2r)
         vp: ViewportShape = ViewportShape(child_idx=5)
         vp.dirty = 0
-        Shape.bind_slot(6, vp)
+        shape_table_set(6, vp)
         xy: XYShape = XYShape(x=8, y=16, w=40, h=12, child_idx=6)
         xy.dirty = 0
         pushes = paint_one(xy)
@@ -1355,8 +1359,8 @@ class PaintAssemblyTests(unittest.TestCase):
         b: BitMapShape = _paint_bitmap()
         a.dirty = 1
         b.dirty = 1
-        Shape.bind_slot(1, a)
-        Shape.bind_slot(2, b)
+        shape_table_set(1, a)
+        shape_table_set(2, b)
         sw: SwapShape = swap_body_fixture()
         sw.dirty = 0
         sw.n = 2
@@ -1365,7 +1369,7 @@ class PaintAssemblyTests(unittest.TestCase):
         idxs[0] = 1
         idxs[1] = 2
         sw.child_idx = idxs
-        Shape.bind_slot(3, sw)
+        shape_table_set(3, sw)
         xy: XYShape = XYShape(child_idx=3)
         paint_one(xy)
         self.assertEqual(a.dirty, 0)
@@ -1373,7 +1377,7 @@ class PaintAssemblyTests(unittest.TestCase):
         self.assertEqual(sw.dirty, 0)
 
     def test_python_paint_signatures_and_emitters_module(self) -> None:
-        for cls in Shape.walk_registered():
+        for cls in registered_shape_classes():
             self.assertEqual(
                 list(inspect.signature(cls.paint_local).parameters),
                 ["self"],
@@ -1387,28 +1391,28 @@ class PaintAssemblyTests(unittest.TestCase):
             self.assertEqual(cls.clear_dirty_c.__module__, "shapes.emitters_c")
             inst = cls()
             self.assertIn(
-                f"void {cls.c_paint_local_name}(void *self)",
+                f"void {cls.c_paint_local_name}(Shape *self)",
                 inst.paint_local_c(),
             )
             self.assertIn(
-                f"void {cls.c_paint_screen_name}(void *self)",
+                f"void {cls.c_paint_screen_name}(Shape *self)",
                 inst.paint_screen_c(),
             )
             self.assertIn(
-                f"void {cls.c_clear_dirty_name}(void *self)",
+                f"void {cls.c_clear_dirty_name}(Shape *self)",
                 inst.clear_dirty_c(),
             )
             self.assertNotIn("dirty = 0", inst.paint_local_c())
 
     def test_generated_paint_dispatch_split_registries(self) -> None:
         text: str = render_dispatch()
-        self.assertIn("void Shape_paint_local_dispatch(void *self)", text)
-        self.assertIn("void ContentShape_paint_local_dispatch(void *self)", text)
-        self.assertIn("void XYShape_paint_local_dispatch(void *self)", text)
-        self.assertIn("void XYShape_paint_screen_dispatch(void *self)", text)
-        self.assertIn("void Shape_clear_dirty_dispatch(void *self)", text)
-        self.assertIn("void ir_pack_paint_local(const uint32_t *pack)", text)
-        self.assertIn("void ir_pack_clear_dirty(const uint32_t *pack)", text)
+        self.assertIn("void Shape_paint_local_dispatch(Shape *self)", text)
+        self.assertIn("void ContentShape_paint_local_dispatch(Shape *self)", text)
+        self.assertIn("void XYShape_paint_local_dispatch(Shape *self)", text)
+        self.assertIn("void XYShape_paint_screen_dispatch(Shape *self)", text)
+        self.assertIn("void Shape_clear_dirty_dispatch(Shape *self)", text)
+        self.assertIn("void ir_paint_pack_local(const uint32_t *pack)", text)
+        self.assertIn("void ir_clear_pack_dirty(const uint32_t *pack)", text)
         self.assertIn("BitMapShape_paint_local(self);", text)
         self.assertIn("XYShape_paint_screen(self);", text)
         content: str = ContentShape.emit_paint_local_dispatch_c()

@@ -1,10 +1,10 @@
 """Shape-table memory: static roots and the list of XYShape paint roots.
 
-C twin: ir_bind_static_root_list / ir_collect_xy_roots in
+C twin: ir_set_static_root_list / ir_fold_xy_roots in
 shapes/lib/ta_shape_dispatch.c.
 
 The shape table has 1024 slots. A shape is named by its 10-bit index in
-that table. Python _shape_table and C ir_shape_get read the same slots.
+that table. Python shapes and C shape_table_get read the same entries.
 
 Static roots are the table indexes below 64 (indexes 1..63; index 0 is
 the empty index used as the shapepack end marker). Garbage collection
@@ -15,14 +15,14 @@ collection from those static roots. It is not a scan of all 1024 slots
 for the XYShape tag.
 
 A static root may hold a shapepack, a bit-packed list of shape indexes
-(see shapepack.py). The trace reads that list with shapepack_unpack, so
-the list ends in the word whose last index is 0. Each index in the list
-is followed through the shape it names.
+(see shapepack.py). The trace visits that list with shapepack_foldl, so
+the list stays packed and ends in the word whose last index is 0.
+Each index in the list is followed through the shape it names.
 
 From each visited shape, the trace follows the child indexes stored in
 that shape's struct:
 
-  L2RShape and T2BShape: child indexes in pack, read by shapepack_unpack
+  L2RShape and T2BShape: child indexes in pack, visited by shapepack_foldl
   ViewportShape and RecolorShape: child_idx
   SwapShape: every child_idx entry
   XYShape: child_idx, its one ContentShape child
@@ -54,7 +54,14 @@ from .shape import (
     TA_SHAPE_TAG_VIEWPORT,
     TA_SHAPE_TAG_XY,
 )
-from .shapepack import shapepack_encode, shapepack_unpack, TA_PACK_TAG_3x10
+from typing import Any, Callable
+
+from .shapepack import (
+    shapepack_encode,
+    shapepack_foldl,
+    shapepack_get,
+    TA_PACK_TAG_3x10,
+)
 
 # Table indexes with idx < 64 are static GC roots.
 TA_GC_ROOT_LIMIT: int = 64
@@ -64,10 +71,10 @@ TA_XY_ROOT_LIST_IDX: int = 63
 _static_root_packs: List[Optional[List[int]]] = [None] * TA_GC_ROOT_LIMIT
 
 
-def bind_static_root_list(root_idx: int, idxs: List[int]) -> int:
+def static_root_list_set(root_idx: int, idxs: List[int]) -> int:
     """Store a shapepack of shape indexes on a static root. 0 or -1.
 
-    C twin: ir_bind_static_root_list.
+    C twin: ir_set_static_root_list.
     root_idx must be a static root, 1 <= root_idx < 64.
     """
     i: int = int(root_idx)
@@ -89,44 +96,33 @@ def clear_static_root_lists() -> None:
         _static_root_packs[i] = None
 
 
-def static_root_list(root_idx: int) -> List[int]:
-    """Shape indexes packed on one static root, via shapepack_unpack."""
+def static_root_pack(root_idx: int) -> Optional[List[int]]:
+    """Return the packed shape list stored on one static root."""
     i: int = int(root_idx)
     if i <= 0 or i >= TA_GC_ROOT_LIMIT:
-        return []
-    return shapepack_unpack(_static_root_packs[i])
+        return None
+    return _static_root_packs[i]
 
 
-def _children(shape: object) -> List[int]:
-    """Child shape indexes stored in one shape struct."""
-    tag: int = int(getattr(shape, "tag", 0))
-    if tag == TA_SHAPE_TAG_L2R or tag == TA_SHAPE_TAG_T2B:
-        return shapepack_unpack(getattr(shape, "pack", None))
-    if tag in (
-        TA_SHAPE_TAG_VIEWPORT,
-        TA_SHAPE_TAG_RECOLOR,
-        TA_SHAPE_TAG_XY,
-    ):
-        return [int(getattr(shape, "child_idx", 0))]
-    if tag == TA_SHAPE_TAG_SWAP:
-        n: int = int(getattr(shape, "n", 0))
-        kids: List[int] = list(getattr(shape, "child_idx", []))
-        return [int(v) for v in kids[:n]]
-    return []
+def fold_xy_roots(fun: Callable[[Any, Optional[object]], Any], acc: Any) -> Any:
+    """Fold left over the XYShape roots reached from the static roots.
 
-
-def collect_xy_roots() -> List[int]:
-    """XYShape indexes reached by recursive trace from static roots.
-
-    C twin: ir_collect_xy_roots.
+    C twin: ir_fold_xy_roots.
     Starts at table indexes 1..63. Follows shapepacks attached to those
-    roots and the child indexes inside each reached shape. Returns the
-    indexes of reached shapes whose tag is XYShape, in visit order.
+    roots and the child indexes inside each reached shape. Calls
+    fun(acc, xy_shape) once for each reached XYShape, in visit order.
+    No unpacked list of root indexes is built.
     """
-    from .shape import shape_table_get
+    from .shape import shape_table_get, shapes
 
-    found: List[int] = []
     seen: List[int] = [0] * TA_SHAPE_MAX
+
+    def index_of(shape: object) -> int:
+        idx: int
+        for idx in range(1, TA_SHAPE_MAX):
+            if shapes[idx] is shape:
+                return idx
+        return 0
 
     def visit(idx: int) -> None:
         i: int = int(idx)
@@ -136,16 +132,38 @@ def collect_xy_roots() -> List[int]:
         shape: Optional[object] = shape_table_get(i)
         if shape is None:
             return
-        if int(getattr(shape, "tag", 0)) == TA_SHAPE_TAG_XY:
-            found.append(i)
-        child: int
-        for child in _children(shape):
-            visit(child)
+        tag: int = int(getattr(shape, "tag", 0))
+        if tag == TA_SHAPE_TAG_XY:
+            nonlocal acc
+            acc = fun(acc, shape)
+
+        def visit_packed(acc: Any, child: Optional[object]) -> Any:
+            if child is not None:
+                visit(index_of(child))
+            return acc
+
+        if tag == TA_SHAPE_TAG_L2R or tag == TA_SHAPE_TAG_T2B:
+            shapepack_foldl(getattr(shape, "pack", None), visit_packed, None)
+        elif tag in (
+            TA_SHAPE_TAG_VIEWPORT,
+            TA_SHAPE_TAG_RECOLOR,
+            TA_SHAPE_TAG_XY,
+        ):
+            visit(int(getattr(shape, "child_idx", 0)))
+        elif tag == TA_SHAPE_TAG_SWAP:
+            n: int = int(getattr(shape, "n", 0))
+            kids: List[int] = list(getattr(shape, "child_idx", []))
+            k: int
+            for k in range(min(n, len(kids))):
+                visit(int(kids[k]))
+
+    def visit_root_pack(acc: Any, child: Optional[object]) -> Any:
+        if child is not None:
+            visit(index_of(child))
+        return acc
 
     root: int
     for root in range(1, TA_GC_ROOT_LIMIT):
-        listed: int
-        for listed in static_root_list(root):
-            visit(listed)
+        shapepack_foldl(static_root_pack(root), visit_root_pack, None)
         visit(root)
-    return found
+    return acc

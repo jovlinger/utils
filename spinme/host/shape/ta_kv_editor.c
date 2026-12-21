@@ -5,6 +5,10 @@
 #include <stdio.h>
 #include <string.h>
 
+/* init_charset -- Init charset.
+ * Arguments:
+ *   ed: inout, ta_kv_editor_t *ed
+ * Returns: nothing. */
 static void init_charset(ta_kv_editor_t *ed) {
     size_t i;
     size_t n = 0;
@@ -17,16 +21,28 @@ static void init_charset(ta_kv_editor_t *ed) {
     ed->charset_n = n;
 }
 
+/* active_field -- Active field.
+ * Arguments:
+ *   ed: inout, ta_kv_editor_t *ed
+ * Returns: char *. */
 static char *active_field(ta_kv_editor_t *ed) {
     return ed->field == TA_KV_EDITOR_FIELD_KEY ? ed->key : ed->val;
 }
 
+/* field_len -- Field len.
+ * Arguments:
+ *   ed: in, const ta_kv_editor_t *ed
+ * Returns: size_t. */
 static size_t field_len(const ta_kv_editor_t *ed) {
     const char *s =
         ed->field == TA_KV_EDITOR_FIELD_KEY ? ed->key : ed->val;
     return strlen(s);
 }
 
+/* sync_char_sel -- Sync char sel.
+ * Arguments:
+ *   ed: inout, ta_kv_editor_t *ed
+ * Returns: nothing. */
 static void sync_char_sel(ta_kv_editor_t *ed) {
     char *s;
     size_t len;
@@ -48,6 +64,10 @@ static void sync_char_sel(ta_kv_editor_t *ed) {
     }
 }
 
+/* ta_kv_editor_reset -- Ta kv editor reset.
+ * Arguments:
+ *   ed: inout, ta_kv_editor_t *ed
+ * Returns: nothing. */
 void ta_kv_editor_reset(ta_kv_editor_t *ed) {
     if (ed == NULL) {
         return;
@@ -55,6 +75,13 @@ void ta_kv_editor_reset(ta_kv_editor_t *ed) {
     memset(ed, 0, sizeof(*ed));
 }
 
+/* ta_kv_editor_bind -- Ta kv editor bind.
+ * Arguments:
+ *   ed: inout, ta_kv_editor_t *ed
+ *   pixels: inout, ta_pack66_t *pixels
+ *   w: in, uint16_t w
+ *   h: in, uint16_t h
+ * Returns: int. */
 int ta_kv_editor_bind(ta_kv_editor_t *ed, ta_pack66_t *pixels, uint16_t w,
                       uint16_t h) {
     if (ed == NULL || pixels == NULL || w == 0 || h == 0) {
@@ -81,6 +108,10 @@ int ta_kv_editor_bind(ta_kv_editor_t *ed, ta_pack66_t *pixels, uint16_t w,
     return 0;
 }
 
+/* fill_view -- Fill view.
+ * Arguments:
+ *   ed: inout, ta_kv_editor_t *ed
+ * Returns: nothing. */
 static void fill_view(ta_kv_editor_t *ed) {
     size_t n;
     size_t i;
@@ -100,6 +131,10 @@ static void fill_view(ta_kv_editor_t *ed) {
     ed->panel.dirty = 1;
 }
 
+/* ta_kv_editor_refresh -- Ta kv editor refresh.
+ * Arguments:
+ *   ed: inout, ta_kv_editor_t *ed
+ * Returns: int. */
 int ta_kv_editor_refresh(ta_kv_editor_t *ed) {
     size_t n;
     size_t klen;
@@ -155,6 +190,10 @@ int ta_kv_editor_refresh(ta_kv_editor_t *ed) {
     return 0;
 }
 
+/* ta_kv_editor_fwd -- Ta kv editor fwd.
+ * Arguments:
+ *   ed: inout, ta_kv_editor_t *ed
+ * Returns: unsigned. */
 unsigned ta_kv_editor_fwd(ta_kv_editor_t *ed) {
     size_t n;
     size_t len;
@@ -186,6 +225,10 @@ unsigned ta_kv_editor_fwd(ta_kv_editor_t *ed) {
     return ed->cursor;
 }
 
+/* ta_kv_editor_back -- Ta kv editor back.
+ * Arguments:
+ *   ed: inout, ta_kv_editor_t *ed
+ * Returns: unsigned. */
 unsigned ta_kv_editor_back(ta_kv_editor_t *ed) {
     size_t n;
 
@@ -212,6 +255,10 @@ unsigned ta_kv_editor_back(ta_kv_editor_t *ed) {
     return ed->cursor;
 }
 
+/* ta_kv_editor_enter -- Ta kv editor enter.
+ * Arguments:
+ *   ed: inout, ta_kv_editor_t *ed
+ * Returns: int. */
 int ta_kv_editor_enter(ta_kv_editor_t *ed) {
     if (ed == NULL || !ed->ready) {
         return -1;
@@ -233,6 +280,11 @@ int ta_kv_editor_enter(ta_kv_editor_t *ed) {
     return 0;
 }
 
+/* ta_kv_editor_rotate -- Ta kv editor rotate.
+ * Arguments:
+ *   ed: inout, ta_kv_editor_t *ed
+ *   steps: in, int8_t steps
+ * Returns: int. */
 int ta_kv_editor_rotate(ta_kv_editor_t *ed, int8_t steps) {
     char *s;
     size_t len;
@@ -263,6 +315,10 @@ int ta_kv_editor_rotate(ta_kv_editor_t *ed, int8_t steps) {
     return 0;
 }
 
+/* ta_kv_editor_commit -- Ta kv editor commit.
+ * Arguments:
+ *   ed: inout, ta_kv_editor_t *ed
+ * Returns: int. */
 int ta_kv_editor_commit(ta_kv_editor_t *ed) {
     size_t vlen;
     ta_kv_status_t st;
@@ -288,30 +344,58 @@ int ta_kv_editor_commit(ta_kv_editor_t *ed) {
     return ta_kv_editor_refresh(ed);
 }
 
+/* ta_kv_editor_editing -- Ta kv editor editing.
+ * Arguments:
+ *   ed: in, const ta_kv_editor_t *ed
+ * Returns: int. */
 int ta_kv_editor_editing(const ta_kv_editor_t *ed) {
     return ed != NULL && ed->editing;
 }
 
+/* ta_kv_editor_field -- Ta kv editor field.
+ * Arguments:
+ *   ed: in, const ta_kv_editor_t *ed
+ * Returns: unsigned. */
 unsigned ta_kv_editor_field(const ta_kv_editor_t *ed) {
     return ed == NULL ? 0 : ed->field;
 }
 
+/* ta_kv_editor_char_pos -- Ta kv editor char pos.
+ * Arguments:
+ *   ed: in, const ta_kv_editor_t *ed
+ * Returns: unsigned. */
 unsigned ta_kv_editor_char_pos(const ta_kv_editor_t *ed) {
     return ed == NULL ? 0 : ed->char_pos;
 }
 
+/* ta_kv_editor_cursor -- Ta kv editor cursor.
+ * Arguments:
+ *   ed: in, const ta_kv_editor_t *ed
+ * Returns: unsigned. */
 unsigned ta_kv_editor_cursor(const ta_kv_editor_t *ed) {
     return ed == NULL ? 0 : ed->cursor;
 }
 
+/* ta_kv_editor_key -- Ta kv editor key.
+ * Arguments:
+ *   ed: in, const ta_kv_editor_t *ed
+ * Returns: const char *. */
 const char *ta_kv_editor_key(const ta_kv_editor_t *ed) {
     return ed == NULL ? "" : ed->key;
 }
 
+/* ta_kv_editor_val -- Ta kv editor val.
+ * Arguments:
+ *   ed: in, const ta_kv_editor_t *ed
+ * Returns: const char *. */
 const char *ta_kv_editor_val(const ta_kv_editor_t *ed) {
     return ed == NULL ? "" : ed->val;
 }
 
+/* ta_kv_editor_install_shape -- Ta kv editor install shape.
+ * Arguments:
+ *   ed: inout, ta_kv_editor_t *ed
+ * Returns: int. */
 int ta_kv_editor_install_shape(ta_kv_editor_t *ed) {
     if (ed == NULL || !ed->ready) {
         return -1;

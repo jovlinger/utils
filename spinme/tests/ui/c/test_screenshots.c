@@ -50,10 +50,23 @@ static ta_pack66_t g_fb[PANEL * PANEL];
 static ta_pack66_t g_kv_px[PANEL * PANEL];
 static ta_glyph_bin_t g_gb;
 
+/* fake_alloc -- Fake alloc.
+ * Arguments:
+ *   count: in, size_t count
+ * Returns: ta_pack66_t *. */
 static ta_pack66_t *fake_alloc(size_t count) {
     return (ta_pack66_t *)calloc(count, sizeof(ta_pack66_t));
 }
 
+/* fake_push -- Fake push.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   px: in, const ta_pack66_t *px
+ *   stride_px: in, int stride_px
+ * Returns: nothing. */
 static void fake_push(int x, int y, int w, int h, const ta_pack66_t *px,
                       int stride_px) {
     ta_pack66_blit_fb(g_fb, PANEL, PANEL, x, y, w, h, px, stride_px);
@@ -62,10 +75,18 @@ static void fake_push(int x, int y, int w, int h, const ta_pack66_t *px,
 static const ta_glass_backend_t k_be = {fake_alloc, fake_push, NULL, NULL,
                                         NULL};
 
+/* fb_clear_from_base -- Fb clear from base.
+ * Arguments: none.
+ * Returns: nothing. */
 static void fb_clear_from_base(void) {
     memcpy(g_fb, g_base, sizeof(g_fb));
 }
 
+/* copy_file -- Copy file.
+ * Arguments:
+ *   src: in, const char *src
+ *   dst: in, const char *dst
+ * Returns: int. */
 static int copy_file(const char *src, const char *dst) {
     FILE *in;
     FILE *out;
@@ -93,7 +114,10 @@ static int copy_file(const char *src, const char *dst) {
     return 0;
 }
 
-/* Write actual PNG; compare to golden (or refresh golden if env set). */
+/* Write actual PNG; compare to golden (or refresh golden if env set).
+ * Arguments:
+ *   name: in, const char *name
+ * Returns: int. */
 static int check_png(const char *name) {
     char actual[512];
     char golden[512];
@@ -128,6 +152,9 @@ static int check_png(const char *name) {
     return 0;
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     ta_glass_cfg_t cfg;
     ta_kv_editor_t ed;

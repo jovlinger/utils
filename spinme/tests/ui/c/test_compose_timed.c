@@ -75,10 +75,23 @@ static ta_pack66_t g_base[PANEL * PANEL];
 static ta_pack66_t g_fb[PANEL * PANEL];
 static const char *k_words[3] = {"one", "two", "tre"};
 
+/* fake_alloc -- Fake alloc.
+ * Arguments:
+ *   count: in, size_t count
+ * Returns: ta_pack66_t *. */
 static ta_pack66_t *fake_alloc(size_t count) {
     return (ta_pack66_t *)calloc(count, sizeof(ta_pack66_t));
 }
 
+/* fake_push -- Fake push.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   px: in, const ta_pack66_t *px
+ *   stride_px: in, int stride_px
+ * Returns: nothing. */
 static void fake_push(int x, int y, int w, int h, const ta_pack66_t *px,
                       int stride_px) {
     ta_pack66_blit_fb(g_fb, PANEL, PANEL, x, y, w, h, px, stride_px);
@@ -87,6 +100,10 @@ static void fake_push(int x, int y, int w, int h, const ta_pack66_t *px,
 static const ta_glass_backend_t k_be = {fake_alloc, fake_push, NULL, NULL,
                                         NULL};
 
+/* mkdir_p -- Mkdir p.
+ * Arguments:
+ *   path: in, const char *path
+ * Returns: int. */
 static int mkdir_p(const char *path) {
     char tmp[256];
     size_t len;
@@ -111,6 +128,10 @@ static int mkdir_p(const char *path) {
     return 0;
 }
 
+/* band_has_strong_channel -- Band has strong channel.
+ * Arguments:
+ *   which: in, int which
+ * Returns: int. */
 static int band_has_strong_channel(int which) {
     int y;
     int x;
@@ -137,6 +158,11 @@ static int band_has_strong_channel(int which) {
     return 0;
 }
 
+/* count_diff -- Count diff.
+ * Arguments:
+ *   a: in, const ta_pack66_t *a
+ *   b: in, const ta_pack66_t *b
+ * Returns: int. */
 static int count_diff(const ta_pack66_t *a, const ta_pack66_t *b) {
     size_t i;
     int n = 0;
@@ -149,6 +175,10 @@ static int count_diff(const ta_pack66_t *a, const ta_pack66_t *b) {
     return n;
 }
 
+/* apply_frame_state -- Apply frame state.
+ * Arguments:
+ *   t: in, int t
+ * Returns: nothing. */
 static void apply_frame_state(int t) {
     unsigned word_i = (unsigned)(t / WORD_PERIOD) % 3u;
     uint8_t play = (uint8_t)(((unsigned)(t / ICON_PERIOD) % 2u) == 0u ? 0u
@@ -177,6 +207,9 @@ static void apply_frame_state(int t) {
     }
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     ta_glass_cfg_t cfg;
     int t;

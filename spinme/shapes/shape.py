@@ -26,18 +26,18 @@ Name mangling (1:1):
   Python Shape.emit_*_dispatch_c <->  C emitters in emitters_c.py
 
 Hierarchy: ContentShape (local pixmap bake) vs XYShape (absolute panel
-place). Each shape class is recorded in one of two lists of shape
-classes: the ContentShape list, or the XYShape list. The generator reads
-those lists to write one switch case per shape class. Keeping the lists
-apart means the switch for content shapes has no case for XYShape, so a
-content operation cannot dispatch an XYShape as if it were an L2R child.
-Shape.walk_registered returns both lists together.
-ContentShape.walk_registered and XYShape.walk_registered each return
-one list. The dirty switch uses the same two lists.
+place). Every shape class is recorded in one global list, shape_classes.
+register_shape_class checks that the class is a subclass of Shape and
+upserts it into that list. The generator reads the list to write one
+switch case per shape class. A content switch uses the classes in that
+list that are subclasses of ContentShape, so it has no case for XYShape.
+XYShape is a subclass of XYShapeBase and is not a subclass of ContentShape.
+The dirty switch uses the same global list.
 
-These lists hold shape classes used while generating C switches. They
-are not lists of shape objects. Lists of shape objects, such as the
-children of an L2RShape or the XYShape roots of paint, are shapepacks:
+The global list shape_classes contains shape classes used while
+generating C switches. It is not a list of shape objects. Lists of
+shape objects, such as the children of an L2RShape or the XYShape roots
+of paint, are shapepacks:
 arrays of 32-bit words that pack shape-table indexes into bits. See
 shapepack.py and mem.py.
 
@@ -57,10 +57,12 @@ its one ContentShape child is. dirty_c emits C *_dirty, assembled into
 is_dirty. update_all, draw_all, and is_dirty are module-level functions.
 update_all and draw_all take no shape argument and visit every shape
 stored in the shape table. is_dirty takes one shape.
-ContentShape vs XYShape walk_for_dirty keeps XY out of content recursion.
+Content switches select subclasses of ContentShape from shape_classes,
+which keeps XYShape out of content recursion.
 """
 
 from __future__ import annotations
+from .c_docstrings import annotate_c_docstrings
 
 import re
 from dataclasses import field
@@ -255,37 +257,82 @@ TA_KV_DEF_SCROLL_MS: int = 40
 TA_KV_DEF_SCROLL_STEP: int = 2
 TA_PHASE1_SCROLL_GAP: int = 24
 
-# The 10-bit shape table: 1024 slots, one shape object per used index.
-# Module-level storage and functions, because the table is shared by all
-# shape classes. C twins: ir_shape_table_set stores the table pointer,
-# ir_shape_get reads the shape at an index.
-_shape_table: List[Optional["Shape"]] = [None] * TA_SHAPE_MAX
+# The 10-bit shape table: 1024 entries, one shape object per used index.
+# The table is one module-level list named shapes.
+# C twins: shape_table_set stores one shape at one index, and
+# shape_table_get returns the shape at one index.
+shapes: List[Optional["Shape"]] = [None] * TA_SHAPE_MAX
 
 
 def shape_table_set(idx: int, shape: Optional["Shape"]) -> None:
     """Store a shape at index idx of the 10-bit shape table."""
     i: int = int(idx)
     if i < 0 or i >= int(TA_SHAPE_MAX):
-        raise IndexError(f"shape slot {i} out of 10-bit table")
-    _shape_table[i] = shape
+        raise IndexError(f"shape index {i} out of 10-bit table")
+    shapes[i] = shape
 
 
 def shape_table_get(idx: int) -> Optional["Shape"]:
-    """Return the shape at index idx. C twin: ir_shape_get.
+    """Return the shape at index idx. C twin: shape_table_get.
 
-    Returns None if idx is outside 0..1023 or the slot is empty.
+    Returns None if idx is outside 0..1023 or the entry is empty.
     """
     i: int = int(idx)
     if i < 0 or i >= int(TA_SHAPE_MAX):
         return None
-    return _shape_table[i]
+    return shapes[i]
 
 
 def shape_table_clear() -> None:
-    """Empty every slot of the shape table. The table keeps 1024 slots."""
+    """Empty every entry of the shape table. The table keeps 1024 entries."""
     i: int
     for i in range(int(TA_SHAPE_MAX)):
-        _shape_table[i] = None
+        shapes[i] = None
+
+
+# One global list of shape classes. The C generator reads it to write
+# one switch case per shape class.
+shape_classes: List[Type["Shape"]] = []
+
+
+def register_shape_class(shape_cls: Type["Shape"]) -> Type["Shape"]:
+    """Check that shape_cls is a subclass of Shape, then upsert it into shape_classes.
+
+    Upsert means: if this class is already in the list, replace that entry;
+    otherwise append it. Registering records a shape class for code
+    generation. It creates no shape object and stores nothing in shapes.
+    """
+    if not isinstance(shape_cls, type) or not issubclass(shape_cls, Shape):
+        raise TypeError(f"{shape_cls!r} is not a Shape subclass")
+    if int(shape_cls.enum_value) == int(TA_SHAPE_TAG_NONE):
+        raise ValueError(f"cannot register {shape_cls.__name__} base")
+    i: int
+    for i, existing in enumerate(shape_classes):
+        if existing is shape_cls or existing.__name__ == shape_cls.__name__:
+            shape_classes[i] = shape_cls
+            return shape_cls
+    shape_classes.append(shape_cls)
+    return shape_cls
+
+
+def registered_shape_classes(
+    base: Optional[Type["Shape"]] = None,
+) -> List[Type["Shape"]]:
+    """Return shape classes from the one global list shape_classes.
+
+    base selects a subset by subclass: ContentShape returns the classes
+    that are subclasses of ContentShape, and XYShapeBase returns the
+    classes that are subclasses of XYShapeBase. None returns every class
+    in the global list. The result is ordered by enum_value and class name.
+    """
+    chosen: List[Type[Shape]] = []
+    c: Type[Shape]
+    for c in shape_classes:
+        if int(c.enum_value) == int(TA_SHAPE_TAG_NONE):
+            continue
+        if base is None or base is Shape or issubclass(c, base):
+            chosen.append(c)
+    return sorted(chosen, key=lambda item: (int(item.enum_value), item.__name__))
 
 
 class Shape:
@@ -306,189 +353,6 @@ class Shape:
     c_paint_screen_name: ClassVar[str] = "Shape_paint_screen"
     c_clear_dirty_name: ClassVar[str] = "Shape_clear_dirty"
 
-    _registry: ClassVar[List[Type["Shape"]]] = []
-
-    @classmethod
-    def register(cls, shape_cls: Type["Shape"]) -> Type["Shape"]:
-        """Record one shape class so generated C switches include its case.
-
-        shape_cls is a class such as L2RShape or XYShape. Its enum_value is
-        the tag stored in the first byte of that shape's struct. Registering
-        adds the class to a list that the C generator reads. For each class
-        in the list, the generator writes `case <Class>_enum_value:` and a
-        call to that shape class's update, draw, dirty, or paint function.
-
-        Registering does not create a shape object and does not put anything
-        into the 10-bit shape table. Shape objects live in that table and
-        are named by their 10-bit index.
-
-        ContentShape classes (BitMapShape, L2RShape, ViewportShape,
-        SwapShape, T2BShape, RecolorShape) go on the ContentShape list.
-        XYShape goes on the XYShape list. Shape.register sends a
-        ContentShape class to ContentShape.register and rejects XYShape,
-        which calls XYShape.register in xy.py.
-        """
-        if not issubclass(shape_cls, cls):
-            raise TypeError(f"{shape_cls!r} is not a {cls.__name__} subclass")
-        if int(shape_cls.enum_value) == int(TA_SHAPE_TAG_NONE):
-            raise ValueError(f"cannot register {shape_cls.__name__} base")
-        if cls is Shape:
-            if issubclass(shape_cls, ContentShape) and shape_cls is not ContentShape:
-                return ContentShape.register(shape_cls)
-            raise TypeError(
-                f"{shape_cls.__name__} is not a ContentShape leaf; "
-                "XY leaves use XYShape.register"
-            )
-        if shape_cls not in cls._registry:
-            cls._registry.append(shape_cls)
-        return shape_cls
-
-    @classmethod
-    def walk_registered(cls) -> List[Type["Shape"]]:
-        """Return the shape classes whose tags become cases in generated C.
-
-        The result is a list of Python classes, ordered by enum_value and
-        then by class name. The generator turns each class into one
-        `case` of a C switch on the shape struct's tag byte. This list is
-        read only while C is generated. It is not a runtime list of shape
-        objects.
-
-        Shape returns the ContentShape classes and the XYShape class.
-        ContentShape returns only the content shape classes, used by the
-        local-pixmap switches. XYShapeBase returns only XYShape, used by
-        the paint 2b screen switch.
-
-        Why Shape behaves differently from its subclasses: Shape is the
-        base of both ContentShape and XYShapeBase, and Shape itself holds
-        no list of shape classes. Each of those two subclasses holds its
-        own list. ContentShape holds BitMapShape, L2RShape, ViewportShape,
-        SwapShape, T2BShape, and RecolorShape. XYShapeBase holds XYShape.
-        ContentShape.walk_registered and XYShapeBase.walk_registered
-        therefore return the list stored on that subclass.
-        Shape.walk_registered joins the two lists, because the combined
-        switch Shape_update_dispatch has one case for every shape class,
-        including XYShape. The content switches are generated from the
-        ContentShape list alone, so they have no case for XYShape.
-        Classes whose enum_value is TA_SHAPE_TAG_NONE are left out.
-
-        Runtime lists of shape objects use shapepack words instead:
-        shapepack_unpack in Python and ir_shapepack_unpack in C walk the
-        bit-packed shape indexes, and stop after the word whose last
-        index is 0.
-        """
-        if cls is Shape:
-            leaves: List[Type[Shape]] = (
-                list(ContentShape.walk_registered())
-                + list(XYShapeBase.walk_registered())
-            )
-            return sorted(leaves, key=lambda c: (int(c.enum_value), c.__name__))
-        leaves = [
-            c
-            for c in cls._registry
-            if int(c.enum_value) != int(TA_SHAPE_TAG_NONE)
-        ]
-        return sorted(leaves, key=lambda c: (int(c.enum_value), c.__name__))
-
-    @classmethod
-    def walk_for_dirty(cls) -> List[Type["Shape"]]:
-        """Shape classes that get a case in the generated dirty switch.
-
-        Uses the same ContentShape and XYShape class lists as update and draw.
-        The dirty switch for content shapes includes only ContentShape
-        classes, so it has no case that handles an XYShape as a child of
-        L2R. The XYShape dirty query checks its own place bit and its one
-        ContentShape child.
-        """
-        return cls.walk_registered()
-
-    @classmethod
-    def bind_slot(cls, idx: int, shape: Optional["Shape"]) -> None:
-        """Older name for shape_table_set, kept for existing callers."""
-        shape_table_set(idx, shape)
-
-    @classmethod
-    def slot_at(cls, idx: int) -> Optional["Shape"]:
-        """Older name for shape_table_get, kept for existing callers."""
-        return shape_table_get(idx)
-
-    @classmethod
-    def clear_slots(cls) -> None:
-        """Older name for shape_table_clear, kept for existing callers."""
-        shape_table_clear()
-
-    @classmethod
-    def _table_shapes(cls) -> List["Shape"]:
-        """Shapes stored in the 10-bit shape table, in index order.
-
-        Empty slots are skipped. Shape includes every stored shape.
-        ContentShape includes only ContentShape objects. XYShapeBase
-        includes only XYShape objects.
-        """
-        found: List[Shape] = []
-        idx: int
-        for idx in range(int(TA_SHAPE_MAX)):
-            shape: Optional[Shape] = shape_table_get(idx)
-            if shape is None:
-                continue
-            if cls is ContentShape and not isinstance(shape, ContentShape):
-                continue
-            if cls is XYShapeBase and not isinstance(shape, XYShapeBase):
-                continue
-            found.append(shape)
-        return found
-
-    @classmethod
-    def dispatch_update(cls, time_millis: int) -> None:
-        """Older name for update_all, kept for existing callers.
-
-        On Shape, calls update_all. ContentShape visits only ContentShape
-        objects stored in the shape table. XYShapeBase visits only
-        XYShape objects stored in the shape table.
-        """
-        if cls is Shape:
-            update_all(time_millis)
-            return
-        shape: Shape
-        for shape in cls._table_shapes():
-            shape.update(time_millis)
-
-    @classmethod
-    def dispatch_draw(cls) -> None:
-        """Older name for draw_all, kept for existing callers.
-
-        On Shape, calls draw_all. ContentShape visits only ContentShape
-        objects stored in the shape table. XYShapeBase visits only
-        XYShape objects stored in the shape table.
-        """
-        if cls is Shape:
-            draw_all()
-            return
-        shape: Shape
-        for shape in cls._table_shapes():
-            shape.draw()
-
-    @classmethod
-    def dispatch_dirty(cls, shape: Optional["Shape"]) -> int:
-        """Older name for the dirty query, kept for existing callers.
-
-        On Shape, calls is_dirty(shape). ContentShape returns 0 unless
-        the shape is a ContentShape. XYShapeBase returns 0 unless the
-        shape is an XYShape.
-        """
-        if shape is None:
-            return 0
-        if cls is Shape:
-            return is_dirty(shape)
-        if cls is ContentShape and not isinstance(shape, ContentShape):
-            return 0
-        if cls is XYShapeBase and not isinstance(shape, XYShapeBase):
-            return 0
-        tag: int = int(shape.tag)
-        for leaf in cls.walk_for_dirty():
-            if tag == int(leaf.enum_value):
-                return int(shape.any_dirty())
-        return 0
-
     @classmethod
     def dispatch_paint_local(cls, shape: Optional["Shape"]) -> None:
         """Choose paint_local for the one shape passed in.
@@ -501,7 +365,7 @@ class Shape:
         if shape is None:
             return
         tag: int = int(shape.tag)
-        for leaf in cls.walk_registered():
+        for leaf in registered_shape_classes(cls):
             if tag == int(leaf.enum_value):
                 shape.paint_local()
                 return
@@ -520,7 +384,7 @@ class Shape:
         if shape is None:
             return
         tag: int = int(shape.tag)
-        for leaf in cls.walk_registered():
+        for leaf in registered_shape_classes(cls):
             if tag == int(leaf.enum_value):
                 shape.paint_screen(pushes if pushes is not None else [])
                 return
@@ -531,7 +395,7 @@ class Shape:
         if shape is None:
             return
         tag: int = int(shape.tag)
-        for leaf in cls.walk_for_dirty():
+        for leaf in registered_shape_classes(cls):
             if tag == int(leaf.enum_value):
                 shape.clear_dirty()
                 return
@@ -575,12 +439,12 @@ class Shape:
         cls = type(self).__name__
         enum = f"{cls}_enum_value"
         return (
-            f"/* {name} -- 1:1 with Python {cls}.paint_local (leaf 2a). */\n"
+            annotate_c_docstrings(f"/* {name} -- 1:1 with Python {cls}.paint_local (leaf 2a). */\n"
             f"#ifndef {enum}\n"
             f"#define {enum} {int(type(self).enum_value)}\n"
             "#endif\n"
             "\n"
-            f"void {name}(void *self)\n"
+            f"void {name}(Shape *self)\n"
             "{\n"
             f"    {st} *s = ({st} *)self;\n"
             "    if (s == NULL) {\n"
@@ -590,7 +454,7 @@ class Shape:
             "        return;\n"
             "    }\n"
             "    /* local pixmap bake; stay dirty */\n"
-            "}\n"
+            "}\n")
         )
 
     def paint_screen_c(self) -> str:
@@ -598,11 +462,11 @@ class Shape:
         name = self.c_paint_screen_name
         cls = type(self).__name__
         return (
-            f"/* {name} -- 1:1 with Python {cls}.paint_screen (content no-op). */\n"
-            f"void {name}(void *self)\n"
+            annotate_c_docstrings(f"/* {name} -- 1:1 with Python {cls}.paint_screen (content no-op). */\n"
+            f"void {name}(Shape *self)\n"
             "{\n"
             "    (void)self;\n"
-            "}\n"
+            "}\n")
         )
 
     def clear_dirty_c(self) -> str:
@@ -612,19 +476,19 @@ class Shape:
         cls = type(self).__name__
         enum = f"{cls}_enum_value"
         return (
-            f"/* {name} -- 1:1 with Python {cls}.clear_dirty (leaf). */\n"
+            annotate_c_docstrings(f"/* {name} -- 1:1 with Python {cls}.clear_dirty (leaf). */\n"
             f"#ifndef {enum}\n"
             f"#define {enum} {int(type(self).enum_value)}\n"
             "#endif\n"
             "\n"
-            f"void {name}(void *self)\n"
+            f"void {name}(Shape *self)\n"
             "{\n"
             f"    {st} *s = ({st} *)self;\n"
             "    if (s == NULL) {\n"
             "        return;\n"
             "    }\n"
             "    s->dirty = 0;\n"
-            "}\n"
+            "}\n")
         )
 
     def struct_c(self) -> str:
@@ -661,15 +525,15 @@ class Shape:
         st = self.c_struct_name
         cls = type(self).__name__
         return (
-            f"/* {name} -- 1:1 with Python {cls}.draw (stub). */\n"
-            f"void {name}(void *self)\n"
+            annotate_c_docstrings(f"/* {name} -- 1:1 with Python {cls}.draw (stub). */\n"
+            f"void {name}(Shape *self)\n"
             "{\n"
             f"    {st} *s = ({st} *)self;\n"
             "    if (s == NULL) {\n"
             "        return;\n"
             "    }\n"
             "    s->dirty = 0;\n"
-            "}\n"
+            "}\n")
         )
 
     def dirty_c(self) -> str:
@@ -679,19 +543,19 @@ class Shape:
         cls = type(self).__name__
         enum = f"{cls}_enum_value"
         return (
-            f"/* {name} -- 1:1 with Python {cls}.any_dirty (leaf bit). */\n"
+            annotate_c_docstrings(f"/* {name} -- 1:1 with Python {cls}.any_dirty (leaf bit). */\n"
             f"#ifndef {enum}\n"
             f"#define {enum} {int(type(self).enum_value)}\n"
             "#endif\n"
             "\n"
-            f"int {name}(void *self)\n"
+            f"int {name}(Shape *self)\n"
             "{\n"
             f"    {st} *s = ({st} *)self;\n"
             "    if (s == NULL) {\n"
             "        return 0;\n"
             "    }\n"
             "    return s->dirty != 0;\n"
-            "}\n"
+            "}\n")
         )
 
 
@@ -702,7 +566,6 @@ class ContentShape(Shape):
     Cannot be a paint 2b root. XYShape is not a ContentShape.
     """
 
-    _registry: ClassVar[List[Type[Shape]]] = []
     c_struct_name: ClassVar[str] = "ContentShape_struct"
 
 
@@ -710,23 +573,11 @@ class XYShapeBase(Shape):
     """Tagged base for absolute-place shapes that reach paint 2b.
 
     The shape class that uses this base is xy.XYShape. This base is here
-    so Shape.walk_registered can include the XYShape class without
+    so registered_shape_classes can include the XYShape class without
     importing xy.py, which would be an import cycle.
     """
 
-    _registry: ClassVar[List[Type[Shape]]] = []
     c_struct_name: ClassVar[str] = "XYShape_struct"
-
-
-def _stored_shapes() -> List["Shape"]:
-    """Every shape stored in the 10-bit shape table, in index order."""
-    found: List[Shape] = []
-    idx: int
-    for idx in range(int(TA_SHAPE_MAX)):
-        shape: Optional[Shape] = shape_table_get(idx)
-        if shape is not None:
-            found.append(shape)
-    return found
 
 
 def update_all(time_millis: int) -> None:
@@ -737,9 +588,11 @@ def update_all(time_millis: int) -> None:
     1023 and calls update(time_millis) on the shape in each occupied
     slot. Each shape object's own update method runs.
     """
-    shape: Shape
-    for shape in _stored_shapes():
-        shape.update(time_millis)
+    idx: int
+    for idx in range(int(TA_SHAPE_MAX)):
+        shape: Optional[Shape] = shape_table_get(idx)
+        if shape is not None:
+            shape.update(time_millis)
 
 
 def draw_all() -> None:
@@ -749,9 +602,11 @@ def draw_all() -> None:
     C twin: draw_all. The loop visits table slots from index 0 through
     1023 and calls draw() on the shape in each occupied slot.
     """
-    shape: Shape
-    for shape in _stored_shapes():
-        shape.draw()
+    idx: int
+    for idx in range(int(TA_SHAPE_MAX)):
+        shape: Optional[Shape] = shape_table_get(idx)
+        if shape is not None:
+            shape.draw()
 
 
 def is_dirty(shape: Optional["Shape"]) -> int:
@@ -768,18 +623,36 @@ def is_dirty(shape: Optional["Shape"]) -> int:
         return 0
     tag: int = int(shape.tag)
     leaf: Type[Shape]
-    for leaf in Shape.walk_for_dirty():
+    for leaf in registered_shape_classes():
         if tag == int(leaf.enum_value):
             return int(shape.any_dirty())
     return 0
 
 
-def content_child_any_dirty(idx: int) -> int:
-    """Recurse into a ContentShape slot with is_dirty. XY in a content idx is 0."""
-    child: Optional[Shape] = shape_table_get(idx)
+def child_any_dirty(child: Optional["Shape"]) -> int:
+    """Return 1 if a ContentShape child, or a shape it contains, is dirty.
+
+    XYShape in a content child position returns 0.
+    A leaf child such as BitMapShape has no children, so its dirty field
+    is the whole answer and is read here directly. A composite child is
+    asked through is_dirty, which also checks the shapes it contains.
+    Reading a leaf's dirty field keeps a pass that queries every shape in
+    the table from calling the leaf's dirty query a second time through
+    its parent.
+    """
     if not isinstance(child, ContentShape):
         return 0
+    if type(child).any_dirty is Shape.any_dirty:
+        return 1 if int(child.dirty) else 0
     return is_dirty(child)
+
+
+def content_child_any_dirty(idx: int) -> int:
+    """Return 1 if the ContentShape at idx, or a shape it contains, is dirty.
+
+    XY in a content idx is 0. See child_any_dirty.
+    """
+    return child_any_dirty(shape_table_get(idx))
 
 
 def content_child_paint_local(idx: int) -> None:

@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from typing import ClassVar, Mapping, Optional
 
 from .shape import (
+    register_shape_class,
     TA_SD_SLOTS,
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_VIEWPORT,
@@ -142,4 +143,4 @@ class ViewportShape(ContentShape):
 from .emitters_c import install_viewport  # noqa: E402
 
 install_viewport(ViewportShape)
-ContentShape.register(ViewportShape)
+register_shape_class(ViewportShape)

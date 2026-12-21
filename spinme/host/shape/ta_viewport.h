@@ -25,7 +25,10 @@ typedef struct ta_shape_viewport {
 } ta_shape_viewport_t;
 
 /* Bake visible intersection of child into viewport pixels at ox/oy.
- * Does not touch under-image shapes. */
+ * Does not touch under-image shapes.
+ * Arguments:
+ *   vp: inout, ta_shape_viewport_t *vp
+ * Returns: int. */
 int ta_viewport_bake(ta_shape_viewport_t *vp);
 
 #ifdef __cplusplus

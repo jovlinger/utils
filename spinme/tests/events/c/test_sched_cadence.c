@@ -25,6 +25,10 @@ static int g_scrolls;
 static int16_t g_last_ox;
 static int g_oneshot;
 
+/* draw_sink -- Draw sink.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int draw_sink(const ta_event_envelope_t *env) {
     if (env->event.type == TA_EV_DRAW_UPDATE) {
         g_updates++;
@@ -39,6 +43,9 @@ static int draw_sink(const ta_event_envelope_t *env) {
     return 0;
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     ta_registry_reset();
     ta_sched_reset();

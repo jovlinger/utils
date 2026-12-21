@@ -27,10 +27,23 @@ static ta_pack66_t g_base[PANEL * PANEL];
 static ta_pack66_t g_fb[PANEL * PANEL];
 static ta_glyph_bin_t g_gb;
 
+/* fake_alloc -- Fake alloc.
+ * Arguments:
+ *   count: in, size_t count
+ * Returns: ta_pack66_t *. */
 static ta_pack66_t *fake_alloc(size_t count) {
     return (ta_pack66_t *)calloc(count, sizeof(ta_pack66_t));
 }
 
+/* fake_push -- Fake push.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   px: in, const ta_pack66_t *px
+ *   stride_px: in, int stride_px
+ * Returns: nothing. */
 static void fake_push(int x, int y, int w, int h, const ta_pack66_t *px,
                       int stride_px) {
     ta_pack66_blit_fb(g_fb, PANEL, PANEL, x, y, w, h, px, stride_px);
@@ -39,6 +52,14 @@ static void fake_push(int x, int y, int w, int h, const ta_pack66_t *px,
 static const ta_glass_backend_t k_be = {fake_alloc, fake_push, NULL, NULL,
                                         NULL};
 
+/* split_album_dir -- Split album dir.
+ * Arguments:
+ *   name: in, const char *name
+ *   artist: inout, char *artist
+ *   artist_cap: in, size_t artist_cap
+ *   album: inout, char *album
+ *   album_cap: in, size_t album_cap
+ * Returns: int. */
 static int split_album_dir(const char *name, char *artist, size_t artist_cap,
                            char *album, size_t album_cap) {
     const char *sep = strstr(name, " - ");
@@ -59,6 +80,12 @@ static int split_album_dir(const char *name, char *artist, size_t artist_cap,
     return 0;
 }
 
+/* load_album_names -- Load album names.
+ * Arguments:
+ *   out_names: out, char ***out_names
+ *   out_n: out, size_t *out_n
+ *   root: in, const char *root
+ * Returns: int. */
 static int load_album_names(char ***out_names, size_t *out_n, const char *root) {
     DIR *d;
     struct dirent *ent;
@@ -106,6 +133,9 @@ static int load_album_names(char ***out_names, size_t *out_n, const char *root) 
     return 0;
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     const char *root;
     char **albums = NULL;

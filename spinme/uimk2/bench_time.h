@@ -30,42 +30,73 @@ typedef struct {
 #if defined(__APPLE__)
 static double bench_ns_per_tick;
 
+/* clock_init -- Clock init.
+ * Arguments: none.
+ * Returns: nothing. */
 static inline void clock_init(void) {
     mach_timebase_info_data_t tb;
     mach_timebase_info(&tb);
     bench_ns_per_tick = (double)tb.numer / (double)tb.denom;
 }
 
+/* clock_name -- Clock name.
+ * Arguments: none.
+ * Returns: const char *. */
 static inline const char *clock_name(void) {
     return "mach_absolute_time";
 }
 
+/* mono_ticks -- Mono ticks.
+ * Arguments: none.
+ * Returns: uint64_t. */
 static inline uint64_t mono_ticks(void) {
     return mach_absolute_time();
 }
 
+/* ticks_to_us -- Ticks to us.
+ * Arguments:
+ *   dt: in, uint64_t dt
+ * Returns: double. */
 static inline double ticks_to_us(uint64_t dt) {
     return (double)dt * bench_ns_per_tick / 1000.0;
 }
 #else
+/* clock_init -- Clock init.
+ * Arguments: none.
+ * Returns: nothing. */
 static inline void clock_init(void) {}
 
+/* clock_name -- Clock name.
+ * Arguments: none.
+ * Returns: const char *. */
 static inline const char *clock_name(void) {
     return "CLOCK_MONOTONIC";
 }
 
+/* mono_ticks -- Mono ticks.
+ * Arguments: none.
+ * Returns: uint64_t. */
 static inline uint64_t mono_ticks(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
 }
 
+/* ticks_to_us -- Ticks to us.
+ * Arguments:
+ *   dt: in, uint64_t dt
+ * Returns: double. */
 static inline double ticks_to_us(uint64_t dt) {
     return (double)dt / 1000.0;
 }
 #endif
 
-/* Sample standard deviation: divisor is n-1. n must be at least 2. */
+/* Sample standard deviation: divisor is n-1. n must be at least 2.
+ * Arguments:
+ *   us: in, const double *us
+ *   n: in, int n
+ *   s: inout, bench_stats *s
+ * Returns: nothing. */
 static inline void stats_of(const double *us, int n, bench_stats *s) {
     int i;
     double sum = 0.0;

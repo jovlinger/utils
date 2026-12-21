@@ -23,6 +23,13 @@ static int checks;
 
 static char g_url[128];
 
+/* send_log -- Send log.
+ * Arguments:
+ *   url: in, const char *url
+ *   rows: in, const ta_log_accept_event_t *rows
+ *   n: in, size_t n
+ *   ud: inout, void *ud
+ * Returns: int. */
 static int send_log(const char *url, const ta_log_accept_event_t *rows,
                     size_t n, void *ud) {
     (void)rows;
@@ -32,10 +39,17 @@ static int send_log(const char *url, const ta_log_accept_event_t *rows,
     return 0;
 }
 
+/* enq_log -- Enq log.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int enq_log(const ta_event_envelope_t *env) {
     return ta_log_handle_envelope(env);
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     const char *url = "tcp://gmk.local:9000";
 

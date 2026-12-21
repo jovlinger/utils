@@ -1,9 +1,10 @@
 """Shapepack -- bit-packed lists of shape indexes, Python side of the C twin.
 
-C twin: ta_shapepack_encode / ta_shapepack_decode_word /
-ta_shapepack_word_ends / ta_shapepack_unpack in
-host/shape/ta_shape_l2r.c, and the generated pack walks in
-shapes/generated/dispatch.gen.c.
+C twin: ta_shapepack_encode / ta_shapepack_word_ends in
+host/shape/ta_shape_l2r.c, and shapepack_foldl, shapepack_get, and
+shapepack_set in shapes/lib/ta_shape_dispatch.c.
+Packed lists stay packed. Indexed reads use shapepack_get, indexed
+writes use shapepack_set, and iteration uses shapepack_foldl.
 
 A shapepack is an array of uint32_t words. Each word stores several
 10-bit shape-table indexes. The top 2 bits of the word choose how many
@@ -36,7 +37,10 @@ a static root (see mem.py).
 
 from __future__ import annotations
 
-from typing import List, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Iterator, List, Optional, Sequence
+
+if TYPE_CHECKING:
+    from .shape import Shape
 
 # Word tag in top 2 bits: packing density. C: TA_PACK_TAG_* in ta_shape_l2r.h.
 TA_PACK_TAG_3x10: int = 3  # 11: three 10-bit idxs
@@ -105,7 +109,10 @@ def shapepack_encode(
 
 
 def shapepack_decode_word(word: int, max_n: int = 8) -> List[int]:
-    """1:1 ta_shapepack_decode_word.
+    """Read the indexes stored in one packed word, including zero padding.
+
+    The C product code reads one position at a time with
+    ta_get_shapepack_word_index and does not build an index array.
 
     Returns every index stored in the word, including zero padding.
     Returns [] when every index in the word is zero (the terminator word).
@@ -136,7 +143,7 @@ def shapepack_decode_word(word: int, max_n: int = 8) -> List[int]:
 def shapepack_word_slots(word: int) -> List[int]:
     """Every index stored in one word, in order, including zeros.
 
-    C twin: the slot loop inside ta_shapepack_unpack.
+    C twin: ta_count_shapepack_word_slots and ta_get_shapepack_word_index.
     """
     tag: int = (int(word) >> 30) & 3
     bpi: int = bits_per_idx(tag)
@@ -165,24 +172,113 @@ def shapepack_word_ends(word: int) -> int:
     return 0
 
 
-def shapepack_unpack(pack: Optional[Sequence[int]]) -> List[int]:
-    """1:1 ta_shapepack_unpack. Shape indexes from a bit-packed word array.
-
-    Walks words from the start. In each word, yields each nonzero index.
-    Stops after the word whose last index is 0, including that word's
-    earlier nonzero indexes. Stops at the end of the array if no word
-    has a zero last index.
-    """
-    out: List[int] = []
+def _packed_indexes(pack: Optional[Sequence[int]]) -> Iterator[int]:
+    """Yield nonzero indexes from packed words without storing an unpacked list."""
     if pack is None:
-        return out
+        return
     wi: int
     for wi in range(len(pack)):
-        slots: List[int] = shapepack_word_slots(int(pack[wi]))
-        v: int
-        for v in slots:
+        word: int = int(pack[wi])
+        tag: int = (word >> 30) & 3
+        bpi: int = bits_per_idx(tag)
+        ipw: int = idxs_per_word(tag)
+        mask: int = (1 << bpi) - 1
+        slot: int
+        for slot in range(ipw):
+            v: int = (word >> (slot * bpi)) & mask
             if v != TA_SHAPEPACK_END:
-                out.append(v)
-        if shapepack_word_ends(int(pack[wi])):
+                yield v
+        if shapepack_word_ends(word):
             break
-    return out
+
+
+def shapepack_get(pack: Optional[Sequence[int]], i: int) -> int:
+    """Return the shape index at position i of a packed shape list.
+
+    Position i counts nonzero indexes from 0. Returns 0 if i is past the end.
+    The lookup walks the packed words from the start, so it is O(n).
+    C twin: shapepack_get.
+    """
+    seen: int = 0
+    v: int
+    for v in _packed_indexes(pack):
+        if seen == int(i):
+            return v
+        seen += 1
+    return 0
+
+
+def shapepack_foldl(
+    pack: Optional[Sequence[int]],
+    fun: Callable[[Any, Optional["Shape"]], Any],
+    acc: Any,
+) -> Any:
+    """Fold left over the shapes named by a packed shape list.
+
+    The list stays packed. fun(acc, shape) returns the next accumulator.
+    C twin: shapepack_foldl.
+    """
+    from .shape import shape_table_get
+
+    v: int
+    for v in _packed_indexes(pack):
+        acc = fun(acc, shape_table_get(v))
+    return acc
+
+
+def shapepack_set(pack: List[int], i: int, idx: int) -> int:
+    """Replace the shape index at position i of a packed shape list.
+
+    If idx fits the bit width of the word that contains position i, only
+    those bits change. Otherwise the whole list is rewritten with 10-bit
+    indexes. One actor owns the list during the rewrite.
+    Returns 0 on success and -1 if the position or index is invalid.
+    C twin: shapepack_set.
+    """
+    if idx <= 0 or idx > 0x3FF or i < 0:
+        return -1
+    seen: int = 0
+    wi: int
+    for wi in range(len(pack)):
+        word: int = int(pack[wi])
+        tag: int = (word >> 30) & 3
+        bpi: int = bits_per_idx(tag)
+        ipw: int = idxs_per_word(tag)
+        mask: int = (1 << bpi) - 1
+        slot: int
+        for slot in range(ipw):
+            cur: int = (word >> (slot * bpi)) & mask
+            if cur == 0:
+                continue
+            if seen == i:
+                if idx <= mask:
+                    word &= ~(mask << (slot * bpi))
+                    word |= (idx & mask) << (slot * bpi)
+                    pack[wi] = word
+                    return 0
+                count: int = 0
+                while shapepack_get(pack, count) != 0:
+                    count += 1
+                rewritten = []
+                word_out: int = TA_PACK_TAG_3x10 << 30
+                filled: int = 0
+                k: int
+                for k in range(count):
+                    value: int = idx if k == i else shapepack_get(pack, k)
+                    word_out |= (value & 0x3FF) << (filled * 10)
+                    filled += 1
+                    if filled == 3:
+                        rewritten.append(word_out)
+                        word_out = TA_PACK_TAG_3x10 << 30
+                        filled = 0
+                if filled:
+                    rewritten.append(word_out)
+                rewritten.append(TA_PACK_TAG_3x10 << 30)
+                if rewritten is None:
+                    return -1
+                pack[:] = rewritten
+                return 0
+            seen += 1
+        if shapepack_word_ends(word):
+            break
+    return -1

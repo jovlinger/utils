@@ -23,7 +23,12 @@
 /* TA_SHAPE_TAG_BITMAP; Class.enum_value */
 #define BitMapShape_enum_value 1
 
-void BitMapShape_update(void *self, uint32_t time_millis)
+/* BitMapShape_update -- BitMapShape update.
+ * Arguments:
+ *   self: inout, Shape *self
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
+void BitMapShape_update(Shape *self, uint32_t time_millis)
 {
     BitMapShape_struct *bm;
 
@@ -44,7 +49,11 @@ void BitMapShape_update(void *self, uint32_t time_millis)
 #define BitMapShape_enum_value 1
 #endif
 
-void BitMapShape_draw(void *self)
+/* BitMapShape_draw -- BitMapShape draw.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void BitMapShape_draw(Shape *self)
 {
     BitMapShape_struct *bm;
 
@@ -64,7 +73,11 @@ void BitMapShape_draw(void *self)
 #define BitMapShape_enum_value 1
 #endif
 
-int BitMapShape_dirty(void *self)
+/* BitMapShape_dirty -- BitMapShape dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: int. */
+int BitMapShape_dirty(Shape *self)
 {
     BitMapShape_struct *s;
 
@@ -83,7 +96,11 @@ int BitMapShape_dirty(void *self)
 #define BitMapShape_enum_value 1
 #endif
 
-void BitMapShape_paint_local(void *self)
+/* BitMapShape_paint_local -- BitMapShape paint local.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void BitMapShape_paint_local(Shape *self)
 {
     BitMapShape_struct *s;
 
@@ -99,8 +116,11 @@ void BitMapShape_paint_local(void *self)
 
 /* BitMapShape_paint_screen -- 1:1 with Python BitMapShape.paint_screen (content no-op).
  * Paint 2b: only XYShape writes the panel.
- */
-void BitMapShape_paint_screen(void *self)
+
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void BitMapShape_paint_screen(Shape *self)
 {
     (void)self;
 }
@@ -111,7 +131,11 @@ void BitMapShape_paint_screen(void *self)
 #define BitMapShape_enum_value 1
 #endif
 
-void BitMapShape_clear_dirty(void *self)
+/* BitMapShape_clear_dirty -- BitMapShape clear dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void BitMapShape_clear_dirty(Shape *self)
 {
     BitMapShape_struct *s;
 
@@ -148,7 +172,12 @@ void BitMapShape_clear_dirty(void *self)
 /* TA_SHAPE_TAG_L2R; Class.enum_value */
 #define L2RShape_enum_value 2
 
-void L2RShape_update(void *self, uint32_t time_millis)
+/* L2RShape_update -- L2RShape update.
+ * Arguments:
+ *   self: inout, Shape *self
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
+void L2RShape_update(Shape *self, uint32_t time_millis)
 {
     L2RShape_struct *l2r;
 
@@ -169,7 +198,11 @@ void L2RShape_update(void *self, uint32_t time_millis)
 #define L2RShape_enum_value 2
 #endif
 
-void L2RShape_draw(void *self)
+/* L2RShape_draw -- L2RShape draw.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void L2RShape_draw(Shape *self)
 {
     L2RShape_struct *l2r;
 
@@ -183,14 +216,18 @@ void L2RShape_draw(void *self)
 
 /* L2RShape_dirty -- 1:1 with Python L2RShape.any_dirty.
  * Target 1.5: L2R recursive any over packed ContentShape idxs.
- * Recurses via ir_pack_any_dirty -> ContentShape_dirty_dispatch.
+ * Recurses via ir_check_pack_dirty -> ContentShape_dirty_dispatch.
  */
 #ifndef L2RShape_enum_value
 /* Class.enum_value */
 #define L2RShape_enum_value 2
 #endif
 
-int L2RShape_dirty(void *self)
+/* L2RShape_dirty -- L2RShape dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: int. */
+int L2RShape_dirty(Shape *self)
 {
     L2RShape_struct *p;
 
@@ -201,7 +238,7 @@ int L2RShape_dirty(void *self)
     if (p->dirty != 0) {
         return 1;
     }
-    return ir_pack_any_dirty(p->pack);
+    return ir_check_pack_dirty(p->pack);
 }
 
 /* L2RShape_paint_local -- 1:1 with Python L2RShape.paint_local.
@@ -212,7 +249,11 @@ int L2RShape_dirty(void *self)
 #define L2RShape_enum_value 2
 #endif
 
-void L2RShape_paint_local(void *self)
+/* L2RShape_paint_local -- L2RShape paint local.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void L2RShape_paint_local(Shape *self)
 {
     L2RShape_struct *p;
 
@@ -223,14 +264,17 @@ void L2RShape_paint_local(void *self)
     if (!L2RShape_dirty(self)) {
         return;
     }
-    ir_pack_paint_local(p->pack);
+    ir_paint_pack_local(p->pack);
     /* local pixmap bake; stay dirty */
 }
 
 /* L2RShape_paint_screen -- 1:1 with Python L2RShape.paint_screen (content no-op).
  * Paint 2b: only XYShape writes the panel.
- */
-void L2RShape_paint_screen(void *self)
+
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void L2RShape_paint_screen(Shape *self)
 {
     (void)self;
 }
@@ -243,7 +287,11 @@ void L2RShape_paint_screen(void *self)
 #define L2RShape_enum_value 2
 #endif
 
-void L2RShape_clear_dirty(void *self)
+/* L2RShape_clear_dirty -- L2RShape clear dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void L2RShape_clear_dirty(Shape *self)
 {
     L2RShape_struct *p;
 
@@ -251,7 +299,7 @@ void L2RShape_clear_dirty(void *self)
     if (p == NULL || p->tag != L2RShape_enum_value) {
         return;
     }
-    ir_pack_clear_dirty(p->pack);
+    ir_clear_pack_dirty(p->pack);
     p->dirty = 0;
 }
 
@@ -286,7 +334,12 @@ enum {
     VIEWPORT_MOTION_LEFT2RIGHT = 1
 };
 
-void ViewportShape_update(void *self, uint32_t time_millis)
+/* ViewportShape_update -- ViewportShape update.
+ * Arguments:
+ *   self: inout, Shape *self
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
+void ViewportShape_update(Shape *self, uint32_t time_millis)
 {
     ViewportShape_struct *vp;
     uint32_t millisperpix;
@@ -329,7 +382,11 @@ void ViewportShape_update(void *self, uint32_t time_millis)
 #define ViewportShape_enum_value 3
 #endif
 
-void ViewportShape_draw(void *self)
+/* ViewportShape_draw -- ViewportShape draw.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void ViewportShape_draw(Shape *self)
 {
     ViewportShape_struct *vp;
 
@@ -343,14 +400,18 @@ void ViewportShape_draw(void *self)
 
 /* ViewportShape_dirty -- 1:1 with Python ViewportShape.any_dirty.
  * Target 1.5: Viewport own bit or recursive any on one child.
- * Recurses via ContentShape_dirty_dispatch (walk_for_dirty).
+ * Recurses via ContentShape_dirty_dispatch (registered_shape_classes).
  */
 #ifndef ViewportShape_enum_value
 /* Class.enum_value */
 #define ViewportShape_enum_value 3
 #endif
 
-int ViewportShape_dirty(void *self)
+/* ViewportShape_dirty -- ViewportShape dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: int. */
+int ViewportShape_dirty(Shape *self)
 {
     ViewportShape_struct *s;
 
@@ -361,7 +422,17 @@ int ViewportShape_dirty(void *self)
     if (s->dirty != 0) {
         return 1;
     }
-    return ContentShape_dirty_dispatch(ir_shape_get(s->child_idx));
+    {
+        Shape *child = shape_table_get(s->child_idx);
+        if (child == NULL || child->header.tag == 7u) {
+            return 0;
+        }
+        /* Leaf child: read its dirty field, as Python child_any_dirty does. */
+        if (child->header.tag == BitMapShape_enum_value) {
+            return child->header.dirty != 0;
+        }
+        return ContentShape_dirty_dispatch(child);
+    }
 }
 
 /* ViewportShape_paint_local -- 1:1 with Python ViewportShape.paint_local.
@@ -372,7 +443,11 @@ int ViewportShape_dirty(void *self)
 #define ViewportShape_enum_value 3
 #endif
 
-void ViewportShape_paint_local(void *self)
+/* ViewportShape_paint_local -- ViewportShape paint local.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void ViewportShape_paint_local(Shape *self)
 {
     ViewportShape_struct *s;
 
@@ -383,14 +458,17 @@ void ViewportShape_paint_local(void *self)
     if (!ViewportShape_dirty(self)) {
         return;
     }
-    ContentShape_paint_local_dispatch(ir_shape_get(s->child_idx));
+    ContentShape_paint_local_dispatch(shape_table_get(s->child_idx));
     /* local pixmap bake; stay dirty */
 }
 
 /* ViewportShape_paint_screen -- 1:1 with Python ViewportShape.paint_screen (content no-op).
  * Paint 2b: only XYShape writes the panel.
- */
-void ViewportShape_paint_screen(void *self)
+
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void ViewportShape_paint_screen(Shape *self)
 {
     (void)self;
 }
@@ -403,7 +481,11 @@ void ViewportShape_paint_screen(void *self)
 #define ViewportShape_enum_value 3
 #endif
 
-void ViewportShape_clear_dirty(void *self)
+/* ViewportShape_clear_dirty -- ViewportShape clear dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void ViewportShape_clear_dirty(Shape *self)
 {
     ViewportShape_struct *s;
 
@@ -411,7 +493,7 @@ void ViewportShape_clear_dirty(void *self)
     if (s == NULL || s->tag != ViewportShape_enum_value) {
         return;
     }
-    ContentShape_clear_dirty_dispatch(ir_shape_get(s->child_idx));
+    ContentShape_clear_dirty_dispatch(shape_table_get(s->child_idx));
     s->dirty = 0;
 }
 
@@ -439,7 +521,12 @@ void ViewportShape_clear_dirty(void *self)
 /* TA_SHAPE_TAG_SWAP; Class.enum_value */
 #define SwapShape_enum_value 4
 
-void SwapShape_update(void *self, uint32_t time_millis)
+/* SwapShape_update -- SwapShape update.
+ * Arguments:
+ *   self: inout, Shape *self
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
+void SwapShape_update(Shape *self, uint32_t time_millis)
 {
     SwapShape_struct *sw;
 
@@ -461,7 +548,11 @@ void SwapShape_update(void *self, uint32_t time_millis)
 #define SwapShape_enum_value 4
 #endif
 
-void SwapShape_draw(void *self)
+/* SwapShape_draw -- SwapShape draw.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void SwapShape_draw(Shape *self)
 {
     SwapShape_struct *sw;
 
@@ -475,14 +566,18 @@ void SwapShape_draw(void *self)
 
 /* SwapShape_dirty -- 1:1 with Python SwapShape.any_dirty.
  * Target 1.5: Swap follows the selected child, not any.
- * Recurses via ContentShape_dirty_dispatch (walk_for_dirty).
+ * Recurses via ContentShape_dirty_dispatch (registered_shape_classes).
  */
 #ifndef SwapShape_enum_value
 /* Class.enum_value */
 #define SwapShape_enum_value 4
 #endif
 
-int SwapShape_dirty(void *self)
+/* SwapShape_dirty -- SwapShape dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: int. */
+int SwapShape_dirty(Shape *self)
 {
     SwapShape_struct *sw;
 
@@ -496,7 +591,17 @@ int SwapShape_dirty(void *self)
     if (sw->n == 0u || sw->active >= sw->n) {
         return 0;
     }
-    return ContentShape_dirty_dispatch(ir_shape_get(sw->child_idx[sw->active]));
+    {
+        Shape *child = shape_table_get(sw->child_idx[sw->active]);
+        if (child == NULL || child->header.tag == 7u) {
+            return 0;
+        }
+        /* Leaf child: read its dirty field, as Python child_any_dirty does. */
+        if (child->header.tag == BitMapShape_enum_value) {
+            return child->header.dirty != 0;
+        }
+        return ContentShape_dirty_dispatch(child);
+    }
 }
 
 /* SwapShape_paint_local -- 1:1 with Python SwapShape.paint_local.
@@ -507,7 +612,11 @@ int SwapShape_dirty(void *self)
 #define SwapShape_enum_value 4
 #endif
 
-void SwapShape_paint_local(void *self)
+/* SwapShape_paint_local -- SwapShape paint local.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void SwapShape_paint_local(Shape *self)
 {
     SwapShape_struct *sw;
 
@@ -519,15 +628,18 @@ void SwapShape_paint_local(void *self)
         return;
     }
     if (sw->n != 0u && sw->active < sw->n) {
-        ContentShape_paint_local_dispatch(ir_shape_get(sw->child_idx[sw->active]));
+        ContentShape_paint_local_dispatch(shape_table_get(sw->child_idx[sw->active]));
     }
     /* local pixmap bake; stay dirty */
 }
 
 /* SwapShape_paint_screen -- 1:1 with Python SwapShape.paint_screen (content no-op).
  * Paint 2b: only XYShape writes the panel.
- */
-void SwapShape_paint_screen(void *self)
+
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void SwapShape_paint_screen(Shape *self)
 {
     (void)self;
 }
@@ -540,7 +652,11 @@ void SwapShape_paint_screen(void *self)
 #define SwapShape_enum_value 4
 #endif
 
-void SwapShape_clear_dirty(void *self)
+/* SwapShape_clear_dirty -- SwapShape clear dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void SwapShape_clear_dirty(Shape *self)
 {
     SwapShape_struct *sw;
 
@@ -549,7 +665,7 @@ void SwapShape_clear_dirty(void *self)
         return;
     }
     if (sw->n != 0u && sw->active < sw->n) {
-        ContentShape_clear_dirty_dispatch(ir_shape_get(sw->child_idx[sw->active]));
+        ContentShape_clear_dirty_dispatch(shape_table_get(sw->child_idx[sw->active]));
     }
     sw->dirty = 0;
 }
@@ -578,7 +694,12 @@ void SwapShape_clear_dirty(void *self)
 /* TA_SHAPE_TAG_T2B; Class.enum_value */
 #define T2BShape_enum_value 5
 
-void T2BShape_update(void *self, uint32_t time_millis)
+/* T2BShape_update -- T2BShape update.
+ * Arguments:
+ *   self: inout, Shape *self
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
+void T2BShape_update(Shape *self, uint32_t time_millis)
 {
     T2BShape_struct *t2b;
 
@@ -600,7 +721,11 @@ void T2BShape_update(void *self, uint32_t time_millis)
 #define T2BShape_enum_value 5
 #endif
 
-void T2BShape_draw(void *self)
+/* T2BShape_draw -- T2BShape draw.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void T2BShape_draw(Shape *self)
 {
     T2BShape_struct *t2b;
 
@@ -614,14 +739,18 @@ void T2BShape_draw(void *self)
 
 /* T2BShape_dirty -- 1:1 with Python T2BShape.any_dirty.
  * Target 1.5: T2B recursive any over packed ContentShape idxs.
- * Recurses via ir_pack_any_dirty -> ContentShape_dirty_dispatch.
+ * Recurses via ir_check_pack_dirty -> ContentShape_dirty_dispatch.
  */
 #ifndef T2BShape_enum_value
 /* Class.enum_value */
 #define T2BShape_enum_value 5
 #endif
 
-int T2BShape_dirty(void *self)
+/* T2BShape_dirty -- T2BShape dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: int. */
+int T2BShape_dirty(Shape *self)
 {
     T2BShape_struct *p;
 
@@ -632,7 +761,7 @@ int T2BShape_dirty(void *self)
     if (p->dirty != 0) {
         return 1;
     }
-    return ir_pack_any_dirty(p->pack);
+    return ir_check_pack_dirty(p->pack);
 }
 
 /* T2BShape_paint_local -- 1:1 with Python T2BShape.paint_local.
@@ -643,7 +772,11 @@ int T2BShape_dirty(void *self)
 #define T2BShape_enum_value 5
 #endif
 
-void T2BShape_paint_local(void *self)
+/* T2BShape_paint_local -- T2BShape paint local.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void T2BShape_paint_local(Shape *self)
 {
     T2BShape_struct *p;
 
@@ -654,14 +787,17 @@ void T2BShape_paint_local(void *self)
     if (!T2BShape_dirty(self)) {
         return;
     }
-    ir_pack_paint_local(p->pack);
+    ir_paint_pack_local(p->pack);
     /* local pixmap bake; stay dirty */
 }
 
 /* T2BShape_paint_screen -- 1:1 with Python T2BShape.paint_screen (content no-op).
  * Paint 2b: only XYShape writes the panel.
- */
-void T2BShape_paint_screen(void *self)
+
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void T2BShape_paint_screen(Shape *self)
 {
     (void)self;
 }
@@ -674,7 +810,11 @@ void T2BShape_paint_screen(void *self)
 #define T2BShape_enum_value 5
 #endif
 
-void T2BShape_clear_dirty(void *self)
+/* T2BShape_clear_dirty -- T2BShape clear dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void T2BShape_clear_dirty(Shape *self)
 {
     T2BShape_struct *p;
 
@@ -682,7 +822,7 @@ void T2BShape_clear_dirty(void *self)
     if (p == NULL || p->tag != T2BShape_enum_value) {
         return;
     }
-    ir_pack_clear_dirty(p->pack);
+    ir_clear_pack_dirty(p->pack);
     p->dirty = 0;
 }
 
@@ -711,7 +851,12 @@ void T2BShape_clear_dirty(void *self)
 /* TA_SHAPE_TAG_RECOLOR; Class.enum_value */
 #define RecolorShape_enum_value 6
 
-void RecolorShape_update(void *self, uint32_t time_millis)
+/* RecolorShape_update -- RecolorShape update.
+ * Arguments:
+ *   self: inout, Shape *self
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
+void RecolorShape_update(Shape *self, uint32_t time_millis)
 {
     RecolorShape_struct *rc;
 
@@ -733,7 +878,11 @@ void RecolorShape_update(void *self, uint32_t time_millis)
 #define RecolorShape_enum_value 6
 #endif
 
-void RecolorShape_draw(void *self)
+/* RecolorShape_draw -- RecolorShape draw.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void RecolorShape_draw(Shape *self)
 {
     RecolorShape_struct *rc;
 
@@ -747,14 +896,18 @@ void RecolorShape_draw(void *self)
 
 /* RecolorShape_dirty -- 1:1 with Python RecolorShape.any_dirty.
  * Target 1.5: Recolor own bit or recursive any on one child.
- * Recurses via ContentShape_dirty_dispatch (walk_for_dirty).
+ * Recurses via ContentShape_dirty_dispatch (registered_shape_classes).
  */
 #ifndef RecolorShape_enum_value
 /* Class.enum_value */
 #define RecolorShape_enum_value 6
 #endif
 
-int RecolorShape_dirty(void *self)
+/* RecolorShape_dirty -- RecolorShape dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: int. */
+int RecolorShape_dirty(Shape *self)
 {
     RecolorShape_struct *s;
 
@@ -765,7 +918,17 @@ int RecolorShape_dirty(void *self)
     if (s->dirty != 0) {
         return 1;
     }
-    return ContentShape_dirty_dispatch(ir_shape_get(s->child_idx));
+    {
+        Shape *child = shape_table_get(s->child_idx);
+        if (child == NULL || child->header.tag == 7u) {
+            return 0;
+        }
+        /* Leaf child: read its dirty field, as Python child_any_dirty does. */
+        if (child->header.tag == BitMapShape_enum_value) {
+            return child->header.dirty != 0;
+        }
+        return ContentShape_dirty_dispatch(child);
+    }
 }
 
 /* RecolorShape_paint_local -- 1:1 with Python RecolorShape.paint_local.
@@ -776,7 +939,11 @@ int RecolorShape_dirty(void *self)
 #define RecolorShape_enum_value 6
 #endif
 
-void RecolorShape_paint_local(void *self)
+/* RecolorShape_paint_local -- RecolorShape paint local.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void RecolorShape_paint_local(Shape *self)
 {
     RecolorShape_struct *s;
 
@@ -787,14 +954,17 @@ void RecolorShape_paint_local(void *self)
     if (!RecolorShape_dirty(self)) {
         return;
     }
-    ContentShape_paint_local_dispatch(ir_shape_get(s->child_idx));
+    ContentShape_paint_local_dispatch(shape_table_get(s->child_idx));
     /* local pixmap bake; stay dirty */
 }
 
 /* RecolorShape_paint_screen -- 1:1 with Python RecolorShape.paint_screen (content no-op).
  * Paint 2b: only XYShape writes the panel.
- */
-void RecolorShape_paint_screen(void *self)
+
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void RecolorShape_paint_screen(Shape *self)
 {
     (void)self;
 }
@@ -807,7 +977,11 @@ void RecolorShape_paint_screen(void *self)
 #define RecolorShape_enum_value 6
 #endif
 
-void RecolorShape_clear_dirty(void *self)
+/* RecolorShape_clear_dirty -- RecolorShape clear dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void RecolorShape_clear_dirty(Shape *self)
 {
     RecolorShape_struct *s;
 
@@ -815,7 +989,7 @@ void RecolorShape_clear_dirty(void *self)
     if (s == NULL || s->tag != RecolorShape_enum_value) {
         return;
     }
-    ContentShape_clear_dirty_dispatch(ir_shape_get(s->child_idx));
+    ContentShape_clear_dirty_dispatch(shape_table_get(s->child_idx));
     s->dirty = 0;
 }
 
@@ -845,7 +1019,12 @@ void RecolorShape_clear_dirty(void *self)
 /* TA_SHAPE_TAG_XY; Class.enum_value */
 #define XYShape_enum_value 7
 
-void XYShape_update(void *self, uint32_t time_millis)
+/* XYShape_update -- XYShape update.
+ * Arguments:
+ *   self: inout, Shape *self
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
+void XYShape_update(Shape *self, uint32_t time_millis)
 {
     XYShape_struct *xy;
 
@@ -868,7 +1047,11 @@ void XYShape_update(void *self, uint32_t time_millis)
 #define XYShape_enum_value 7
 #endif
 
-void XYShape_draw(void *self)
+/* XYShape_draw -- XYShape draw.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void XYShape_draw(Shape *self)
 {
     XYShape_struct *xy;
 
@@ -882,14 +1065,18 @@ void XYShape_draw(void *self)
 
 /* XYShape_dirty -- 1:1 with Python XYShape.any_dirty.
  * Target 1.5: XY own bit or recursive any on one child.
- * Recurses via ContentShape_dirty_dispatch (walk_for_dirty).
+ * Recurses via ContentShape_dirty_dispatch (registered_shape_classes).
  */
 #ifndef XYShape_enum_value
 /* Class.enum_value */
 #define XYShape_enum_value 7
 #endif
 
-int XYShape_dirty(void *self)
+/* XYShape_dirty -- XYShape dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: int. */
+int XYShape_dirty(Shape *self)
 {
     XYShape_struct *xy;
 
@@ -900,7 +1087,17 @@ int XYShape_dirty(void *self)
     if (xy->dirty != 0) {
         return 1;
     }
-    return ContentShape_dirty_dispatch(ir_shape_get(xy->child_idx));
+    {
+        Shape *child = shape_table_get(xy->child_idx);
+        if (child == NULL || child->header.tag == 7u) {
+            return 0;
+        }
+        /* Leaf child: read its dirty field, as Python child_any_dirty does. */
+        if (child->header.tag == BitMapShape_enum_value) {
+            return child->header.dirty != 0;
+        }
+        return ContentShape_dirty_dispatch(child);
+    }
 }
 
 /* XYShape_paint_local -- 1:1 with Python XYShape.paint_local.
@@ -911,7 +1108,11 @@ int XYShape_dirty(void *self)
 #define XYShape_enum_value 7
 #endif
 
-void XYShape_paint_local(void *self)
+/* XYShape_paint_local -- XYShape paint local.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void XYShape_paint_local(Shape *self)
 {
     XYShape_struct *xy;
 
@@ -922,7 +1123,7 @@ void XYShape_paint_local(void *self)
     if (!XYShape_dirty(self)) {
         return;
     }
-    ContentShape_paint_local_dispatch(ir_shape_get(xy->child_idx));
+    ContentShape_paint_local_dispatch(shape_table_get(xy->child_idx));
     /* XY has no local glass; child bake only. Stay dirty. */
 }
 
@@ -934,7 +1135,11 @@ void XYShape_paint_local(void *self)
 #define XYShape_enum_value 7
 #endif
 
-void XYShape_paint_screen(void *self)
+/* XYShape_paint_screen -- XYShape paint screen.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void XYShape_paint_screen(Shape *self)
 {
     XYShape_struct *xy;
 
@@ -956,7 +1161,11 @@ void XYShape_paint_screen(void *self)
 #define XYShape_enum_value 7
 #endif
 
-void XYShape_clear_dirty(void *self)
+/* XYShape_clear_dirty -- XYShape clear dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void XYShape_clear_dirty(Shape *self)
 {
     XYShape_struct *xy;
 
@@ -964,15 +1173,15 @@ void XYShape_clear_dirty(void *self)
     if (xy == NULL || xy->tag != XYShape_enum_value) {
         return;
     }
-    ContentShape_clear_dirty_dispatch(ir_shape_get(xy->child_idx));
+    ContentShape_clear_dirty_dispatch(shape_table_get(xy->child_idx));
     xy->dirty = 0;
 }
 
 /* Generated by shapes/gen_c_methods.py -- do not edit by hand. */
 /* Shape dispatch: 1:1 with Python update_all / draw_all / is_dirty / paint. */
-/* One switch case per shape class from the ContentShape class list and the XYShape class list. */
+/* One switch case per shape class from the one global list shape_classes. */
 /* Split: ContentShape_*_dispatch (bake 2a), XYShape_*_dispatch (paint 2b). */
-/* dirty: ContentShape.walk_for_dirty vs XYShape.walk_for_dirty; assembled dirty(). */
+/* dirty: registered_shape_classes(ContentShape) vs registered_shape_classes(XYShapeBase); assembled dirty(). */
 /* paint: paint_local (2a stay dirty), paint_screen (2b XY only), clear_dirty. */
 /* ir_content_reject_xy_tag: XY cannot nest in L2R/Viewport/T2B/Recolor/Swap. */
 /* Dirty is a shape field: cleared on update entry, set if changed,
@@ -992,93 +1201,276 @@ void XYShape_clear_dirty(void *self)
 /* Class.enum_value */
 #define BitMapShape_enum_value 1
 #endif
-void BitMapShape_update(void *self, uint32_t time_millis);
-void BitMapShape_draw(void *self);
-int BitMapShape_dirty(void *self);
-void BitMapShape_paint_local(void *self);
-void BitMapShape_paint_screen(void *self);
-void BitMapShape_clear_dirty(void *self);
+/* BitMapShape_update -- BitMapShape update.
+ * Arguments:
+ *   self: inout, Shape *self
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
+void BitMapShape_update(Shape *self, uint32_t time_millis);
+/* BitMapShape_draw -- BitMapShape draw.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void BitMapShape_draw(Shape *self);
+/* BitMapShape_dirty -- BitMapShape dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: int. */
+int BitMapShape_dirty(Shape *self);
+/* BitMapShape_paint_local -- BitMapShape paint local.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void BitMapShape_paint_local(Shape *self);
+/* BitMapShape_paint_screen -- BitMapShape paint screen.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void BitMapShape_paint_screen(Shape *self);
+/* BitMapShape_clear_dirty -- BitMapShape clear dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void BitMapShape_clear_dirty(Shape *self);
 
 #ifndef L2RShape_enum_value
 /* Class.enum_value */
 #define L2RShape_enum_value 2
 #endif
-void L2RShape_update(void *self, uint32_t time_millis);
-void L2RShape_draw(void *self);
-int L2RShape_dirty(void *self);
-void L2RShape_paint_local(void *self);
-void L2RShape_paint_screen(void *self);
-void L2RShape_clear_dirty(void *self);
+/* L2RShape_update -- L2RShape update.
+ * Arguments:
+ *   self: inout, Shape *self
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
+void L2RShape_update(Shape *self, uint32_t time_millis);
+/* L2RShape_draw -- L2RShape draw.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void L2RShape_draw(Shape *self);
+/* L2RShape_dirty -- L2RShape dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: int. */
+int L2RShape_dirty(Shape *self);
+/* L2RShape_paint_local -- L2RShape paint local.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void L2RShape_paint_local(Shape *self);
+/* L2RShape_paint_screen -- L2RShape paint screen.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void L2RShape_paint_screen(Shape *self);
+/* L2RShape_clear_dirty -- L2RShape clear dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void L2RShape_clear_dirty(Shape *self);
 
 #ifndef ViewportShape_enum_value
 /* Class.enum_value */
 #define ViewportShape_enum_value 3
 #endif
-void ViewportShape_update(void *self, uint32_t time_millis);
-void ViewportShape_draw(void *self);
-int ViewportShape_dirty(void *self);
-void ViewportShape_paint_local(void *self);
-void ViewportShape_paint_screen(void *self);
-void ViewportShape_clear_dirty(void *self);
+/* ViewportShape_update -- ViewportShape update.
+ * Arguments:
+ *   self: inout, Shape *self
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
+void ViewportShape_update(Shape *self, uint32_t time_millis);
+/* ViewportShape_draw -- ViewportShape draw.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void ViewportShape_draw(Shape *self);
+/* ViewportShape_dirty -- ViewportShape dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: int. */
+int ViewportShape_dirty(Shape *self);
+/* ViewportShape_paint_local -- ViewportShape paint local.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void ViewportShape_paint_local(Shape *self);
+/* ViewportShape_paint_screen -- ViewportShape paint screen.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void ViewportShape_paint_screen(Shape *self);
+/* ViewportShape_clear_dirty -- ViewportShape clear dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void ViewportShape_clear_dirty(Shape *self);
 
 #ifndef SwapShape_enum_value
 /* Class.enum_value */
 #define SwapShape_enum_value 4
 #endif
-void SwapShape_update(void *self, uint32_t time_millis);
-void SwapShape_draw(void *self);
-int SwapShape_dirty(void *self);
-void SwapShape_paint_local(void *self);
-void SwapShape_paint_screen(void *self);
-void SwapShape_clear_dirty(void *self);
+/* SwapShape_update -- SwapShape update.
+ * Arguments:
+ *   self: inout, Shape *self
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
+void SwapShape_update(Shape *self, uint32_t time_millis);
+/* SwapShape_draw -- SwapShape draw.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void SwapShape_draw(Shape *self);
+/* SwapShape_dirty -- SwapShape dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: int. */
+int SwapShape_dirty(Shape *self);
+/* SwapShape_paint_local -- SwapShape paint local.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void SwapShape_paint_local(Shape *self);
+/* SwapShape_paint_screen -- SwapShape paint screen.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void SwapShape_paint_screen(Shape *self);
+/* SwapShape_clear_dirty -- SwapShape clear dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void SwapShape_clear_dirty(Shape *self);
 
 #ifndef T2BShape_enum_value
 /* Class.enum_value */
 #define T2BShape_enum_value 5
 #endif
-void T2BShape_update(void *self, uint32_t time_millis);
-void T2BShape_draw(void *self);
-int T2BShape_dirty(void *self);
-void T2BShape_paint_local(void *self);
-void T2BShape_paint_screen(void *self);
-void T2BShape_clear_dirty(void *self);
+/* T2BShape_update -- T2BShape update.
+ * Arguments:
+ *   self: inout, Shape *self
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
+void T2BShape_update(Shape *self, uint32_t time_millis);
+/* T2BShape_draw -- T2BShape draw.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void T2BShape_draw(Shape *self);
+/* T2BShape_dirty -- T2BShape dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: int. */
+int T2BShape_dirty(Shape *self);
+/* T2BShape_paint_local -- T2BShape paint local.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void T2BShape_paint_local(Shape *self);
+/* T2BShape_paint_screen -- T2BShape paint screen.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void T2BShape_paint_screen(Shape *self);
+/* T2BShape_clear_dirty -- T2BShape clear dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void T2BShape_clear_dirty(Shape *self);
 
 #ifndef RecolorShape_enum_value
 /* Class.enum_value */
 #define RecolorShape_enum_value 6
 #endif
-void RecolorShape_update(void *self, uint32_t time_millis);
-void RecolorShape_draw(void *self);
-int RecolorShape_dirty(void *self);
-void RecolorShape_paint_local(void *self);
-void RecolorShape_paint_screen(void *self);
-void RecolorShape_clear_dirty(void *self);
+/* RecolorShape_update -- RecolorShape update.
+ * Arguments:
+ *   self: inout, Shape *self
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
+void RecolorShape_update(Shape *self, uint32_t time_millis);
+/* RecolorShape_draw -- RecolorShape draw.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void RecolorShape_draw(Shape *self);
+/* RecolorShape_dirty -- RecolorShape dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: int. */
+int RecolorShape_dirty(Shape *self);
+/* RecolorShape_paint_local -- RecolorShape paint local.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void RecolorShape_paint_local(Shape *self);
+/* RecolorShape_paint_screen -- RecolorShape paint screen.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void RecolorShape_paint_screen(Shape *self);
+/* RecolorShape_clear_dirty -- RecolorShape clear dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void RecolorShape_clear_dirty(Shape *self);
 
 #ifndef XYShape_enum_value
 /* Class.enum_value */
 #define XYShape_enum_value 7
 #endif
-void XYShape_update(void *self, uint32_t time_millis);
-void XYShape_draw(void *self);
-int XYShape_dirty(void *self);
-void XYShape_paint_local(void *self);
-void XYShape_paint_screen(void *self);
-void XYShape_clear_dirty(void *self);
+/* XYShape_update -- XYShape update.
+ * Arguments:
+ *   self: inout, Shape *self
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
+void XYShape_update(Shape *self, uint32_t time_millis);
+/* XYShape_draw -- XYShape draw.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void XYShape_draw(Shape *self);
+/* XYShape_dirty -- XYShape dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: int. */
+int XYShape_dirty(Shape *self);
+/* XYShape_paint_local -- XYShape paint local.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void XYShape_paint_local(Shape *self);
+/* XYShape_paint_screen -- XYShape paint screen.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void XYShape_paint_screen(Shape *self);
+/* XYShape_clear_dirty -- XYShape clear dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void XYShape_clear_dirty(Shape *self);
 
 /* ir_content_reject_xy_tag -- content composites must not see XY.
  * 1:1 with Python require_content_child (TypeError on XYShape).
  * TA_SHAPE_TAG_XY=7 (IR); not TA_SD_TAG_XY=3.
- * dirty_c walks ContentShape.walk_for_dirty, not Shape union.
+ * dirty_c walks registered_shape_classes(ContentShape), not Shape union.
  */
 #ifndef TA_SHAPE_TAG_XY
 #define TA_SHAPE_TAG_XY 7
 #endif
 
+/* ir_content_reject_xy_tag -- Ir content reject xy tag.
+ * Arguments:
+ *   child_tag: in, uint8_t child_tag
+ * Returns: int. */
 int ir_content_reject_xy_tag(uint8_t child_tag)
 {
     return child_tag == (uint8_t)TA_SHAPE_TAG_XY;
 }
 
+/* ir_tag_is_content -- Ir tag is content.
+ * Arguments:
+ *   tag: in, uint8_t tag
+ * Returns: int. */
 int ir_tag_is_content(uint8_t tag)
 {
     switch (tag) {
@@ -1100,6 +1492,10 @@ int ir_tag_is_content(uint8_t tag)
     }
 }
 
+/* ir_content_assert_child_tag -- Ir content assert child tag.
+ * Arguments:
+ *   child_tag: in, uint8_t child_tag
+ * Returns: nothing. */
 void ir_content_assert_child_tag(uint8_t child_tag)
 {
     /* C tag reject: XY cannot nest in L2R/Viewport/T2B/Recolor/Swap. */
@@ -1118,11 +1514,11 @@ void ir_content_assert_child_tag(uint8_t child_tag)
 void update_all(uint32_t time_millis)
 {
     unsigned idx;
-    void *self;
+    Shape *self;
     Shape_struct *s;
 
     for (idx = 0u; idx < IR_SHAPE_TABLE_SLOTS; idx++) {
-        self = ir_shape_get(idx);
+        self = shape_table_get(idx);
         if (self == NULL) {
             continue;
         }
@@ -1162,12 +1558,6 @@ void update_all(uint32_t time_millis)
     }
 }
 
-/* Older name of update_all, kept for existing callers. */
-void Shape_update_dispatch(uint32_t time_millis)
-{
-    update_all(time_millis);
-}
-
 /* draw_all -- 1:1 with Python draw_all.
  * No time_millis and no shape argument.
  * Call draw once on each shape stored in the 10-bit shape table,
@@ -1175,15 +1565,17 @@ void Shape_update_dispatch(uint32_t time_millis)
  * For each stored shape, switch on its tag and call that shape
  * class's draw. The registered shape classes supply those cases.
  * Dirty is cleared at end of the per-class draw phase.
- */
+
+ * Arguments: none.
+ * Returns: nothing. */
 void draw_all(void)
 {
     unsigned idx;
-    void *self;
+    Shape *self;
     Shape_struct *s;
 
     for (idx = 0u; idx < IR_SHAPE_TABLE_SLOTS; idx++) {
-        self = ir_shape_get(idx);
+        self = shape_table_get(idx);
         if (self == NULL) {
             continue;
         }
@@ -1223,20 +1615,17 @@ void draw_all(void)
     }
 }
 
-/* Older name of draw_all, kept for existing callers. */
-void Shape_draw_dispatch(void)
-{
-    draw_all();
-}
-
 /* is_dirty -- 1:1 with Python is_dirty(shape).
  * Dirty query for the one shape passed in.
  * Switch on tag == Class.enum_value.
  * Leaf bit; composites recurse any; Swap selected.
  * The query does not change the dirty field.
- * Walks walk_for_dirty (ContentShape vs XYShape split).
- */
-int is_dirty(void *shape)
+ * Walks registered_shape_classes (ContentShape vs XYShape split).
+
+ * Arguments:
+ *   shape: inout, Shape *shape
+ * Returns: int. */
+int is_dirty(Shape *shape)
 {
     Shape_struct *s;
 
@@ -1271,16 +1660,13 @@ int is_dirty(void *shape)
     }
 }
 
-/* Older name of is_dirty, kept for existing callers. */
-int Shape_dirty_dispatch(void *self)
-{
-    return is_dirty(self);
-}
-
 /* Shape_paint_local_dispatch -- 1:1 with Python Shape.dispatch_paint_local.
  * Paint 2a: local pixmap bake. Stay dirty. No glass.
- */
-void Shape_paint_local_dispatch(void *self)
+
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void Shape_paint_local_dispatch(Shape *self)
 {
     Shape_struct *s;
 
@@ -1324,8 +1710,11 @@ void Shape_paint_local_dispatch(void *self)
 
 /* Shape_paint_screen_dispatch -- 1:1 with Python Shape.dispatch_paint_screen.
  * Paint 2b: only XYShape writes the panel. Content is a no-op.
- */
-void Shape_paint_screen_dispatch(void *self)
+
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void Shape_paint_screen_dispatch(Shape *self)
 {
     Shape_struct *s;
 
@@ -1369,8 +1758,11 @@ void Shape_paint_screen_dispatch(void *self)
 
 /* Shape_clear_dirty_dispatch -- 1:1 with Python Shape.dispatch_clear_dirty.
  * After paint 2b: recurse like dirty(), then clear own bit.
- */
-void Shape_clear_dirty_dispatch(void *self)
+
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void Shape_clear_dirty_dispatch(Shape *self)
 {
     Shape_struct *s;
 
@@ -1412,116 +1804,17 @@ void Shape_clear_dirty_dispatch(void *self)
     }
 }
 
-/* ContentShape_update_dispatch -- 1:1 with Python ContentShape.dispatch_update.
- * Call update once on each shape stored in the 10-bit shape table,
- * indexes 0..1023. Empty slots are skipped.
- * Takes time_millis and no shape argument.
- * For each stored shape, switch on its tag and call that shape
- * class's update. The registered shape classes supply those cases.
- * Dirty is a per-class field (cleared in the callee). No bool return.
- */
-void ContentShape_update_dispatch(uint32_t time_millis)
-{
-    unsigned idx;
-    void *self;
-    Shape_struct *s;
-
-    for (idx = 0u; idx < IR_SHAPE_TABLE_SLOTS; idx++) {
-        self = ir_shape_get(idx);
-        if (self == NULL) {
-            continue;
-        }
-        s = (Shape_struct *)self;
-        switch (s->tag) {
-    /* 1 */
-    case BitMapShape_enum_value:
-        BitMapShape_update(self, time_millis);
-        break;
-    /* 2 */
-    case L2RShape_enum_value:
-        L2RShape_update(self, time_millis);
-        break;
-    /* 3 */
-    case ViewportShape_enum_value:
-        ViewportShape_update(self, time_millis);
-        break;
-    /* 4 */
-    case SwapShape_enum_value:
-        SwapShape_update(self, time_millis);
-        break;
-    /* 5 */
-    case T2BShape_enum_value:
-        T2BShape_update(self, time_millis);
-        break;
-    /* 6 */
-    case RecolorShape_enum_value:
-        RecolorShape_update(self, time_millis);
-        break;
-        default:
-            break;
-        }
-    }
-}
-
-/* ContentShape_draw_dispatch -- 1:1 with Python ContentShape.dispatch_draw.
- * No time_millis and no shape argument.
- * Call draw once on each shape stored in the 10-bit shape table,
- * indexes 0..1023. Empty slots are skipped.
- * For each stored shape, switch on its tag and call that shape
- * class's draw. The registered shape classes supply those cases.
- * Dirty is cleared at end of the per-class draw phase.
- */
-void ContentShape_draw_dispatch(void)
-{
-    unsigned idx;
-    void *self;
-    Shape_struct *s;
-
-    for (idx = 0u; idx < IR_SHAPE_TABLE_SLOTS; idx++) {
-        self = ir_shape_get(idx);
-        if (self == NULL) {
-            continue;
-        }
-        s = (Shape_struct *)self;
-        switch (s->tag) {
-    /* 1 */
-    case BitMapShape_enum_value:
-        BitMapShape_draw(self);
-        break;
-    /* 2 */
-    case L2RShape_enum_value:
-        L2RShape_draw(self);
-        break;
-    /* 3 */
-    case ViewportShape_enum_value:
-        ViewportShape_draw(self);
-        break;
-    /* 4 */
-    case SwapShape_enum_value:
-        SwapShape_draw(self);
-        break;
-    /* 5 */
-    case T2BShape_enum_value:
-        T2BShape_draw(self);
-        break;
-    /* 6 */
-    case RecolorShape_enum_value:
-        RecolorShape_draw(self);
-        break;
-        default:
-            break;
-        }
-    }
-}
-
 /* ContentShape_dirty_dispatch -- 1:1 with Python ContentShape.dispatch_dirty.
  * Dirty query for the one shape passed in.
  * Switch on tag == Class.enum_value.
  * Leaf bit; composites recurse any; Swap selected.
  * The query does not change the dirty field.
- * Walks walk_for_dirty (ContentShape vs XYShape split).
- */
-int ContentShape_dirty_dispatch(void *self)
+ * Walks registered_shape_classes (ContentShape vs XYShape split).
+
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: int. */
+int ContentShape_dirty_dispatch(Shape *self)
 {
     Shape_struct *s;
 
@@ -1555,8 +1848,11 @@ int ContentShape_dirty_dispatch(void *self)
 
 /* ContentShape_paint_local_dispatch -- 1:1 with Python ContentShape.dispatch_paint_local.
  * Paint 2a: local pixmap bake. Stay dirty. No glass.
- */
-void ContentShape_paint_local_dispatch(void *self)
+
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void ContentShape_paint_local_dispatch(Shape *self)
 {
     Shape_struct *s;
 
@@ -1596,8 +1892,11 @@ void ContentShape_paint_local_dispatch(void *self)
 
 /* ContentShape_paint_screen_dispatch -- 1:1 with Python ContentShape.dispatch_paint_screen.
  * Paint 2b: only XYShape writes the panel. Content is a no-op.
- */
-void ContentShape_paint_screen_dispatch(void *self)
+
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void ContentShape_paint_screen_dispatch(Shape *self)
 {
     Shape_struct *s;
 
@@ -1637,8 +1936,11 @@ void ContentShape_paint_screen_dispatch(void *self)
 
 /* ContentShape_clear_dirty_dispatch -- 1:1 with Python ContentShape.dispatch_clear_dirty.
  * After paint 2b: recurse like dirty(), then clear own bit.
- */
-void ContentShape_clear_dirty_dispatch(void *self)
+
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void ContentShape_clear_dirty_dispatch(Shape *self)
 {
     Shape_struct *s;
 
@@ -1676,76 +1978,17 @@ void ContentShape_clear_dirty_dispatch(void *self)
     }
 }
 
-/* XYShape_update_dispatch -- 1:1 with Python XYShape.dispatch_update.
- * Call update once on each shape stored in the 10-bit shape table,
- * indexes 0..1023. Empty slots are skipped.
- * Takes time_millis and no shape argument.
- * For each stored shape, switch on its tag and call that shape
- * class's update. The registered shape classes supply those cases.
- * Dirty is a per-class field (cleared in the callee). No bool return.
- */
-void XYShape_update_dispatch(uint32_t time_millis)
-{
-    unsigned idx;
-    void *self;
-    Shape_struct *s;
-
-    for (idx = 0u; idx < IR_SHAPE_TABLE_SLOTS; idx++) {
-        self = ir_shape_get(idx);
-        if (self == NULL) {
-            continue;
-        }
-        s = (Shape_struct *)self;
-        switch (s->tag) {
-    /* 7 */
-    case XYShape_enum_value:
-        XYShape_update(self, time_millis);
-        break;
-        default:
-            break;
-        }
-    }
-}
-
-/* XYShape_draw_dispatch -- 1:1 with Python XYShape.dispatch_draw.
- * No time_millis and no shape argument.
- * Call draw once on each shape stored in the 10-bit shape table,
- * indexes 0..1023. Empty slots are skipped.
- * For each stored shape, switch on its tag and call that shape
- * class's draw. The registered shape classes supply those cases.
- * Dirty is cleared at end of the per-class draw phase.
- */
-void XYShape_draw_dispatch(void)
-{
-    unsigned idx;
-    void *self;
-    Shape_struct *s;
-
-    for (idx = 0u; idx < IR_SHAPE_TABLE_SLOTS; idx++) {
-        self = ir_shape_get(idx);
-        if (self == NULL) {
-            continue;
-        }
-        s = (Shape_struct *)self;
-        switch (s->tag) {
-    /* 7 */
-    case XYShape_enum_value:
-        XYShape_draw(self);
-        break;
-        default:
-            break;
-        }
-    }
-}
-
 /* XYShape_dirty_dispatch -- 1:1 with Python XYShape.dispatch_dirty.
  * Dirty query for the one shape passed in.
  * Switch on tag == Class.enum_value.
  * Leaf bit; composites recurse any; Swap selected.
  * The query does not change the dirty field.
- * Walks walk_for_dirty (ContentShape vs XYShape split).
- */
-int XYShape_dirty_dispatch(void *self)
+ * Walks registered_shape_classes (ContentShape vs XYShape split).
+
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: int. */
+int XYShape_dirty_dispatch(Shape *self)
 {
     Shape_struct *s;
 
@@ -1764,8 +2007,11 @@ int XYShape_dirty_dispatch(void *self)
 
 /* XYShape_paint_local_dispatch -- 1:1 with Python XYShape.dispatch_paint_local.
  * Paint 2a: local pixmap bake. Stay dirty. No glass.
- */
-void XYShape_paint_local_dispatch(void *self)
+
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void XYShape_paint_local_dispatch(Shape *self)
 {
     Shape_struct *s;
 
@@ -1785,8 +2031,11 @@ void XYShape_paint_local_dispatch(void *self)
 
 /* XYShape_paint_screen_dispatch -- 1:1 with Python XYShape.dispatch_paint_screen.
  * Paint 2b: only XYShape writes the panel. Content is a no-op.
- */
-void XYShape_paint_screen_dispatch(void *self)
+
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void XYShape_paint_screen_dispatch(Shape *self)
 {
     Shape_struct *s;
 
@@ -1806,8 +2055,11 @@ void XYShape_paint_screen_dispatch(void *self)
 
 /* XYShape_clear_dirty_dispatch -- 1:1 with Python XYShape.dispatch_clear_dirty.
  * After paint 2b: recurse like dirty(), then clear own bit.
- */
-void XYShape_clear_dirty_dispatch(void *self)
+
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void XYShape_clear_dirty_dispatch(Shape *self)
 {
     Shape_struct *s;
 
@@ -1825,162 +2077,86 @@ void XYShape_clear_dirty_dispatch(void *self)
     }
 }
 
-/* ir_pack_any_dirty -- L2R/T2B shapepack: recursive any ContentShape.
- * 1:1 with Python L2RShape/T2BShape.any_dirty packed_idxs walk.
- * ContentShape.walk_for_dirty only (XY idx would be a hard error
- * at bind; query still goes through content dispatch).
- */
-int ir_pack_any_dirty(const uint32_t *pack)
+/* ir_fold_check_dirty -- fold callback for ir_check_pack_dirty.
+ * Arguments:
+ *   acc: in, 1 if an earlier child was dirty, otherwise 0, stored as void *
+ *   shape: in, child shape from the packed list
+ * Returns: 1 as void * if acc or this child is dirty, otherwise 0. */
+static void *ir_fold_check_dirty(void *acc, Shape *shape)
 {
-    unsigned wi;
-
-    if (pack == NULL) {
-        return 0;
+    if (acc != NULL) {
+        return acc;
     }
-    for (wi = 0;; wi++) {
-        uint32_t word;
-        unsigned tag;
-        unsigned bpi;
-        unsigned ipw;
-        unsigned slot;
-        unsigned last;
-
-        word = pack[wi];
-        tag = (word >> 30) & 3u;
-        if (tag == 3u) {
-            bpi = 10u;
-            ipw = 3u;
-        } else if (tag == 2u) {
-            bpi = 7u;
-            ipw = 4u;
-        } else if (tag == 1u) {
-            bpi = 6u;
-            ipw = 5u;
-        } else {
-            bpi = 5u;
-            ipw = 6u;
-        }
-        for (slot = 0; slot < ipw; slot++) {
-            unsigned mask;
-            unsigned idx;
-
-            mask = (1u << bpi) - 1u;
-            idx = (word >> (slot * bpi)) & mask;
-            if (idx != 0u) {
-                if (ContentShape_dirty_dispatch(ir_shape_get(idx))) {
-                    return 1;
-                }
+    if (shape != NULL) {
+        /* A BitMapShape child has no children, so its dirty field is
+         * the whole answer. Read that field here, as Python
+         * child_any_dirty does, so a pass over every shape calls the
+         * leaf dirty query once. */
+        if (shape->header.tag == BitMapShape_enum_value) {
+            if (shape->header.dirty != 0) {
+                return (void *)1;
             }
-        }
-        /* The list ends when the last index in this word is 0. */
-        last = (word >> ((ipw - 1u) * bpi)) & ((1u << bpi) - 1u);
-        if (last == 0u) {
-            break;
+        } else if (ContentShape_dirty_dispatch(shape)) {
+            return (void *)1;
         }
     }
-    return 0;
+    return NULL;
 }
 
-/* ir_pack_paint_local -- L2R/T2B shapepack: paint 2a each ContentShape.
- * 1:1 with Python L2RShape/T2BShape.paint_local packed_idxs walk.
- */
-void ir_pack_paint_local(const uint32_t *pack)
+/* ir_check_pack_dirty -- L2R/T2B shapepack: recursive any ContentShape.
+ * The packed list stays packed and is visited by shapepack_foldl.
+ * Arguments:
+ *   pack: in, packed list of child shape indexes
+ * Returns: 1 if any child is dirty, otherwise 0. */
+int ir_check_pack_dirty(const uint32_t *pack)
 {
-    unsigned wi;
-
-    if (pack == NULL) {
-        return;
-    }
-    for (wi = 0;; wi++) {
-        uint32_t word;
-        unsigned tag;
-        unsigned bpi;
-        unsigned ipw;
-        unsigned slot;
-        unsigned last;
-
-        word = pack[wi];
-        tag = (word >> 30) & 3u;
-        if (tag == 3u) {
-            bpi = 10u;
-            ipw = 3u;
-        } else if (tag == 2u) {
-            bpi = 7u;
-            ipw = 4u;
-        } else if (tag == 1u) {
-            bpi = 6u;
-            ipw = 5u;
-        } else {
-            bpi = 5u;
-            ipw = 6u;
-        }
-        for (slot = 0; slot < ipw; slot++) {
-            unsigned mask;
-            unsigned idx;
-
-            mask = (1u << bpi) - 1u;
-            idx = (word >> (slot * bpi)) & mask;
-            if (idx != 0u) {
-                ContentShape_paint_local_dispatch(ir_shape_get(idx));
-            }
-        }
-        /* The list ends when the last index in this word is 0. */
-        last = (word >> ((ipw - 1u) * bpi)) & ((1u << bpi) - 1u);
-        if (last == 0u) {
-            break;
-        }
-    }
+    return shapepack_foldl(pack, ir_fold_check_dirty, NULL) != NULL;
 }
 
-/* ir_pack_clear_dirty -- L2R/T2B shapepack: clear_dirty each ContentShape.
- * 1:1 with Python L2RShape/T2BShape.clear_dirty packed_idxs walk.
- */
-void ir_pack_clear_dirty(const uint32_t *pack)
+/* ir_fold_paint_local -- fold callback for ir_paint_pack_local.
+ * Arguments:
+ *   acc: inout, accumulator, unchanged
+ *   shape: inout, child shape whose local pixmap is baked
+ * Returns: acc. */
+static void *ir_fold_paint_local(void *acc, Shape *shape)
 {
-    unsigned wi;
-
-    if (pack == NULL) {
-        return;
+    if (shape != NULL) {
+        ContentShape_paint_local_dispatch(shape);
     }
-    for (wi = 0;; wi++) {
-        uint32_t word;
-        unsigned tag;
-        unsigned bpi;
-        unsigned ipw;
-        unsigned slot;
-        unsigned last;
+    return acc;
+}
 
-        word = pack[wi];
-        tag = (word >> 30) & 3u;
-        if (tag == 3u) {
-            bpi = 10u;
-            ipw = 3u;
-        } else if (tag == 2u) {
-            bpi = 7u;
-            ipw = 4u;
-        } else if (tag == 1u) {
-            bpi = 6u;
-            ipw = 5u;
-        } else {
-            bpi = 5u;
-            ipw = 6u;
-        }
-        for (slot = 0; slot < ipw; slot++) {
-            unsigned mask;
-            unsigned idx;
+/* ir_paint_pack_local -- L2R/T2B shapepack: paint 2a each ContentShape.
+ * The packed list stays packed and is visited by shapepack_foldl.
+ * Arguments:
+ *   pack: in, packed list of child shape indexes
+ * Returns: nothing. */
+void ir_paint_pack_local(const uint32_t *pack)
+{
+    (void)shapepack_foldl(pack, ir_fold_paint_local, NULL);
+}
 
-            mask = (1u << bpi) - 1u;
-            idx = (word >> (slot * bpi)) & mask;
-            if (idx != 0u) {
-                ContentShape_clear_dirty_dispatch(ir_shape_get(idx));
-            }
-        }
-        /* The list ends when the last index in this word is 0. */
-        last = (word >> ((ipw - 1u) * bpi)) & ((1u << bpi) - 1u);
-        if (last == 0u) {
-            break;
-        }
+/* ir_fold_clear_dirty -- fold callback for ir_clear_pack_dirty.
+ * Arguments:
+ *   acc: inout, accumulator, unchanged
+ *   shape: inout, child shape whose dirty field is cleared
+ * Returns: acc. */
+static void *ir_fold_clear_dirty(void *acc, Shape *shape)
+{
+    if (shape != NULL) {
+        ContentShape_clear_dirty_dispatch(shape);
     }
+    return acc;
+}
+
+/* ir_clear_pack_dirty -- L2R/T2B shapepack: clear dirty on each ContentShape.
+ * The packed list stays packed and is visited by shapepack_foldl.
+ * Arguments:
+ *   pack: in, packed list of child shape indexes
+ * Returns: nothing. */
+void ir_clear_pack_dirty(const uint32_t *pack)
+{
+    (void)shapepack_foldl(pack, ir_fold_clear_dirty, NULL);
 }
 
 /* Generated by shapes/gen_c_methods.py -- do not edit by hand. */
@@ -1996,9 +2172,21 @@ void ir_pack_clear_dirty(const uint32_t *pack)
 #include <stddef.h>
 #include "ta_shape_dispatch.h"
 
+/* update_all -- Update all.
+ * Arguments:
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
 void update_all(uint32_t time_millis);
+/* draw_all -- Draw all.
+ * Arguments: none.
+ * Returns: nothing. */
 void draw_all(void);
-void ir_shape_table_set(void **slots);
+/* shape_table_set -- Shape table set.
+ * Arguments:
+ *   idx: in, unsigned idx
+ *   shape: inout, Shape *shape
+ * Returns: nothing. */
+void shape_table_set(unsigned idx, Shape *shape);
 
 /* TitleCompose_struct is defined in ta_shape_dispatch.h. */
 
@@ -2015,8 +2203,16 @@ void ir_shape_table_set(void **slots);
 
 /* TitleCompose_child_prefix is defined in ta_shape_dispatch.h. */
 
+/* TitleCompose_wire -- TitleCompose wire.
+ * Arguments:
+ *   app: inout, TitleCompose_struct *app
+ * Returns: nothing. */
 void TitleCompose_wire(TitleCompose_struct *app);
 
+/* TitleCompose_wire -- TitleCompose wire.
+ * Arguments:
+ *   app: inout, TitleCompose_struct *app
+ * Returns: nothing. */
 void TitleCompose_wire(TitleCompose_struct *app)
 {
     TitleCompose_child_prefix *vp;
@@ -2042,31 +2238,49 @@ void TitleCompose_wire(TitleCompose_struct *app)
     }
 }
 
-void TitleCompose_update(void *self, uint32_t time_millis)
+/* TitleCompose_update -- TitleCompose update.
+ * Arguments:
+ *   self: inout, TitleCompose_struct *self
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
+void TitleCompose_update(TitleCompose_struct *self, uint32_t time_millis)
 {
     TitleCompose_struct *app;
 
-    app = (TitleCompose_struct *)self;
+    app = self;
     if (app == NULL || app->table == NULL) {
         return;
     }
     TitleCompose_wire(app);
-    ir_shape_table_set(app->table);
+    {
+        unsigned copy_i;
+        for (copy_i = 0u; copy_i < IR_SHAPE_TABLE_SLOTS; copy_i++) {
+            shape_table_set(copy_i, app->table[copy_i]);
+        }
+    }
     update_all(time_millis);
 }
 
 /* TitleCompose_draw -- 1:1 with Python TitleCompose.draw.
  * No time_millis. Walks L2R, Viewport, Recolor slots.
- */
-void TitleCompose_draw(void *self)
+
+ * Arguments:
+ *   self: inout, TitleCompose_struct *self
+ * Returns: nothing. */
+void TitleCompose_draw(TitleCompose_struct *self)
 {
     TitleCompose_struct *app;
 
-    app = (TitleCompose_struct *)self;
+    app = self;
     if (app == NULL || app->table == NULL) {
         return;
     }
-    ir_shape_table_set(app->table);
+    {
+        unsigned copy_i;
+        for (copy_i = 0u; copy_i < IR_SHAPE_TABLE_SLOTS; copy_i++) {
+            shape_table_set(copy_i, app->table[copy_i]);
+        }
+    }
     draw_all();
 }
 
@@ -2083,12 +2297,36 @@ void TitleCompose_draw(void *self)
 #include <stddef.h>
 #include "ta_shape_dispatch.h"
 
+/* update_all -- Update all.
+ * Arguments:
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
 void update_all(uint32_t time_millis);
+/* draw_all -- Draw all.
+ * Arguments: none.
+ * Returns: nothing. */
 void draw_all(void);
-void ir_shape_table_set(void **slots);
-void XYShape_paint_local_dispatch(void *self);
-void XYShape_paint_screen_dispatch(void *self);
-void XYShape_clear_dirty_dispatch(void *self);
+/* shape_table_set -- Shape table set.
+ * Arguments:
+ *   idx: in, unsigned idx
+ *   shape: inout, Shape *shape
+ * Returns: nothing. */
+void shape_table_set(unsigned idx, Shape *shape);
+/* XYShape_paint_local_dispatch -- XYShape paint local dispatch.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void XYShape_paint_local_dispatch(Shape *self);
+/* XYShape_paint_screen_dispatch -- XYShape paint screen dispatch.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void XYShape_paint_screen_dispatch(Shape *self);
+/* XYShape_clear_dirty_dispatch -- XYShape clear dirty dispatch.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void XYShape_clear_dirty_dispatch(Shape *self);
 
 /* FollowChrome_struct is defined in ta_shape_dispatch.h. */
 
@@ -2109,29 +2347,63 @@ void XYShape_clear_dirty_dispatch(void *self);
 /* FollowChrome_title_prefix and FollowChrome_xy_prefix are defined
  * in ta_shape_dispatch.h. */
 
-void TitleCompose_update(void *self, uint32_t time_millis);
-void TitleCompose_draw(void *self);
+/* TitleCompose_update -- TitleCompose update.
+ * Arguments:
+ *   self: inout, TitleCompose_struct *self
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
+void TitleCompose_update(TitleCompose_struct *self, uint32_t time_millis);
+/* TitleCompose_draw -- TitleCompose draw.
+ * Arguments:
+ *   self: inout, TitleCompose_struct *self
+ * Returns: nothing. */
+void TitleCompose_draw(TitleCompose_struct *self);
+/* FollowChrome_wire_xy -- FollowChrome wire xy.
+ * Arguments:
+ *   app: inout, FollowChrome_struct *app
+ * Returns: nothing. */
 void FollowChrome_wire_xy(FollowChrome_struct *app);
-unsigned FollowChrome_collect_xy(FollowChrome_struct *app, unsigned *out, unsigned cap);
+/* FollowChrome_fold_xy -- FollowChrome fold xy.
+ * Arguments:
+ *   app: inout, FollowChrome_struct *app
+ *   fun: in, shapepack_fold_fn fun
+ *   acc: inout, void *acc
+ * Returns: void *. */
+void *FollowChrome_fold_xy(FollowChrome_struct *app, shapepack_fold_fn fun, void *acc);
 
-/* FollowChrome_collect_xy -- XYShape roots for paint 2b.
- * 1:1 with Python FollowChrome.xy_roots.
- * Binds app->table as the 10-bit shape table, stores app->xy_idx
+/* FollowChrome_fold_xy -- fold over the XYShape roots for paint 2b.
+ * 1:1 with Python FollowChrome.fold_xy.
+ * Copies app->table into the 10-bit shape table, stores app->xy_idx
  * as a shapepack on static root 63, then recursively traces from
- * the static roots with idx < 64 (ir_collect_xy_roots).
+ * the static roots with idx < 64 (ir_fold_xy_roots).
+ * The roots stay in that packed list; no unpacked root array is built.
+ * Arguments:
+ *   app: in, FollowChrome application struct
+ *   fun: in, callback fun(acc, xy_shape)
+ *   acc: in, initial accumulator
+ * Returns: accumulator after the last XYShape root.
  */
-unsigned FollowChrome_collect_xy(FollowChrome_struct *app, unsigned *out, unsigned cap)
+void *FollowChrome_fold_xy(FollowChrome_struct *app, shapepack_fold_fn fun, void *acc)
 {
     if (app == NULL || app->table == NULL) {
-        return 0u;
+        return acc;
     }
-    ir_shape_table_set(app->table);
-    if (ir_bind_static_root_list(IR_XY_ROOT_LIST_IDX, app->xy_idx, FollowChrome_N) != 0) {
-        return 0u;
+    {
+        unsigned copy_i;
+        for (copy_i = 0u; copy_i < IR_SHAPE_TABLE_SLOTS; copy_i++) {
+            shape_table_set(copy_i, app->table[copy_i]);
+        }
     }
-    return ir_collect_xy_roots(out, cap);
+    if (ir_set_static_root_list(IR_XY_ROOT_LIST_IDX, app->xy_idx, FollowChrome_N) != 0) {
+        return acc;
+    }
+    return ir_fold_xy_roots(fun, acc);
 }
 
+/* FollowChrome_wire_xy -- FollowChrome wire xy.
+ * Arguments:
+ *   app: inout, FollowChrome_struct *app
+ * Returns: nothing. */
 void FollowChrome_wire_xy(FollowChrome_struct *app)
 {
     unsigned i;
@@ -2160,12 +2432,17 @@ void FollowChrome_wire_xy(FollowChrome_struct *app)
     }
 }
 
-void FollowChrome_update(void *self, uint32_t time_millis)
+/* FollowChrome_update -- FollowChrome update.
+ * Arguments:
+ *   self: inout, FollowChrome_struct *self
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
+void FollowChrome_update(FollowChrome_struct *self, uint32_t time_millis)
 {
     FollowChrome_struct *app;
     FollowChrome_title_prefix title;
 
-    app = (FollowChrome_struct *)self;
+    app = self;
     if (app == NULL || app->table == NULL) {
         return;
     }
@@ -2176,18 +2453,21 @@ void FollowChrome_update(void *self, uint32_t time_millis)
     title.table = app->table;
     FollowChrome_wire_xy(app);
     /* TitleCompose_update updates each shape in the table, including XY roots. */
-    TitleCompose_update((void *)&title, time_millis);
+    TitleCompose_update((TitleCompose_struct *)&title, time_millis);
 }
 
 /* FollowChrome_draw -- 1:1 with Python FollowChrome.draw.
  * No time_millis. TITLE compose then XY roots in z-order.
- */
-void FollowChrome_draw(void *self)
+
+ * Arguments:
+ *   self: inout, FollowChrome_struct *self
+ * Returns: nothing. */
+void FollowChrome_draw(FollowChrome_struct *self)
 {
     FollowChrome_struct *app;
     FollowChrome_title_prefix title;
 
-    app = (FollowChrome_struct *)self;
+    app = self;
     if (app == NULL || app->table == NULL) {
         return;
     }
@@ -2197,37 +2477,66 @@ void FollowChrome_draw(void *self)
     title.rc_idx = app->rc_idx;
     title.table = app->table;
     /* TitleCompose_draw draws each shape in the table, including XY roots. */
-    TitleCompose_draw((void *)&title);
+    TitleCompose_draw((TitleCompose_struct *)&title);
+}
+
+/* FollowChrome_fold_paint_local -- bake the local pixmap of one XYShape root.
+ * Arguments:
+ *   acc: inout, accumulator, unchanged
+ *   shape: inout, XYShape root
+ * Returns: acc. */
+static void *FollowChrome_fold_paint_local(void *acc, Shape *shape)
+{
+    if (shape != NULL) {
+        XYShape_paint_local_dispatch(shape);
+    }
+    return acc;
+}
+
+/* FollowChrome_fold_paint_screen -- write one XYShape root to the screen.
+ * Arguments:
+ *   acc: inout, accumulator, unchanged
+ *   shape: in, XYShape root
+ * Returns: acc. */
+static void *FollowChrome_fold_paint_screen(void *acc, Shape *shape)
+{
+    if (shape != NULL) {
+        XYShape_paint_screen_dispatch(shape);
+    }
+    return acc;
+}
+
+/* FollowChrome_fold_clear_dirty -- clear dirty on one XYShape root.
+ * Arguments:
+ *   acc: inout, accumulator, unchanged
+ *   shape: inout, XYShape root whose dirty field is set to 0
+ * Returns: acc. */
+static void *FollowChrome_fold_clear_dirty(void *acc, Shape *shape)
+{
+    if (shape != NULL) {
+        XYShape_clear_dirty_dispatch(shape);
+    }
+    return acc;
 }
 
 /* FollowChrome_paint -- 1:1 with Python FollowChrome.paint.
  * Target: 2a all XY local, 2b all XY screen (z-order), then clear.
- */
-void FollowChrome_paint(void *self)
+
+ * Arguments:
+ *   self: inout, FollowChrome_struct *self
+ * Returns: nothing. */
+void FollowChrome_paint(FollowChrome_struct *self)
 {
     FollowChrome_struct *app;
-    unsigned i;
-    void *xy;
 
-    app = (FollowChrome_struct *)self;
+    app = self;
     if (app == NULL || app->table == NULL) {
         return;
     }
     FollowChrome_wire_xy(app);
-    {
-        unsigned roots[16];
-        unsigned nr = FollowChrome_collect_xy(app, roots, 16u);
-        for (i = 0u; i < nr; i++) {
-            xy = app->table[roots[i]];
-            XYShape_paint_local_dispatch(xy);
-        }
-        for (i = 0u; i < nr; i++) {
-            xy = app->table[roots[i]];
-            XYShape_paint_screen_dispatch(xy);
-        }
-        for (i = 0u; i < nr; i++) {
-            xy = app->table[roots[i]];
-            XYShape_clear_dirty_dispatch(xy);
-        }
-    }
+    /* Three folds over the reached XYShape roots, in z-order.
+     * The packed root list is not copied into an unpacked array. */
+    (void)FollowChrome_fold_xy(app, FollowChrome_fold_paint_local, NULL);
+    (void)FollowChrome_fold_xy(app, FollowChrome_fold_paint_screen, NULL);
+    (void)FollowChrome_fold_xy(app, FollowChrome_fold_clear_dirty, NULL);
 }

@@ -20,6 +20,9 @@ static unsigned g_dbg_got;
 static char g_dbg_body[TA_DEBUG_AGG_MAX];
 static size_t g_dbg_len;
 
+/* ta_router_reset -- Ta router reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_router_reset(void) {
     g_target[0] = '\0';
     g_dbg_active = 0;
@@ -30,10 +33,17 @@ void ta_router_reset(void) {
     g_dbg_len = 0;
 }
 
+/* ta_router_current_target -- Ta router current target.
+ * Arguments: none.
+ * Returns: const char *. */
 const char *ta_router_current_target(void) {
     return g_target;
 }
 
+/* set_route -- Set route.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int set_route(const ta_event_envelope_t *env) {
     const char *name = env->event.u.ctrl_set_route.target;
 
@@ -45,6 +55,9 @@ static int set_route(const ta_event_envelope_t *env) {
     return 0;
 }
 
+/* dbg_offer_if_complete -- Dbg offer if complete.
+ * Arguments: none.
+ * Returns: nothing. */
 static void dbg_offer_if_complete(void) {
     ta_event_envelope_t reply;
 
@@ -67,6 +80,11 @@ static void dbg_offer_if_complete(void) {
     g_dbg_active = 0;
 }
 
+/* append_dbg_line -- Append dbg line.
+ * Arguments:
+ *   src: in, const char *src
+ *   text: in, const char *text
+ * Returns: int. */
 static int append_dbg_line(const char *src, const char *text) {
     int n;
     size_t room;
@@ -91,6 +109,10 @@ static int append_dbg_line(const char *src, const char *text) {
     return 0;
 }
 
+/* handle_debug_status_reply -- Handle debug status reply.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int handle_debug_status_reply(const ta_event_envelope_t *env) {
     if (!g_dbg_active || env->session_id != g_dbg_sid) {
         return 0;
@@ -101,6 +123,10 @@ static int handle_debug_status_reply(const ta_event_envelope_t *env) {
     return 0;
 }
 
+/* handle_debug_all -- Handle debug all.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int handle_debug_all(const ta_event_envelope_t *env) {
     char names[TA_DEBUG_NAME_SLOTS][TA_NAME_MAX];
     size_t n;
@@ -138,6 +164,10 @@ static int handle_debug_all(const ta_event_envelope_t *env) {
     return 0;
 }
 
+/* handle_list_tasks -- Handle list tasks.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int handle_list_tasks(const ta_event_envelope_t *env) {
     char names[TA_DEBUG_NAME_SLOTS][TA_NAME_MAX];
     char body[TA_DEBUG_NAME_SLOTS * TA_NAME_MAX];
@@ -163,6 +193,10 @@ static int handle_list_tasks(const ta_event_envelope_t *env) {
     return ta_list_events_offer(env, body[0] != '\0' ? body : "\n");
 }
 
+/* ta_router_enqueue -- Ta router enqueue.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_router_enqueue(const ta_event_envelope_t *env) {
     if (env == NULL) {
         return -1;
@@ -196,6 +230,9 @@ int ta_router_enqueue(const ta_event_envelope_t *env) {
     return ta_registry_post(g_target, env);
 }
 
+/* ta_router_start -- Ta router start.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_router_start(void) {
     (void)ta_registry_register(TA_CONTROLLER_NAME, ta_router_enqueue);
 }

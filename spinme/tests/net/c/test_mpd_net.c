@@ -31,16 +31,26 @@ static int g_be_vol;
 static int g_be_vol_last;
 static int g_be_reject; /* when set, requests return -1 (not configured) */
 
+/* be_poll -- Be poll.
+ * Arguments: none.
+ * Returns: int. */
 static int be_poll(void) {
     g_be_poll++;
     return g_be_reject ? -1 : 0;
 }
 
+/* be_toggle -- Be toggle.
+ * Arguments: none.
+ * Returns: int. */
 static int be_toggle(void) {
     g_be_toggle++;
     return g_be_reject ? -1 : 0;
 }
 
+/* be_volume -- Be volume.
+ * Arguments:
+ *   volume: in, int volume
+ * Returns: int. */
 static int be_volume(int volume) {
     g_be_vol++;
     g_be_vol_last = volume;
@@ -53,12 +63,25 @@ static const ta_net_backend_t g_fake_be = {be_poll, be_toggle, be_volume, NULL};
 static ta_event_envelope_t g_org_last;
 static int g_org_n;
 
+/* origin_sink -- Origin sink.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int origin_sink(const ta_event_envelope_t *env) {
     g_org_last = *env;
     g_org_n++;
     return 0;
 }
 
+/* post_ctrl -- Post ctrl.
+ * Arguments:
+ *   type: in, ta_event_type_t type
+ *   session: in, ta_session_id_t session
+ *   vol_mode: in, uint8_t vol_mode
+ *   delta: in, int8_t delta
+ *   absolute: in, ta_volume_t absolute
+ *   want_reply: in, int want_reply
+ * Returns: int. */
 static int post_ctrl(ta_event_type_t type, ta_session_id_t session,
                      uint8_t vol_mode, int8_t delta, ta_volume_t absolute,
                      int want_reply) {
@@ -88,6 +111,10 @@ static int post_ctrl(ta_event_type_t type, ta_session_id_t session,
     return ta_registry_post(TA_CONTROLLER_NAME, &env);
 }
 
+/* post_set_route -- Post set route.
+ * Arguments:
+ *   target: in, const char *target
+ * Returns: int. */
 static int post_set_route(const char *target) {
     ta_event_envelope_t env;
 
@@ -98,6 +125,9 @@ static int post_set_route(const char *target) {
     return ta_registry_post(TA_CONTROLLER_NAME, &env);
 }
 
+/* boot -- Boot.
+ * Arguments: none.
+ * Returns: nothing. */
 static void boot(void) {
     ta_registry_reset();
     ta_router_reset();
@@ -121,6 +151,9 @@ static void boot(void) {
     CHECK(ta_registry_register("Origin", origin_sink) == 0);
 }
 
+/* test_poll_cadence -- Test poll cadence.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_poll_cadence(void) {
     const ta_controller_stats_t *st = ta_mpd_stats();
 
@@ -155,6 +188,9 @@ static void test_poll_cadence(void) {
     CHECK(ta_mpd_poll_inflight() == 0);
 }
 
+/* test_toggle_and_volume -- Test toggle and volume.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_toggle_and_volume(void) {
     const ta_controller_stats_t *st = ta_mpd_stats();
 
@@ -229,6 +265,9 @@ static void test_toggle_and_volume(void) {
     CHECK(ta_net_stats()->poll == st->net_poll_posted);
 }
 
+/* test_rejected_wire -- Test rejected wire.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_rejected_wire(void) {
     const ta_controller_stats_t *st = ta_mpd_stats();
 
@@ -247,6 +286,9 @@ static void test_rejected_wire(void) {
     CHECK(ta_mpd_poll_inflight() == 0);
 }
 
+/* test_route_to_sonos -- Test route to sonos.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_route_to_sonos(void) {
     boot();
     CHECK(post_set_route(TA_SONOS_NAME) == 0);
@@ -257,6 +299,9 @@ static void test_route_to_sonos(void) {
     CHECK(g_org_n == 1);
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     test_poll_cadence();
     test_toggle_and_volume();

@@ -18,11 +18,13 @@ static int checks;
         }                                                                      \
     } while (0)
 
+/* main -- Run this test program and return 0 when every check passes.
+ * Arguments: none.
+ * Returns: 0 if the test passed, otherwise nonzero. */
 int main(void) {
     uint32_t words[8];
     size_t nw;
     unsigned idxs[] = {1, 2, 3};
-    unsigned out[8];
     ta_pack66_t pix = ta_pack66_rgba(1, 1, 1, 3);
     ta_shape_bitmap_t a, b, c;
     ta_shape_l2r_t l2r;
@@ -30,9 +32,11 @@ int main(void) {
 
     CHECK(ta_shapepack_encode(words, 8, &nw, idxs, 3, TA_PACK_TAG_3x10) == 0);
     CHECK(nw == 2); /* one data + terminator */
-    CHECK(ta_shapepack_decode_word(words[0], out, 8) == 3);
-    CHECK(out[0] == 1 && out[1] == 2 && out[2] == 3);
-    CHECK(ta_shapepack_decode_word(words[1], out, 8) == 0);
+    CHECK(ta_count_shapepack_word_slots(words[0]) == 3);
+    CHECK(ta_get_shapepack_word_index(words[0], 0) == 1);
+    CHECK(ta_get_shapepack_word_index(words[0], 1) == 2);
+    CHECK(ta_get_shapepack_word_index(words[0], 2) == 3);
+    CHECK(ta_check_shapepack_word_empty(words[1]) == 1);
 
     CHECK(ta_shapepack_encode(words, 8, &nw, idxs, 3, TA_PACK_TAG_6x5) == 0);
     CHECK(((words[0] >> 30) & 3) == TA_PACK_TAG_6x5);

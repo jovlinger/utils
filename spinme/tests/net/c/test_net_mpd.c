@@ -23,12 +23,19 @@ static int checks;
 static ta_event_envelope_t g_last;
 static int g_n;
 
+/* sink -- Sink.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int sink(const ta_event_envelope_t *env) {
     g_last = *env;
     g_n++;
     return 0;
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     ta_net_mpd_t mpd;
     ta_event_envelope_t env;

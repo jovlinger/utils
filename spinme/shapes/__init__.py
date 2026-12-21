@@ -9,12 +9,14 @@ Python update(self, time_millis) / draw(self) / any_dirty() /
 paint_local() / paint_screen() / clear_dirty() own behavior.
 C emitters live in emitters_c.py and are loaded onto classes as update_c /
 draw_c / dirty_c / paint_local_c / paint_screen_c / clear_dirty_c.
-The ContentShape classes and the XYShape class are listed separately.
-The generator writes one switch case per shape class, so update, draw,
-dirty, and paint each have a content switch and an XYShape switch.
-C library wrappers are
-shapes/lib/ta_shape_dispatch.c (ta_shape_update / ta_shape_draw /
-ta_shape_dirty / ta_shape_paint). ir_content_reject_xy_tag rejects
+Every shape class is recorded in one global list, shape_classes.
+The generator writes one switch case per shape class from that list.
+update_all and draw_all call update and draw once on each shape stored
+in the shape table. is_dirty(shape) reports whether that shape, or a
+child it contains, is dirty.
+C library:
+shapes/lib/ta_shape_dispatch.c (shape_table_set / shape_table_get /
+shapepack_foldl / ta_shape_paint). ir_content_reject_xy_tag rejects
 XY-in-L2R in generated C. Target paint: 2a local bake, 2b XY screen,
 then clear dirty (shapes.xy.paint).
 """

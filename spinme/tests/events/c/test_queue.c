@@ -23,12 +23,21 @@ static ta_event_envelope_t storage[4];
 static ta_queue_t q;
 static int handled;
 
+/* match_type -- Match type.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ *   ctx: inout, void *ctx
+ * Returns: int. */
 static int match_type(const ta_event_envelope_t *env, void *ctx) {
     ta_event_type_t want = *(const ta_event_type_t *)ctx;
 
     return env != NULL && env->event.type == want;
 }
 
+/* consumer -- Consumer.
+ * Arguments:
+ *   arg: inout, void *arg
+ * Returns: void *. */
 static void *consumer(void *arg) {
     ta_event_envelope_t env;
     int n = 0;
@@ -45,6 +54,9 @@ static void *consumer(void *arg) {
     return NULL;
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     pthread_t th;
     ta_event_envelope_t env;

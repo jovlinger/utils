@@ -35,10 +35,17 @@ static TaskHandle_t g_fabric_task;
 static ta_event_envelope_t g_draw_slots[TA_DRAW_QUEUE_CAP];
 static ta_queue_t g_draw_q;
 
+/* ta_device_draw_queue -- Ta device draw queue.
+ * Arguments: none.
+ * Returns: ta_queue_t *. */
 ta_queue_t *ta_device_draw_queue(void) {
     return &g_draw_q;
 }
 
+/* fabric_task -- Fabric task.
+ * Arguments:
+ *   arg: inout, void *arg
+ * Returns: nothing. */
 static void fabric_task(void *arg) {
     (void)arg;
     for (;;) {
@@ -48,6 +55,9 @@ static void fabric_task(void *arg) {
     }
 }
 
+/* ta_device_boot -- Ta device boot.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_device_boot(void) {
     ta_runtime_cfg_t rc;
 
@@ -145,6 +155,10 @@ void ta_device_boot(void) {
     }
 }
 
+/* ta_device_tick_ms -- Ta device tick ms.
+ * Arguments:
+ *   now_ms: in, uint32_t now_ms
+ * Returns: nothing. */
 void ta_device_tick_ms(uint32_t now_ms) {
     static uint32_t last_ms;
     static int primed;
@@ -160,6 +174,9 @@ void ta_device_tick_ms(uint32_t now_ms) {
     }
 }
 
+/* ta_device_fabric_up -- Ta device fabric up.
+ * Arguments: none.
+ * Returns: int. */
 int ta_device_fabric_up(void) {
     return g_fabric_up;
 }

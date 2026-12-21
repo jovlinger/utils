@@ -24,6 +24,10 @@ static ta_isr_mail_t mail;
 static ta_event_envelope_t qstore[16];
 static ta_queue_t draw_q;
 
+/* fake_isr -- Fake isr.
+ * Arguments:
+ *   arg: inout, void *arg
+ * Returns: void *. */
 static void *fake_isr(void *arg) {
     ta_event_envelope_t env;
     int i;
@@ -39,6 +43,9 @@ static void *fake_isr(void *arg) {
     return NULL;
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     pthread_t th;
     ta_event_envelope_t env;

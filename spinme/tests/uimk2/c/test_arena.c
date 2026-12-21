@@ -23,13 +23,25 @@ static int checks;
 
 static uint32_t buf_words[4096]; /* 16 KiB, 4-aligned */
 
+/* aligned -- Aligned.
+ * Arguments:
+ *   n: in, uint32_t n
+ * Returns: uint32_t. */
 static uint32_t aligned(uint32_t n) { return (n + 3u) & ~3u; }
+/* line_size -- Line size.
+ * Arguments:
+ *   s: in, const char *s
+ * Returns: uint32_t. */
 static uint32_t line_size(const char *s) {
     return aligned((uint32_t)strlen(s) + 1u);
 }
 
 /* Arena with STATIC_BYTES of static content filled with STATIC_FILL, then
- * sealed. */
+ * sealed.
+ * Arguments:
+ *   a: inout, uimk2_arena *a
+ *   cap: in, uint32_t cap
+ * Returns: nothing. */
 static void setup(uimk2_arena *a, uint32_t cap) {
     uint8_t *s;
     memset(buf_words, 0, sizeof buf_words);
@@ -41,6 +53,10 @@ static void setup(uimk2_arena *a, uint32_t cap) {
     uimk2_arena_seal(a);
 }
 
+/* static_intact -- Static intact.
+ * Arguments:
+ *   a: in, const uimk2_arena *a
+ * Returns: int. */
 static int static_intact(const uimk2_arena *a) {
     uint32_t i;
     for (i = 0; i < a->static_top; i++) {
@@ -51,6 +67,9 @@ static int static_intact(const uimk2_arena *a) {
     return 1;
 }
 
+/* test_seal_marks -- Test seal marks.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_seal_marks(void) {
     uimk2_arena a;
     void *p;
@@ -87,6 +106,9 @@ static void test_seal_marks(void) {
     CHECK(static_intact(&a));
 }
 
+/* test_alloc_past_cap -- Test alloc past cap.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_alloc_past_cap(void) {
     uimk2_arena a;
     uint32_t top;
@@ -99,6 +121,9 @@ static void test_alloc_past_cap(void) {
     CHECK(a.top == 128);
 }
 
+/* test_title_rewind_keeps_album_region -- Test title rewind keeps album region.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_title_rewind_keeps_album_region(void) {
     uimk2_arena a;
     uimk2_track_text t;
@@ -140,6 +165,9 @@ static void test_title_rewind_keeps_album_region(void) {
     CHECK(t.resets == 0);
 }
 
+/* test_album_rewind_rebuilds_title -- Test album rewind rebuilds title.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_album_rewind_rebuilds_title(void) {
     uimk2_arena a;
     uimk2_track_text t;
@@ -176,6 +204,9 @@ static void test_album_rewind_rebuilds_title(void) {
     CHECK(static_intact(&a));
 }
 
+/* test_identical_text_no_rewind -- Test identical text no rewind.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_identical_text_no_rewind(void) {
     uimk2_arena a;
     uimk2_track_text t;
@@ -194,6 +225,9 @@ static void test_identical_text_no_rewind(void) {
     CHECK(t.title == title);
 }
 
+/* test_pinned_alloc_refuses_rewind_and_leaves_hole -- Test pinned alloc refuses rewind and leaves hole.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_pinned_alloc_refuses_rewind_and_leaves_hole(void) {
     uimk2_arena a;
     uimk2_track_text t;
@@ -239,6 +273,9 @@ static void test_pinned_alloc_refuses_rewind_and_leaves_hole(void) {
     CHECK(static_intact(&a));
 }
 
+/* test_overflow_resets_and_rebuilds -- Test overflow resets and rebuilds.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_overflow_resets_and_rebuilds(void) {
     uimk2_arena a;
     uimk2_track_text t;
@@ -276,6 +313,9 @@ static void test_overflow_resets_and_rebuilds(void) {
     CHECK(uimk2_arena_off(&a, t.title) == a.song_mark);
 }
 
+/* test_overflow_on_album_change -- Test overflow on album change.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_overflow_on_album_change(void) {
     uimk2_arena a;
     uimk2_track_text t;
@@ -297,6 +337,9 @@ static void test_overflow_on_album_change(void) {
     CHECK(static_intact(&a));
 }
 
+/* test_too_big_fails -- Test too big fails.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_too_big_fails(void) {
     uimk2_arena a;
     uimk2_track_text t;
@@ -312,6 +355,9 @@ static void test_too_big_fails(void) {
     CHECK(static_intact(&a));
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     test_seal_marks();
     test_alloc_past_cap();

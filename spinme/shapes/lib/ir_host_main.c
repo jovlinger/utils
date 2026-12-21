@@ -11,52 +11,73 @@
 
 #include <stdint.h>
 
-void TitleCompose_update(void *self, uint32_t time_millis);
-void TitleCompose_draw(void *self);
-void FollowChrome_update(void *self, uint32_t time_millis);
-void FollowChrome_draw(void *self);
-void FollowChrome_paint(void *self);
+/* TitleCompose_update -- TitleCompose update.
+ * Arguments:
+ *   self: inout, TitleCompose_struct *self
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
+void TitleCompose_update(TitleCompose_struct *self, uint32_t time_millis);
+/* TitleCompose_draw -- TitleCompose draw.
+ * Arguments:
+ *   self: inout, TitleCompose_struct *self
+ * Returns: nothing. */
+void TitleCompose_draw(TitleCompose_struct *self);
+/* FollowChrome_update -- FollowChrome update.
+ * Arguments:
+ *   self: inout, FollowChrome_struct *self
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
+void FollowChrome_update(FollowChrome_struct *self, uint32_t time_millis);
+/* FollowChrome_draw -- FollowChrome draw.
+ * Arguments:
+ *   self: inout, FollowChrome_struct *self
+ * Returns: nothing. */
+void FollowChrome_draw(FollowChrome_struct *self);
+/* FollowChrome_paint -- FollowChrome paint.
+ * Arguments:
+ *   self: inout, FollowChrome_struct *self
+ * Returns: nothing. */
+void FollowChrome_paint(FollowChrome_struct *self);
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void)
 {
-    ta_shape_update(0u);
-    ta_shape_draw();
-    if (ta_shape_dirty((void *)0) != 0) {
+    update_all(0u);
+    draw_all();
+    if (is_dirty((Shape *)0) != 0) {
         return 1;
     }
-    ContentShape_update_dispatch(0u);
-    ContentShape_draw_dispatch();
-    if (ContentShape_dirty_dispatch((void *)0) != 0) {
+    if (ContentShape_dirty_dispatch((Shape *)0) != 0) {
         return 1;
     }
-    XYShape_update_dispatch(0u);
-    XYShape_draw_dispatch();
-    if (XYShape_dirty_dispatch((void *)0) != 0) {
+    if (XYShape_dirty_dispatch((Shape *)0) != 0) {
         return 1;
     }
-    ContentShape_paint_local_dispatch((void *)0);
-    ContentShape_paint_screen_dispatch((void *)0);
-    ContentShape_clear_dirty_dispatch((void *)0);
-    XYShape_paint_local_dispatch((void *)0);
-    XYShape_paint_screen_dispatch((void *)0);
-    XYShape_clear_dirty_dispatch((void *)0);
-    ta_shape_paint_local((void *)0);
-    ta_shape_paint_screen((void *)0);
-    ta_shape_clear_dirty((void *)0);
-    ta_shape_paint((void *)0);
-    ir_pack_paint_local((const uint32_t *)0);
-    ir_pack_clear_dirty((const uint32_t *)0);
-    if (ir_shape_get(0u) != (void *)0) {
+    ContentShape_paint_local_dispatch((Shape *)0);
+    ContentShape_paint_screen_dispatch((Shape *)0);
+    ContentShape_clear_dirty_dispatch((Shape *)0);
+    XYShape_paint_local_dispatch((Shape *)0);
+    XYShape_paint_screen_dispatch((Shape *)0);
+    XYShape_clear_dirty_dispatch((Shape *)0);
+    ta_shape_paint_local((Shape *)0);
+    ta_shape_paint_screen((Shape *)0);
+    ta_shape_clear_dirty((Shape *)0);
+    ta_shape_paint((Shape *)0);
+    ir_paint_pack_local((const uint32_t *)0);
+    ir_clear_pack_dirty((const uint32_t *)0);
+    if (shape_table_get(0u) != (Shape *)0) {
         return 1;
     }
-    if (ir_pack_any_dirty((const uint32_t *)0) != 0) {
+    if (ir_check_pack_dirty((const uint32_t *)0) != 0) {
         return 1;
     }
-    TitleCompose_update((void *)0, 0u);
-    TitleCompose_draw((void *)0);
-    FollowChrome_update((void *)0, 0u);
-    FollowChrome_draw((void *)0);
-    FollowChrome_paint((void *)0);
+    TitleCompose_update((TitleCompose_struct *)0, 0u);
+    TitleCompose_draw((TitleCompose_struct *)0);
+    FollowChrome_update((FollowChrome_struct *)0, 0u);
+    FollowChrome_draw((FollowChrome_struct *)0);
+    FollowChrome_paint((FollowChrome_struct *)0);
     if (!ir_content_reject_xy_tag((uint8_t)7)) {
         return 1;
     }

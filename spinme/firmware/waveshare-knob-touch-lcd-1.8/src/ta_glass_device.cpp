@@ -32,6 +32,10 @@ static ta_pack66_t *gBase = nullptr;
 static uint8_t *gRgbaScratch = nullptr;
 static bool gBound = false;
 
+/* psram_px -- Psram px.
+ * Arguments:
+ *   count: in, size_t count
+ * Returns: ta_pack66_t *. */
 static ta_pack66_t *psram_px(size_t count) {
   void *p = heap_caps_malloc(count * sizeof(ta_pack66_t),
                              MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -41,15 +45,32 @@ static ta_pack66_t *psram_px(size_t count) {
   return static_cast<ta_pack66_t *>(p);
 }
 
+/* be_push -- Be push.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   px: in, const ta_pack66_t *px
+ *   stride: in, int stride
+ * Returns: nothing. */
 static void be_push(int x, int y, int w, int h, const ta_pack66_t *px,
                     int stride) {
   panel_push_pack66(x, y, w, h, px, stride);
 }
 
+/* be_backlight -- Be backlight.
+ * Arguments:
+ *   on: in, int on
+ * Returns: nothing. */
 static void be_backlight(int on) {
   digitalWrite(PIN_LCD_BL, on ? HIGH : LOW);
 }
 
+/* be_clock -- Be clock.
+ * Arguments:
+ *   out: out, char out[9]
+ * Returns: int. */
 static int be_clock(char out[9]) {
   time_t now = time(nullptr);
   struct tm tmv;
@@ -61,7 +82,9 @@ static int be_clock(char out[9]) {
   return 0;
 }
 
-/* Title ox / timed update: wall millis when NTP-synced, else uptime ms. */
+/* Title ox / timed update: wall millis when NTP-synced, else uptime ms.
+ * Arguments: none.
+ * Returns: uint64_t. */
 static uint64_t be_now_ms(void) {
   time_t now = time(nullptr);
   if (now >= 1600000000) {
@@ -73,7 +96,11 @@ static uint64_t be_now_ms(void) {
 static const ta_glass_backend_t kBackend = {psram_px, be_push, be_backlight,
                                             be_clock, be_now_ms};
 
-/* One glyph -> white pack66 bitmap in PSRAM. Space is a clear word shim. */
+/* One glyph -> white pack66 bitmap in PSRAM. Space is a clear word shim.
+ * Arguments:
+ *   i: in, int i
+ *   max_h: inout, uint16_t *max_h
+ * Returns: bool. */
 static bool build_glyph(int i, uint16_t *max_h) {
   const char s[2] = {(char)(32 + i), '\0'};
   LayBox box;
@@ -118,6 +145,9 @@ static bool build_glyph(int i, uint16_t *max_h) {
   return true;
 }
 
+/* ta_glass_device_bind -- Ta glass device bind.
+ * Arguments: none.
+ * Returns: bool. */
 bool ta_glass_device_bind(void) {
   uint16_t text_h = 0;
   ta_glass_cfg_t cfg;
@@ -193,6 +223,10 @@ bool ta_glass_device_bind(void) {
   return true;
 }
 
+/* ta_glass_device_base_from_rgba -- Ta glass device base from rgba.
+ * Arguments:
+ *   rgba: in, const uint8_t *rgba
+ * Returns: nothing. */
 void ta_glass_device_base_from_rgba(const uint8_t *rgba) {
   if (gBase == nullptr || rgba == nullptr) {
     return;
@@ -205,4 +239,7 @@ void ta_glass_device_base_from_rgba(const uint8_t *rgba) {
   }
 }
 
+/* ta_glass_device_rgba_scratch -- Ta glass device rgba scratch.
+ * Arguments: none.
+ * Returns: uint8_t *. */
 uint8_t *ta_glass_device_rgba_scratch(void) { return gRgbaScratch; }

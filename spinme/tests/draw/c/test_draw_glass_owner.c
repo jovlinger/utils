@@ -39,10 +39,23 @@ static int g_backlight = 1;
 static int g_backlight_calls;
 static char g_clock[9] = "12:34:56";
 
+/* fake_alloc -- Fake alloc.
+ * Arguments:
+ *   count: in, size_t count
+ * Returns: ta_pack66_t *. */
 static ta_pack66_t *fake_alloc(size_t count) {
     return (ta_pack66_t *)calloc(count, sizeof(ta_pack66_t));
 }
 
+/* fake_push -- Fake push.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   px: in, const ta_pack66_t *px
+ *   stride: in, int stride
+ * Returns: nothing. */
 static void fake_push(int x, int y, int w, int h, const ta_pack66_t *px,
                       int stride) {
     int row;
@@ -68,11 +81,19 @@ static void fake_push(int x, int y, int w, int h, const ta_pack66_t *px,
     }
 }
 
+/* fake_backlight -- Fake backlight.
+ * Arguments:
+ *   on: in, int on
+ * Returns: nothing. */
 static void fake_backlight(int on) {
     g_backlight = on;
     g_backlight_calls++;
 }
 
+/* fake_clock -- Fake clock.
+ * Arguments:
+ *   out: out, char out[9]
+ * Returns: int. */
 static int fake_clock(char out[9]) {
     memcpy(out, g_clock, 9);
     return 0;
@@ -85,14 +106,24 @@ static const ta_glass_backend_t k_be = {fake_alloc, fake_push, fake_backlight,
 
 static int g_req_poll, g_req_toggle, g_req_volume, g_last_volume;
 
+/* req_poll -- Req poll.
+ * Arguments: none.
+ * Returns: int. */
 static int req_poll(void) {
     g_req_poll++;
     return 0;
 }
+/* req_toggle -- Req toggle.
+ * Arguments: none.
+ * Returns: int. */
 static int req_toggle(void) {
     g_req_toggle++;
     return 0;
 }
+/* req_volume -- Req volume.
+ * Arguments:
+ *   v: in, int v
+ * Returns: int. */
 static int req_volume(int v) {
     g_req_volume++;
     g_last_volume = v;
@@ -109,6 +140,9 @@ static ta_pack66_t g_clear[GW * GH];
 static ta_shape_bitmap_t g_glyphs[95];
 static ta_glyph_map_t g_map;
 
+/* build_atlas -- Build atlas.
+ * Arguments: none.
+ * Returns: nothing. */
 static void build_atlas(void) {
     int i;
     for (i = 0; i < GW * GH; i++) {
@@ -136,12 +170,20 @@ static ta_event_envelope_t g_qstore[32];
 static ta_queue_t g_q;
 static ta_isr_mail_t g_mail;
 
+/* pump -- Pump.
+ * Arguments: none.
+ * Returns: size_t. */
 static size_t pump(void) {
     ta_isr_mail_t *mails[1];
     mails[0] = &g_mail;
     return ta_draw_pump(mails, 1);
 }
 
+/* post_type -- Post type.
+ * Arguments:
+ *   to: in, const char *to
+ *   type: in, ta_event_type_t type
+ * Returns: int. */
 static int post_type(const char *to, ta_event_type_t type) {
     ta_event_envelope_t env;
     ta_env_clear(&env);
@@ -151,6 +193,10 @@ static int post_type(const char *to, ta_event_type_t type) {
     return ta_registry_post(to, &env);
 }
 
+/* post_set_route -- Post set route.
+ * Arguments:
+ *   target: in, const char *target
+ * Returns: int. */
 static int post_set_route(const char *target) {
     ta_event_envelope_t env;
     ta_env_clear(&env);
@@ -161,6 +207,10 @@ static int post_set_route(const char *target) {
     return ta_registry_post(TA_CONTROLLER_NAME, &env);
 }
 
+/* post_draw_update -- Post draw update.
+ * Arguments:
+ *   kind: in, uint8_t kind
+ * Returns: int. */
 static int post_draw_update(uint8_t kind) {
     ta_event_envelope_t env;
     ta_env_clear(&env);
@@ -171,6 +221,11 @@ static int post_draw_update(uint8_t kind) {
     return ta_registry_post(TA_DRAW_NAME, &env);
 }
 
+/* post_scroll_ox -- Post scroll ox.
+ * Arguments:
+ *   ox: in, int16_t ox
+ *   has_ox: in, int has_ox
+ * Returns: int. */
 static int post_scroll_ox(int16_t ox, int has_ox) {
     ta_event_envelope_t env;
     ta_env_clear(&env);
@@ -182,6 +237,9 @@ static int post_scroll_ox(int16_t ox, int has_ox) {
     return ta_registry_post(TA_DRAW_NAME, &env);
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     ta_glass_cfg_t cfg;
     const ta_follow_chrome_t *chrome;

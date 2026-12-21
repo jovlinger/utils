@@ -12,6 +12,11 @@
 
 static int failures;
 
+/* expect -- Expect.
+ * Arguments:
+ *   cond: in, int cond
+ *   msg: in, const char *msg
+ * Returns: nothing. */
 static void expect(int cond, const char *msg) {
     if (!cond) {
         fprintf(stderr, "FAIL %s\n", msg);
@@ -19,6 +24,10 @@ static void expect(int cond, const char *msg) {
     }
 }
 
+/* fill_src -- Fill src.
+ * Arguments:
+ *   src: inout, uint8_t *src
+ * Returns: nothing. */
 static void fill_src(uint8_t *src) {
     uint32_t i;
     for (i = 0; i < W * H; i++) {
@@ -29,6 +38,13 @@ static void fill_src(uint8_t *src) {
     }
 }
 
+/* ref_blit -- Ref blit.
+ * Arguments:
+ *   dst: inout, uint8_t *dst
+ *   src: in, const uint8_t *src
+ *   w: in, uint32_t w
+ *   h: in, uint32_t h
+ * Returns: nothing. */
 static void ref_blit(uint8_t *dst, const uint8_t *src, uint32_t w, uint32_t h) {
     uint32_t y;
     uint32_t x;
@@ -40,6 +56,9 @@ static void ref_blit(uint8_t *dst, const uint8_t *src, uint32_t w, uint32_t h) {
     }
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     uint8_t *src = (uint8_t *)malloc(BYTES);
     uint8_t *dst = (uint8_t *)malloc(BYTES);

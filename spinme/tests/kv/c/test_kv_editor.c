@@ -22,6 +22,9 @@ static int checks;
 
 #define PANEL 16
 
+/* main -- Run this test program and return 0 when every check passes.
+ * Arguments: none.
+ * Returns: 0 if the test passed, otherwise nonzero. */
 int main(void) {
     ta_pack66_t base_px[PANEL * PANEL];
     ta_pack66_t ed_px[PANEL * PANEL];

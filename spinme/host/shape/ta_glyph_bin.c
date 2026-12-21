@@ -4,15 +4,27 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* rd32 -- Rd32.
+ * Arguments:
+ *   p: in, const uint8_t *p
+ * Returns: uint32_t. */
 static uint32_t rd32(const uint8_t *p) {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) |
            ((uint32_t)p[3] << 24);
 }
 
+/* rd16 -- Rd16.
+ * Arguments:
+ *   p: in, const uint8_t *p
+ * Returns: uint16_t. */
 static uint16_t rd16(const uint8_t *p) {
     return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
 }
 
+/* ta_glyph_bin_reset -- Ta glyph bin reset.
+ * Arguments:
+ *   gb: inout, ta_glyph_bin_t *gb
+ * Returns: nothing. */
 void ta_glyph_bin_reset(ta_glyph_bin_t *gb) {
     if (gb == NULL) {
         return;
@@ -21,10 +33,19 @@ void ta_glyph_bin_reset(ta_glyph_bin_t *gb) {
     memset(gb, 0, sizeof(*gb));
 }
 
+/* ta_glyph_bin_fini -- Ta glyph bin fini.
+ * Arguments:
+ *   gb: inout, ta_glyph_bin_t *gb
+ * Returns: nothing. */
 void ta_glyph_bin_fini(ta_glyph_bin_t *gb) {
     ta_glyph_bin_reset(gb);
 }
 
+/* alloc_px -- Alloc px.
+ * Arguments:
+ *   gb: inout, ta_glyph_bin_t *gb
+ *   n: in, size_t n
+ * Returns: ta_pack66_t *. */
 static ta_pack66_t *alloc_px(ta_glyph_bin_t *gb, size_t n) {
     ta_pack66_t *p;
 
@@ -36,6 +57,11 @@ static ta_pack66_t *alloc_px(ta_glyph_bin_t *gb, size_t n) {
     return p;
 }
 
+/* ta_glyph_bin_load -- Ta glyph bin load.
+ * Arguments:
+ *   gb: inout, ta_glyph_bin_t *gb
+ *   path: in, const char *path
+ * Returns: int. */
 int ta_glyph_bin_load(ta_glyph_bin_t *gb, const char *path) {
     FILE *fp;
     uint8_t *file = NULL;
@@ -207,6 +233,13 @@ int ta_glyph_bin_load(ta_glyph_bin_t *gb, const char *path) {
     return 0;
 }
 
+/* ta_base_from_rgba_file -- Ta base from rgba file.
+ * Arguments:
+ *   dst: inout, ta_pack66_t *dst
+ *   w: in, uint16_t w
+ *   h: in, uint16_t h
+ *   path: in, const char *path
+ * Returns: int. */
 int ta_base_from_rgba_file(ta_pack66_t *dst, uint16_t w, uint16_t h,
                            const char *path) {
     FILE *fp;

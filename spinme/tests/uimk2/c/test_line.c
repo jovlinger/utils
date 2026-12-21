@@ -7,7 +7,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* L2R cache store is pack66; expand one sample for RGBA checks. */
+/* L2R cache store is pack66; expand one sample for RGBA checks.
+ * Arguments:
+ *   cache: in, const uimk2_bm *cache
+ *   x: in, int x
+ *   y: in, int y
+ *   out: out, uint8_t out[4]
+ * Returns: nothing. */
 static void cache_rgba(const uimk2_bm *cache, int x, int y, uint8_t out[4]) {
     const uint32_t *row =
         (const uint32_t *)(const void *)cache->u.cache.px +
@@ -47,18 +53,41 @@ static const uimk2_combiner COMBS[] = {
     {UIMK2_COMB_R, UIMK2_COMB_SET, {0, 0, 0, 0}},      /* zero red */
 };
 
+/* align4 -- Align4.
+ * Arguments:
+ *   n: in, uint32_t n
+ * Returns: uint32_t. */
 static uint32_t align4(uint32_t n) { return (n + 3u) & ~3u; }
 
+/* px_eq -- Px eq.
+ * Arguments:
+ *   p: in, const uint8_t *p
+ *   r: in, int r
+ *   g: in, int g
+ *   b: in, int b
+ *   a: in, int a
+ * Returns: int. */
 static int px_eq(const uint8_t *p, int r, int g, int b, int a) {
     return p[0] == r && p[1] == g && p[2] == b && p[3] == a;
 }
 
-/* +/-1 for floaty blend; +/-4 after pack66 6-bit round-trip. */
+/* +/-1 for floaty blend; +/-4 after pack66 6-bit round-trip.
+ * Arguments:
+ *   got: in, int got
+ *   want: in, int want
+ * Returns: int. */
 static int near(int got, int want) {
     int d = got - want;
     return d <= 4 && d >= -4;
 }
 
+/* make_root -- Make root.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   items: inout, uimk2_layout_item *items
+ *   n: in, uint16_t n
+ *   paper: in, const uint8_t paper[4]
+ * Returns: uint16_t. */
 static uint16_t make_root(uimk2_bmtab *t, uimk2_layout_item *items,
                           uint16_t n, const uint8_t paper[4]) {
     uint16_t root;
@@ -77,6 +106,11 @@ static uint16_t make_root(uimk2_bmtab *t, uimk2_layout_item *items,
     return root;
 }
 
+/* full_damage -- Full damage.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   idx: in, uint16_t idx
+ * Returns: nothing. */
 static void full_damage(uimk2_bmtab *t, uint16_t idx) {
     uimk2_rect r;
     r.x = 0;
@@ -86,6 +120,9 @@ static void full_damage(uimk2_bmtab *t, uint16_t idx) {
     uimk2_invalidate(t, idx, r, true);
 }
 
+/* test_table_shape -- Test table shape.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_table_shape(void) {
     uint16_t i, f;
     uint32_t off = 0;
@@ -115,6 +152,9 @@ static void test_table_shape(void) {
     CHECK(alpha_ok);
 }
 
+/* test_glyph_find -- Test glyph find.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_glyph_find(void) {
     const uimk2_glyph_entry *q = uimk2_glyph_find('?');
     CHECK(q != NULL && q->codepoint == '?');
@@ -127,7 +167,9 @@ static void test_glyph_find(void) {
 }
 
 /* A Glyph node points at the flash alpha, is H tall, and samples as white
- * with alpha equal to the stored coverage. */
+ * with alpha equal to the stored coverage.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_glyph_reads_flash(void) {
     uimk2_bmtab t;
     uimk2_layout_item items[1];
@@ -169,6 +211,9 @@ static void test_glyph_reads_flash(void) {
           &uimk2_glyph_alpha[uimk2_glyph_find('?')->offset]);
 }
 
+/* test_combiner_set -- Test combiner set.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_combiner_set(void) {
     uimk2_bmtab t;
     uint8_t s[4] = {255, 255, 255, 77};
@@ -190,7 +235,9 @@ static void test_combiner_set(void) {
 }
 
 /* A line takes one arena block (IdxList + cache), one Glyph header per
- * codepoint, and is tinted to the ink color over its paper. */
+ * codepoint, and is tinted to the ink color over its paper.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_line_build_and_tint(void) {
     uimk2_bmtab t;
     uimk2_arena a;
@@ -299,6 +346,9 @@ static void test_line_build_and_tint(void) {
     CHECK(ok_root);
 }
 
+/* test_line_utf8 -- Test line utf8.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_line_utf8(void) {
     uimk2_bmtab t;
     uimk2_arena a;
@@ -330,6 +380,9 @@ static void test_line_utf8(void) {
     CHECK(line.arena_len == 4u);
 }
 
+/* test_line_full_changes_nothing -- Test line full changes nothing.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_line_full_changes_nothing(void) {
     uimk2_bmtab t;
     uimk2_arena a;
@@ -357,7 +410,9 @@ static void test_line_full_changes_nothing(void) {
 }
 
 /* Lines live in the dynamic region: a title rebuilt after rewind(song_mark)
- * starts at song_mark and leaves the album region's cache bytes alone. */
+ * starts at song_mark and leaves the album region's cache bytes alone.
+ * Arguments: none.
+ * Returns: nothing. */
 static void test_line_in_dynamic_region(void) {
     uimk2_bmtab t;
     uimk2_arena a;
@@ -388,6 +443,9 @@ static void test_line_in_dynamic_region(void) {
     CHECK(memcmp(snap, arena_buf, album_end) == 0);
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     test_table_shape();
     test_glyph_find();

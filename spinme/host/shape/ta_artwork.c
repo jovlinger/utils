@@ -7,7 +7,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Quadratic B-spline weight for |d| in Q8 (256 == 1 px). */
+/* Quadratic B-spline weight for |d| in Q8 (256 == 1 px).
+ * Arguments:
+ *   d_q8: in, int d_q8
+ * Returns: int. */
 static int qbspline_w_q8(int d_q8) {
     int a = d_q8 < 0 ? -d_q8 : d_q8;
     if (a >= 384) {
@@ -24,6 +27,12 @@ static int qbspline_w_q8(int d_q8) {
     }
 }
 
+/* clampi -- Clampi.
+ * Arguments:
+ *   v: in, int v
+ *   lo: in, int lo
+ *   hi: in, int hi
+ * Returns: int. */
 static int clampi(int v, int lo, int hi) {
     if (v < lo) {
         return lo;
@@ -34,13 +43,30 @@ static int clampi(int v, int lo, int hi) {
     return v;
 }
 
-/* Map dst coord to src Q8: (i+0.5)*src/dst - 0.5 */
+/* Map dst coord to src Q8: (i+0.5)*src/dst - 0.5
+ * Arguments:
+ *   i: in, size_t i
+ *   dst: in, size_t dst
+ *   src: in, size_t src
+ * Returns: int64_t. */
 static int64_t map_src_q8(size_t i, size_t dst, size_t src) {
     return ((int64_t)(i * 2u + 1u) * (int64_t)src * (int64_t)TA_ART_Q8_ONE) /
                (int64_t)(dst * 2u) -
            (int64_t)(TA_ART_Q8_ONE / 2);
 }
 
+/* sample_rgba -- Sample rgba.
+ * Arguments:
+ *   img: in, const uint8_t *img
+ *   w: in, size_t w
+ *   h: in, size_t h
+ *   x: in, int x
+ *   y: in, int y
+ *   r: inout, int *r
+ *   g: inout, int *g
+ *   b: inout, int *b
+ *   a: inout, int *a
+ * Returns: nothing. */
 static void sample_rgba(const uint8_t *img, size_t w, size_t h, int x, int y,
                         int *r, int *g, int *b, int *a) {
     x = clampi(x, 0, (int)w - 1);
@@ -54,6 +80,15 @@ static void sample_rgba(const uint8_t *img, size_t w, size_t h, int x, int y,
     }
 }
 
+/* ta_artwork_box_down -- Ta artwork box down.
+ * Arguments:
+ *   src: in, const uint8_t *src
+ *   sw: in, size_t sw
+ *   sh: in, size_t sh
+ *   dst: inout, uint8_t *dst
+ *   dw: in, size_t dw
+ *   dh: in, size_t dh
+ * Returns: int. */
 int ta_artwork_box_down(const uint8_t *src, size_t sw, size_t sh, uint8_t *dst,
                         size_t dw, size_t dh) {
     size_t dy, dx;
@@ -105,7 +140,14 @@ int ta_artwork_box_down(const uint8_t *src, size_t sw, size_t sh, uint8_t *dst,
     return 0;
 }
 
-/* Horizontal quadratic pass: sw x sh -> dw x sh */
+/* Horizontal quadratic pass: sw x sh -> dw x sh
+ * Arguments:
+ *   src: in, const uint8_t *src
+ *   sw: in, size_t sw
+ *   sh: in, size_t sh
+ *   dst: inout, uint8_t *dst
+ *   dw: in, size_t dw
+ * Returns: int. */
 static int q8_quad_h(const uint8_t *src, size_t sw, size_t sh, uint8_t *dst,
                      size_t dw) {
     size_t y, x;
@@ -145,7 +187,14 @@ static int q8_quad_h(const uint8_t *src, size_t sw, size_t sh, uint8_t *dst,
     return 0;
 }
 
-/* Vertical quadratic pass: dw x sh -> dw x dh */
+/* Vertical quadratic pass: dw x sh -> dw x dh
+ * Arguments:
+ *   src: in, const uint8_t *src
+ *   dw: in, size_t dw
+ *   sh: in, size_t sh
+ *   dst: inout, uint8_t *dst
+ *   dh: in, size_t dh
+ * Returns: int. */
 static int q8_quad_v(const uint8_t *src, size_t dw, size_t sh, uint8_t *dst,
                      size_t dh) {
     size_t y, x;
@@ -185,6 +234,15 @@ static int q8_quad_v(const uint8_t *src, size_t dw, size_t sh, uint8_t *dst,
     return 0;
 }
 
+/* ta_artwork_q8_quad_uprez -- Ta artwork q8 quad uprez.
+ * Arguments:
+ *   src: in, const uint8_t *src
+ *   sw: in, size_t sw
+ *   sh: in, size_t sh
+ *   dst: inout, uint8_t *dst
+ *   dw: in, size_t dw
+ *   dh: in, size_t dh
+ * Returns: int. */
 int ta_artwork_q8_quad_uprez(const uint8_t *src, size_t sw, size_t sh,
                              uint8_t *dst, size_t dw, size_t dh) {
     uint8_t *tmp;
@@ -207,6 +265,12 @@ int ta_artwork_q8_quad_uprez(const uint8_t *src, size_t sw, size_t sh,
     return 0;
 }
 
+/* ta_artwork_rgb_sumsq -- Ta artwork rgb sumsq.
+ * Arguments:
+ *   a: in, const uint8_t *a
+ *   b: in, const uint8_t *b
+ *   n_px: in, size_t n_px
+ * Returns: uint64_t. */
 uint64_t ta_artwork_rgb_sumsq(const uint8_t *a, const uint8_t *b, size_t n_px) {
     uint64_t s = 0;
     size_t i;
@@ -222,6 +286,11 @@ uint64_t ta_artwork_rgb_sumsq(const uint8_t *a, const uint8_t *b, size_t n_px) {
     return s;
 }
 
+/* desat_inplace -- Desat inplace.
+ * Arguments:
+ *   rgba: inout, uint8_t *rgba
+ *   n: in, size_t n
+ * Returns: nothing. */
 static void desat_inplace(uint8_t *rgba, size_t n) {
     size_t i;
     for (i = 0; i < n; i++) {
@@ -235,6 +304,12 @@ static void desat_inplace(uint8_t *rgba, size_t n) {
     }
 }
 
+/* calm_box3 -- Calm box3.
+ * Arguments:
+ *   rgba: inout, uint8_t *rgba
+ *   w: in, size_t w
+ *   h: in, size_t h
+ * Returns: nothing. */
 static void calm_box3(uint8_t *rgba, size_t w, size_t h) {
     size_t n = w * h;
     size_t i;
@@ -273,6 +348,12 @@ static void calm_box3(uint8_t *rgba, size_t w, size_t h) {
     desat_inplace(rgba, n);
 }
 
+/* ta_artwork_calm_rgba -- Ta artwork calm rgba.
+ * Arguments:
+ *   rgba: inout, uint8_t *rgba
+ *   w: in, size_t w
+ *   h: in, size_t h
+ * Returns: nothing. */
 void ta_artwork_calm_rgba(uint8_t *rgba, size_t w, size_t h) {
     uint8_t *lo;
     uint8_t *up;
@@ -308,10 +389,20 @@ void ta_artwork_calm_rgba(uint8_t *rgba, size_t w, size_t h) {
     desat_inplace(rgba, w * h);
 }
 
+/* ta_artwork_is_default -- Ta artwork is default.
+ * Arguments:
+ *   fingerprint: in, uint32_t fingerprint
+ * Returns: int. */
 int ta_artwork_is_default(uint32_t fingerprint) {
     return fingerprint == TA_ART_DEFAULT_FP;
 }
 
+/* ta_artwork_fingerprint_rgba -- Ta artwork fingerprint rgba.
+ * Arguments:
+ *   rgba: in, const uint8_t *rgba
+ *   w: in, size_t w
+ *   h: in, size_t h
+ * Returns: uint32_t. */
 uint32_t ta_artwork_fingerprint_rgba(const uint8_t *rgba, size_t w, size_t h) {
     uint32_t hsh = 2166136261u;
     size_t n;
@@ -337,6 +428,11 @@ uint32_t ta_artwork_fingerprint_rgba(const uint8_t *rgba, size_t w, size_t h) {
     return hsh;
 }
 
+/* path_has_ci -- Path has ci.
+ * Arguments:
+ *   hay: in, const char *hay
+ *   needle: in, const char *needle
+ * Returns: int. */
 static int path_has_ci(const char *hay, const char *needle) {
     size_t nlen;
     size_t i;
@@ -366,6 +462,10 @@ static int path_has_ci(const char *hay, const char *needle) {
     return 0;
 }
 
+/* ta_artwork_path_looks_default -- Ta artwork path looks default.
+ * Arguments:
+ *   path: in, const char *path
+ * Returns: int. */
 int ta_artwork_path_looks_default(const char *path) {
     if (path == NULL || path[0] == '\0') {
         return 0;
@@ -380,6 +480,13 @@ int ta_artwork_path_looks_default(const char *path) {
     return 0;
 }
 
+/* ta_artwork_on_album_change -- Ta artwork on album change.
+ * Arguments:
+ *   net_dst: in, const char *net_dst
+ *   draw_dst: in, const char *draw_dst
+ *   session: in, ta_session_id_t session
+ *   time_remain_ms: in, uint32_t time_remain_ms
+ * Returns: int. */
 int ta_artwork_on_album_change(const char *net_dst, const char *draw_dst,
                                ta_session_id_t session, uint32_t time_remain_ms) {
     if (net_dst == NULL || draw_dst == NULL) {

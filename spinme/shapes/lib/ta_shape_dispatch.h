@@ -1,36 +1,28 @@
-/* C library basic dispatch -- thin wrappers over generated switches.
+/* C library for the shape table, packed shape lists, and paint.
  *
- * Python module-level functions: update_all / draw_all / is_dirty /
- * older class methods Shape.dispatch_update / dispatch_draw / dispatch_dirty /
- * dispatch_paint_local / dispatch_paint_screen / dispatch_clear_dirty and
- * Shape.emit_*_dispatch_c (emitters_c.py).
+ * Python module-level functions: update_all / draw_all / is_dirty.
  * Generated switches: shapes/generated/dispatch.gen.c
  *   update_all(time_millis)                      -- update each shape in the table
  *   draw_all()                                   -- draw each shape in the table
  *   is_dirty(shape)                              -- dirty query for one shape
- *   Shape_update_dispatch / Shape_draw_dispatch / Shape_dirty_dispatch
- *                                                -- older names of those three
- *   ContentShape_update_dispatch / ContentShape_draw_dispatch  -- bake 2a
- *   ContentShape_dirty_dispatch                  -- content recurse
+ *   ContentShape_dirty_dispatch                  -- dirty query limited to content shapes
  *   ContentShape_paint_local_dispatch            -- paint 2a stay dirty
- *   XYShape_update_dispatch / XYShape_draw_dispatch            -- paint 2b
- *   XYShape_dirty_dispatch
+ *   XYShape_dirty_dispatch                       -- dirty query limited to XYShape
  *   XYShape_paint_screen_dispatch                -- paint 2b glass
  *   Shape_clear_dirty_dispatch                   -- after 2b
  *
- * 1:1: ta_shape_update <-> update_all
- *      ta_shape_draw   <-> draw_all
- *      ta_shape_dirty  <-> is_dirty
  *      ta_shape_paint_local  <-> Shape.dispatch_paint_local
  *      ta_shape_paint_screen <-> XYShape.dispatch_paint_screen
  *      ta_shape_clear_dirty  <-> Shape.dispatch_clear_dirty
  *      ta_shape_paint        <-> Python paint_one (2a+2b+clear)
  * Dirty field is uint8, not a return from update. Draw has no time_millis.
- * any_dirty / *_dirty is the Target 1.5 query (int 0/1).
+ * is_dirty returns 1 if the shape or a child it contains is dirty, else 0.
+ * is_dirty does not change the dirty field. clear_dirty sets dirty to 0.
  *
  * XY-in-L2R reject: ir_content_reject_xy_tag / ir_content_assert_child_tag.
- * dirty_c walks ContentShape.walk_for_dirty vs XYShape.walk_for_dirty.
- * Slot table: ir_shape_table_set / ir_shape_get (10-bit idx).
+ * Content dirty queries select subclasses of ContentShape from the one
+ * global list shape_classes, so XYShape is excluded.
+ * Shape table: shape_table_set / shape_table_get (10-bit idx).
  * Python twins: shape_table_set / shape_table_get, module-level in shape.py.
  *
  * Host DRAW_CORE and firmware ta_host static-link generated units plus
@@ -41,6 +33,10 @@
 #define SPINME_SHAPES_TA_SHAPE_DISPATCH_H
 
 #include <stdint.h>
+
+/* Union of every shape struct. A pointer to any shape is Shape *.
+ * The union definition is below the struct definitions. */
+typedef union Shape Shape;
 
 /* pack66 word for generated IR compilation units.
  * Host compile (-DSPINME_IR_HOST) uses ta_uilayout.h.
@@ -61,41 +57,162 @@ extern "C" {
 
 /* Update or draw each shape stored in the 10-bit shape table. */
 #define IR_SHAPE_TABLE_SLOTS 1024u
+/* update_all -- Update all.
+ * Arguments:
+ *   time_millis: in, uint32_t time_millis
+ * Returns: nothing. */
 void update_all(uint32_t time_millis);
+/* draw_all -- Draw all.
+ * Arguments: none.
+ * Returns: nothing. */
 void draw_all(void);
-int is_dirty(void *shape);
-/* Older names of update_all, draw_all, and is_dirty. */
-void Shape_update_dispatch(uint32_t time_millis);
-void Shape_draw_dispatch(void);
-int Shape_dirty_dispatch(void *self);
-void Shape_paint_local_dispatch(void *self);
-void Shape_paint_screen_dispatch(void *self);
-void Shape_clear_dirty_dispatch(void *self);
-void ContentShape_update_dispatch(uint32_t time_millis);
-void ContentShape_draw_dispatch(void);
-int ContentShape_dirty_dispatch(void *self);
-void ContentShape_paint_local_dispatch(void *self);
-void ContentShape_paint_screen_dispatch(void *self);
-void ContentShape_clear_dirty_dispatch(void *self);
-void XYShape_update_dispatch(uint32_t time_millis);
-void XYShape_draw_dispatch(void);
-int XYShape_dirty_dispatch(void *self);
-void XYShape_paint_local_dispatch(void *self);
-void XYShape_paint_screen_dispatch(void *self);
-void XYShape_clear_dirty_dispatch(void *self);
+/* is_dirty -- Is dirty.
+ * Arguments:
+ *   shape: inout, Shape *shape
+ * Returns: int. */
+int is_dirty(Shape *shape);
+/* Shape_paint_local_dispatch -- Shape paint local dispatch.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void Shape_paint_local_dispatch(Shape *self);
+/* Shape_paint_screen_dispatch -- Shape paint screen dispatch.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void Shape_paint_screen_dispatch(Shape *self);
+/* Shape_clear_dirty_dispatch -- Shape clear dirty dispatch.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void Shape_clear_dirty_dispatch(Shape *self);
+/* ContentShape_dirty_dispatch -- ContentShape dirty dispatch.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: int. */
+int ContentShape_dirty_dispatch(Shape *self);
+/* ContentShape_paint_local_dispatch -- ContentShape paint local dispatch.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void ContentShape_paint_local_dispatch(Shape *self);
+/* ContentShape_paint_screen_dispatch -- ContentShape paint screen dispatch.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void ContentShape_paint_screen_dispatch(Shape *self);
+/* ContentShape_clear_dirty_dispatch -- ContentShape clear dirty dispatch.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void ContentShape_clear_dirty_dispatch(Shape *self);
+/* XYShape_dirty_dispatch -- XYShape dirty dispatch.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: int. */
+int XYShape_dirty_dispatch(Shape *self);
+/* XYShape_paint_local_dispatch -- XYShape paint local dispatch.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void XYShape_paint_local_dispatch(Shape *self);
+/* XYShape_paint_screen_dispatch -- XYShape paint screen dispatch.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void XYShape_paint_screen_dispatch(Shape *self);
+/* XYShape_clear_dirty_dispatch -- XYShape clear dirty dispatch.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void XYShape_clear_dirty_dispatch(Shape *self);
 
+/* ir_content_reject_xy_tag -- Ir content reject xy tag.
+ * Arguments:
+ *   child_tag: in, uint8_t child_tag
+ * Returns: int. */
 int ir_content_reject_xy_tag(uint8_t child_tag);
+/* ir_tag_is_content -- Ir tag is content.
+ * Arguments:
+ *   tag: in, uint8_t tag
+ * Returns: int. */
 int ir_tag_is_content(uint8_t tag);
+/* ir_content_assert_child_tag -- Ir content assert child tag.
+ * Arguments:
+ *   child_tag: in, uint8_t child_tag
+ * Returns: nothing. */
 void ir_content_assert_child_tag(uint8_t child_tag);
 
-int ir_pack_any_dirty(const uint32_t *pack);
-void ir_pack_paint_local(const uint32_t *pack);
-void ir_pack_clear_dirty(const uint32_t *pack);
-void ir_shape_table_set(void **slots);
-void *ir_shape_get(unsigned idx);
-/* Older names of ir_shape_table_set and ir_shape_get. */
-void ir_shape_table_bind(void **slots);
-void *ir_shape_at(unsigned idx);
+/* ir_check_pack_dirty -- Ir check pack dirty.
+ * Arguments:
+ *   pack: in, const uint32_t *pack
+ * Returns: int. */
+int ir_check_pack_dirty(const uint32_t *pack);
+/* ir_paint_pack_local -- Ir paint pack local.
+ * Arguments:
+ *   pack: in, const uint32_t *pack
+ * Returns: nothing. */
+void ir_paint_pack_local(const uint32_t *pack);
+/* ir_clear_pack_dirty -- Ir clear pack dirty.
+ * Arguments:
+ *   pack: in, const uint32_t *pack
+ * Returns: nothing. */
+void ir_clear_pack_dirty(const uint32_t *pack);
+
+/* Store one shape at index idx of the static shape table.
+ * Python twin: shape_table_set(idx, shape).
+ * Arguments:
+ *   idx: in, unsigned idx
+ *   shape: inout, Shape *shape
+ * Returns: nothing. */
+void shape_table_set(unsigned idx, Shape *shape);
+/* Return the shape at index idx, or NULL.
+ * Python twin: shape_table_get(idx).
+ * Arguments:
+ *   idx: in, unsigned idx
+ * Returns: Shape *. */
+Shape *shape_table_get(unsigned idx);
+/* Empty every entry of the static shape table.
+ * Python twin: shape_table_clear().
+ * Arguments: none.
+ * Returns: nothing. */
+void shape_table_clear(void);
+
+/* Fold callback: acc and one shape pointer produce the next acc. */
+typedef void *(*shapepack_fold_fn)(void *acc, Shape *shape);
+
+/* Fold left over a packed shape list, without unpacking it into an array.
+ * fun is called once for each nonzero shape index, in list order.
+ * Returns the final accumulator.
+ * Arguments:
+ *   pack: in, const uint32_t *pack
+ *   fun: in, shapepack_fold_fn fun
+ *   acc: inout, void *acc
+ * Returns: void *. */
+void *shapepack_foldl(const uint32_t *pack, shapepack_fold_fn fun, void *acc);
+
+/* Return the shape index at position i of a packed shape list.
+ * Position i counts nonzero indexes from 0. Returns 0 if i is past the end.
+ * The lookup walks the packed words, so it is O(n).
+ * Arguments:
+ *   pack: in, const uint32_t *pack
+ *   i: in, unsigned i
+ * Returns: unsigned. */
+unsigned shapepack_get(const uint32_t *pack, unsigned i);
+
+/* Replace the shape index at position i of a packed shape list.
+ * If the new index fits the width of its word, the bits are changed in place.
+ * Otherwise the whole packed list is rewritten with 10-bit indexes.
+ * One actor owns the list while it is rewritten.
+ * cap is the number of words available in pack.
+ * Returns 0 on success and -1 on failure.
+ * Arguments:
+ *   pack: inout, uint32_t *pack
+ *   cap: in, unsigned cap
+ *   i: in, unsigned i
+ *   idx: in, unsigned idx
+ * Returns: int. */
+int shapepack_set(uint32_t *pack, unsigned cap, unsigned i, unsigned idx);
 
 /* Static GC roots are table indexes with idx < 64.
  * Python twin: shapes/mem.py. */
@@ -103,26 +220,48 @@ void *ir_shape_at(unsigned idx);
 #define IR_XY_ROOT_LIST_IDX 63u
 
 /* Store shape indexes as a shapepack on static root root_idx.
- * Python twin: bind_static_root_list. 0 or -1. */
-int ir_bind_static_root_list(unsigned root_idx, const unsigned *idxs, unsigned n);
+ * Python twin: static_root_list_set. 0 or -1.
+ * Arguments:
+ *   root_idx: in, unsigned root_idx
+ *   idxs: in, const unsigned *idxs
+ *   n: in, unsigned n
+ * Returns: int. */
+int ir_set_static_root_list(unsigned root_idx, const unsigned *idxs, unsigned n);
 
+/* ir_clear_static_root_lists -- Ir clear static root lists.
+ * Arguments: none.
+ * Returns: nothing. */
 void ir_clear_static_root_lists(void);
 
-/* Shapepack unpack. Ends after the word whose last index is 0.
- * Python twin: shapepack_unpack. */
-unsigned ir_shapepack_unpack(const uint32_t *pack, unsigned *out, unsigned cap);
+/* Fold left over the XYShape roots reached by recursive trace from
+ * static roots with idx < 64. No unpacked array of roots is built.
+ * Arguments:
+ *   fun: in, callback fun(acc, xy_shape) returning the next accumulator
+ *   acc: in, initial accumulator
+ * Returns: accumulator after the last reached XYShape.
+ * Python twin: fold_xy_roots. */
+void *ir_fold_xy_roots(shapepack_fold_fn fun, void *acc);
 
-/* XYShape indexes reached by recursive trace from static roots idx < 64.
- * Python twin: collect_xy_roots. Returns the count written to out. */
-unsigned ir_collect_xy_roots(unsigned *out, unsigned cap);
-
-void ta_shape_update(uint32_t time_millis);
-void ta_shape_draw(void);
-int ta_shape_dirty(void *self);
-void ta_shape_paint_local(void *self);
-void ta_shape_paint_screen(void *self);
-void ta_shape_clear_dirty(void *self);
-void ta_shape_paint(void *xy_root);
+/* ta_shape_paint_local -- Ta shape paint local.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void ta_shape_paint_local(Shape *self);
+/* ta_shape_paint_screen -- Ta shape paint screen.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void ta_shape_paint_screen(Shape *self);
+/* ta_shape_clear_dirty -- Ta shape clear dirty.
+ * Arguments:
+ *   self: inout, Shape *self
+ * Returns: nothing. */
+void ta_shape_clear_dirty(Shape *self);
+/* ta_shape_paint -- Ta shape paint.
+ * Arguments:
+ *   xy_root: inout, Shape *xy_root
+ * Returns: nothing. */
+void ta_shape_paint(Shape *xy_root);
 
 #ifdef __cplusplus
 }
@@ -286,9 +425,8 @@ typedef struct XYShape_struct {
 /* Shape_struct -- 1:1 Python Shape (common table-slot header).
  * Twins the first two fields of every ta_shape_*_t.
  * Table: TA_SHAPE_MAX=1024 TA_SD_SLOTS=1024 (10-bit idx).
- * ContentShape and XYShape classes are listed separately for
- * generated switches; only XY reaches
- * paint 2b. See ir_content_reject_xy_tag.
+ * The one global list of shape classes supplies the generated switch cases.
+ * Only XYShape reaches paint 2b. See ir_content_reject_xy_tag.
  */
 typedef struct Shape_struct {
     /* Class.enum_value / TA_SHAPE_TAG_* */
@@ -309,8 +447,8 @@ typedef struct TitleCompose_struct {
     unsigned vp_idx;
     /* TA_GLASS_IDX_TITLE_RC = 914 */
     unsigned rc_idx;
-    /* Shape_struct *[TA_SHAPE_MAX] */
-    void **table;
+    /* Shape *[TA_SHAPE_MAX] */
+    Shape **table;
 } TitleCompose_struct;
 
 typedef struct TitleCompose_child_prefix {
@@ -351,8 +489,8 @@ typedef struct FollowChrome_struct {
     uint8_t accept_hit[10];
     /* 1 = TITLE or CLOCK */
     uint8_t high_z[10];
-    /* Shape_struct *[TA_SHAPE_MAX] */
-    void **table;
+    /* Shape *[TA_SHAPE_MAX] */
+    Shape **table;
 } FollowChrome_struct;
 
 typedef struct FollowChrome_title_prefix {
@@ -361,7 +499,7 @@ typedef struct FollowChrome_title_prefix {
     unsigned l2r_idx;
     unsigned vp_idx;
     unsigned rc_idx;
-    void **table;
+    Shape **table;
 } FollowChrome_title_prefix;
 
 typedef struct FollowChrome_xy_prefix {
@@ -377,5 +515,20 @@ typedef struct FollowChrome_xy_prefix {
     unsigned child_idx;
 } FollowChrome_xy_prefix;
 
+
+/* Shape -- union type for a pointer to any shape struct.
+ * Every member starts with tag and dirty, so header.tag reads the tag
+ * of whichever shape struct is stored at that address.
+ */
+union Shape {
+    Shape_struct header;
+    BitMapShape_struct bitmap;
+    L2RShape_struct l2r;
+    ViewportShape_struct viewport;
+    SwapShape_struct swap;
+    T2BShape_struct t2b;
+    RecolorShape_struct recolor;
+    XYShape_struct xy;
+};
 
 #endif /* SPINME_SHAPES_TA_SHAPE_DISPATCH_H */

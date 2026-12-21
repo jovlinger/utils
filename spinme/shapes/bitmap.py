@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from typing import ClassVar, List, Optional
 
 from .shape import (
+    register_shape_class,
     TA_SD_SLOTS,
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_BITMAP,
@@ -60,4 +61,4 @@ class BitMapShape(ContentShape):
 from .emitters_c import install_bitmap  # noqa: E402
 
 install_bitmap(BitMapShape)
-ContentShape.register(BitMapShape)
+register_shape_class(BitMapShape)

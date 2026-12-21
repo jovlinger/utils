@@ -448,7 +448,7 @@ def bake_l2r(
         blit_bitmap(l2r.pixels, l2r.w, l2r.h, 0, 0, under)
     ox = 0
     item = 0
-    for child_idx in shapepack_unpack(l2r.pack):  # stops at idx 0
+    shapepack_foldl(l2r.pack, visit_child, None)  # packed list stays packed; stops when the last index in the word is 0
         ch = shape_table[child_idx]
         assert isinstance(ch, ShapeBitMap)
         blit_bitmap(l2r.pixels, l2r.w, l2r.h, ox, 0, ch)

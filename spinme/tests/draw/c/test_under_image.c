@@ -18,6 +18,9 @@ static int checks;
         }                                                                      \
     } while (0)
 
+/* main -- Run this test program and return 0 when every check passes.
+ * Arguments: none.
+ * Returns: 0 if the test passed, otherwise nonzero. */
 int main(void) {
     ta_pack66_t px = ta_pack66_rgba(1, 1, 1, 3);
     ta_shape_bitmap_t base, under, clock;

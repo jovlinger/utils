@@ -40,10 +40,22 @@ typedef struct ta_phase1_opts {
  * Viewport dirty: rebuild dirty L2R child (transparent paper), then bake the
  *   window = base crop + child at -ox (+ wrapped copy when child wider).
  * Does not clear dirty (phase2 does). Does not allocate a panel framebuffer.
- */
+
+ * Arguments:
+ *   scene: inout, ta_draw_scene_t *scene
+ *   opts: in, const ta_phase1_opts_t *opts
+ * Returns: int. */
 int ta_draw_phase1(ta_draw_scene_t *scene, const ta_phase1_opts_t *opts);
 
-/* Shared pack66 src-over blit: A2==0 skip; A2==1..2 blend RGB; A2==3 copy. */
+/* Shared pack66 src-over blit: A2==0 skip; A2==1..2 blend RGB; A2==3 copy.
+ * Arguments:
+ *   dst: inout, ta_pack66_t *dst
+ *   dst_w: in, uint16_t dst_w
+ *   dst_h: in, uint16_t dst_h
+ *   ox: in, int ox
+ *   oy: in, int oy
+ *   src: in, const ta_shape_bitmap_t *src
+ * Returns: nothing. */
 void ta_draw_blit_bitmap(ta_pack66_t *dst, uint16_t dst_w, uint16_t dst_h,
                          int ox, int oy, const ta_shape_bitmap_t *src);
 
