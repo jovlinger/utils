@@ -36,6 +36,7 @@ from .shape import (
     content_child_clear_dirty,
     content_child_paint_local,
     require_content_child,
+    shared_struct,
 )
 from .shapepack import (  # noqa: F401  re-export for existing imports
     TA_PACK_TAG_3x10,
@@ -59,6 +60,7 @@ class _SizedChild(Protocol):
 
 
 @dataclass
+@shared_struct()
 class L2RShape(ContentShape):
     """Python IR left-to-right row. C: L2RShape_struct / ta_shape_l2r_t.
 
@@ -77,39 +79,8 @@ class L2RShape(ContentShape):
     c_paint_screen_name: ClassVar[str] = "L2RShape_paint_screen"
     c_clear_dirty_name: ClassVar[str] = "L2RShape_clear_dirty"
 
-    tag: int = TA_SHAPE_TAG_L2R
-    dirty: int = 0
-    w: int = 0
-    h: int = 0
-    pixels: Optional[List[int]] = field(default=None)
-    pack: Optional[List[int]] = field(default=None)
-    kernings: Optional[List[int]] = field(default=None)
-    n_items: int = 0
+    # Fields come from L2RShape_struct in lib/ta_shape_dispatch.h.
 
-    def struct_c(self) -> str:
-        """Emit L2RShape_struct -- 1:1 with ta_shape_l2r_t."""
-        return (
-            "/* L2RShape_struct -- 1:1 Python L2RShape.\n"
-            " * Twins ta_shape_l2r_t (host/shape/ta_shape_l2r.h).\n"
-            f" * Table slot: 10-bit idx, TA_SHAPE_MAX={TA_SHAPE_MAX} "
-            f"TA_SD_SLOTS={TA_SD_SLOTS}.\n"
-            " */\n"
-            "typedef struct L2RShape_struct {\n"
-            "    /* TA_SHAPE_TAG_L2R = 2; Class.enum_value */\n"
-            "    uint8_t tag;\n"
-            "    uint8_t dirty;\n"
-            "    uint16_t w;\n"
-            "    uint16_t h;\n"
-            "    /* optional bake; may be NULL */\n"
-            "    ta_pack66_t *pixels;\n"
-            "    /* ContentShape idxs; XY rejected */\n"
-            "    const uint32_t *pack;\n"
-            "    /* signed int8 per unpacked item */\n"
-            "    const int8_t *kernings;\n"
-            "    /* unpacked count (excl terminator) */\n"
-            "    size_t n_items;\n"
-            "} L2RShape_struct;\n"
-        )
 
     def packed_idxs(self) -> List[int]:
         """Child shape indexes from pack, via shapepack_unpack.

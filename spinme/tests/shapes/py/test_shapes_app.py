@@ -385,7 +385,12 @@ class TitleComposeTests(unittest.TestCase):
         self.assertIn(render_title_compose().rstrip(), text)
         self.assertIn(self.app.update_c().rstrip(), text)
         self.assertIn(self.app.draw_c().rstrip(), text)
-        self.assertIn(self.app.struct_c().rstrip(), text)
+        header: str = (_SHAPES_DIR / "lib" / "ta_shape_dispatch.h").read_text(
+            encoding="ascii"
+        )
+        self.assertIn('#include "ta_shape_dispatch.h"', text)
+        self.assertIn(self.app.struct_c().rstrip(), header)
+        self.assertNotIn("typedef struct TitleCompose_struct", text)
 
     def test_makefile_regen_includes_app_title(self) -> None:
         mk: str = (_SPINME_DIR / "Makefile").read_text(encoding="ascii")
@@ -681,7 +686,12 @@ class FollowChromeTests(unittest.TestCase):
         self.assertIn(self.app.update_c().rstrip(), text)
         self.assertIn(self.app.draw_c().rstrip(), text)
         self.assertIn(self.app.paint_c().rstrip(), text)
-        self.assertIn(self.app.struct_c().rstrip(), text)
+        header: str = (_SHAPES_DIR / "lib" / "ta_shape_dispatch.h").read_text(
+            encoding="ascii"
+        )
+        self.assertIn('#include "ta_shape_dispatch.h"', text)
+        self.assertIn(self.app.struct_c().rstrip(), header)
+        self.assertNotIn("typedef struct FollowChrome_struct", text)
 
     def test_makefile_regen_includes_app_follow(self) -> None:
         mk: str = (_SPINME_DIR / "Makefile").read_text(encoding="ascii")

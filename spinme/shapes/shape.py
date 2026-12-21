@@ -62,7 +62,167 @@ ContentShape vs XYShape walk_for_dirty keeps XY out of content recursion.
 
 from __future__ import annotations
 
-from typing import ClassVar, List, Optional, Sequence, Tuple, Type
+import re
+from dataclasses import field
+from pathlib import Path
+from typing import (
+    Any,
+    Callable,
+    ClassVar,
+    Dict,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+    Type,
+)
+
+# One file defines each struct. C includes this header, and the Python
+# classes below read the same definitions to create their fields.
+STRUCT_HEADER: Path = Path(__file__).resolve().parent / "lib" / "ta_shape_dispatch.h"
+
+_TYPEDEF_RE = re.compile(
+    r"typedef\s+struct\s+(\w+)\s*\{(.*?)\}\s*\1\s*;",
+    re.DOTALL,
+)
+_FIELD_RE = re.compile(
+    r"^(?:const\s+)?[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)*?(?:\s+(\*+)|\s+)\s*"
+    r"([A-Za-z_]\w*)\s*(?:\[\s*(\d+)\s*\])?$"
+)
+
+
+class StructField:
+    """One field read from a typedef in STRUCT_HEADER."""
+
+    def __init__(self, name: str, pointer: bool, array_len: Optional[int]) -> None:
+        self.name: str = name
+        self.pointer: bool = pointer
+        self.array_len: Optional[int] = array_len
+
+
+def _header_text() -> str:
+    return STRUCT_HEADER.read_text(encoding="ascii")
+
+
+def struct_snippet(struct_name: str) -> str:
+    """Return the comment and typedef of struct_name from STRUCT_HEADER."""
+    text: str = _header_text()
+    match: Optional[re.Match[str]]
+    for match in _TYPEDEF_RE.finditer(text):
+        if match.group(1) != struct_name:
+            continue
+        start: int = match.start()
+        before: str = text[:start].rstrip()
+        if before.endswith("*/"):
+            comment_start: int = before.rfind("/*")
+            # Keep the comment only when it sits directly above this typedef
+            # and describes this struct.
+            comment: str = before[comment_start:] if comment_start >= 0 else ""
+            # before ends with the closing */ of this comment, so exclude
+            # those two characters when checking for an earlier comment end.
+            if (
+                comment_start >= 0
+                and "*/" not in comment[2:-2]
+                and comment.startswith(f"/* {struct_name} ")
+            ):
+                start = comment_start
+        return text[start : match.end()] + "\n"
+    raise KeyError(f"{struct_name} is not defined in {STRUCT_HEADER}")
+
+
+def struct_fields(struct_name: str) -> List[StructField]:
+    """Interpret the fields of struct_name from STRUCT_HEADER."""
+    snippet: str = struct_snippet(struct_name)
+    match: Optional[re.Match[str]] = _TYPEDEF_RE.search(snippet)
+    if match is None:
+        raise KeyError(struct_name)
+    body: str = re.sub(r"/\*.*?\*/", "", match.group(2), flags=re.DOTALL)
+    found: List[StructField] = []
+    decl: str
+    for decl in body.split(";"):
+        decl = " ".join(decl.split())
+        if not decl:
+            continue
+        field_match: Optional[re.Match[str]] = _FIELD_RE.match(decl)
+        if field_match is None:
+            raise ValueError(f"cannot read field {decl!r} in {struct_name}")
+        array_len: Optional[int] = None
+        if field_match.group(3) is not None:
+            array_len = int(field_match.group(3))
+        found.append(
+            StructField(
+                field_match.group(2),
+                bool(field_match.group(1)),
+                array_len,
+            )
+        )
+    return found
+
+
+def shared_struct(
+    defaults: Optional[Mapping[str, Any]] = None,
+    factories: Optional[Mapping[str, Callable[[], Any]]] = None,
+) -> Callable[[Type[Any]], Type[Any]]:
+    """Give a Python class the fields of its struct in STRUCT_HEADER.
+
+    Apply this decorator under @dataclass, so dataclass builds its
+    constructor from the fields read from the header. defaults and
+    factories set initial values; they do not add fields. Fields already
+    declared on the class that are absent from the struct stay as
+    Python-only attributes.
+    """
+    default_values: Mapping[str, Any] = defaults or {}
+    factory_values: Mapping[str, Callable[[], Any]] = factories or {}
+
+    def decorate(cls: Type[Any]) -> Type[Any]:
+        struct_name: str = cls.c_struct_name
+        annotations: Dict[str, Any] = dict(getattr(cls, "__annotations__", {}))
+        parsed: List[StructField] = struct_fields(struct_name)
+        ordered: Dict[str, Any] = {}
+        item: StructField
+        for item in parsed:
+            if item.array_len is not None or item.name == "table":
+                ordered[item.name] = "Any"
+                if item.name in factory_values:
+                    factory: Callable[[], Any] = factory_values[item.name]
+                    setattr(cls, item.name, field(default_factory=factory))
+                elif item.array_len is not None:
+                    length: int = item.array_len
+                    setattr(
+                        cls,
+                        item.name,
+                        field(default_factory=lambda length=length: [0] * length),
+                    )
+                else:
+                    setattr(cls, item.name, field(default_factory=list))
+            elif item.pointer:
+                ordered[item.name] = "Any"
+                if item.name in factory_values:
+                    setattr(
+                        cls,
+                        item.name,
+                        field(default_factory=factory_values[item.name]),
+                    )
+                else:
+                    setattr(cls, item.name, default_values.get(item.name, None))
+            else:
+                ordered[item.name] = "int"
+                if item.name in default_values:
+                    setattr(cls, item.name, default_values[item.name])
+                elif item.name == "tag" and hasattr(cls, "enum_value"):
+                    setattr(cls, item.name, int(cls.enum_value))
+                else:
+                    setattr(cls, item.name, 0)
+        # Python-only attributes declared on the class follow the struct fields.
+        name: str
+        for name, annotation in annotations.items():
+            if name not in ordered:
+                ordered[name] = annotation
+        cls.__annotations__ = ordered
+        return cls
+
+    return decorate
 
 # Idx/allocator and tag constants mirrored from host/shape C.
 # Live shape objects are slots in a static 10-bit table
@@ -468,22 +628,8 @@ class Shape:
         )
 
     def struct_c(self) -> str:
-        """Emit the C typedef isomorphic to this class (common header only)."""
-        return (
-            "/* Shape_struct -- 1:1 Python Shape (common table-slot header).\n"
-            " * Twins the first two fields of every ta_shape_*_t.\n"
-            f" * Table: TA_SHAPE_MAX={TA_SHAPE_MAX} TA_SD_SLOTS={TA_SD_SLOTS} "
-            "(10-bit idx).\n"
-            " * ContentShape and XYShape classes are listed separately for\n"
-            " * generated switches; only XY reaches\n"
-            " * paint 2b. See ir_content_reject_xy_tag.\n"
-            " */\n"
-            "typedef struct Shape_struct {\n"
-            "    /* Class.enum_value / TA_SHAPE_TAG_* */\n"
-            "    uint8_t tag;\n"
-            "    uint8_t dirty;\n"
-            "} Shape_struct;\n"
-        )
+        """Return this class's struct definition from lib/ta_shape_dispatch.h."""
+        return struct_snippet(type(self).c_struct_name)
 
     def update(self, time_millis: int) -> None:
         """Per-class update(self, time_millis). Does not return dirty."""

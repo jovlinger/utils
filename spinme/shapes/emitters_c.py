@@ -1638,7 +1638,7 @@ def emit_dispatch_c(cls: Type[Any]) -> str:
 
     inst: Any = cls()
     parts: list[str] = [
-        inst.struct_c().rstrip(),
+        f"/* {type(inst).c_struct_name} is defined in ta_shape_dispatch.h. */",
         "",
     ]
     for leaf in cls.walk_registered():

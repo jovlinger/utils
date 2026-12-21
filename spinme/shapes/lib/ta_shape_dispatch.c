@@ -79,57 +79,12 @@ void ta_shape_paint(void *xy_root)
     XYShape_clear_dirty_dispatch(xy_root);
 }
 
-/* Shape structs as laid out by the generated dispatch.gen.c typedefs.
- * The trace reads tag and child indexes from these same fields.
+/* The trace reads tag and child indexes through the struct definitions
+ * in ta_shape_dispatch.h, the same definitions that the Python shape
+ * classes read. L2RShape_struct and T2BShape_struct share the pack
+ * prefix. ViewportShape_struct and RecolorShape_struct share the
+ * child_idx prefix.
  * Python twin: shapes/mem.py _children. */
-
-typedef struct {
-    uint8_t tag;
-    uint8_t dirty;
-} ir_mem_hdr_t;
-
-typedef struct {
-    uint8_t tag;
-    uint8_t dirty;
-    uint16_t w;
-    uint16_t h;
-    ta_pack66_t *pixels;
-    const uint32_t *pack;
-    const int8_t *kernings;
-    size_t n_items;
-} ir_mem_pack_shape_t;
-
-typedef struct {
-    uint8_t tag;
-    uint8_t dirty;
-    uint16_t w;
-    uint16_t h;
-    ta_pack66_t *pixels;
-    unsigned child_idx;
-} ir_mem_child_shape_t;
-
-typedef struct {
-    uint8_t tag;
-    uint8_t dirty;
-    uint16_t w;
-    uint16_t h;
-    ta_pack66_t *pixels;
-    unsigned n;
-    unsigned active;
-    unsigned child_idx[8];
-} ir_mem_swap_shape_t;
-
-typedef struct {
-    uint8_t tag;
-    uint8_t dirty;
-    int16_t x;
-    int16_t y;
-    uint16_t w;
-    uint16_t h;
-    ta_pack66_t *pixels;
-    unsigned child_idx;
-    uint8_t share_child_pixmap;
-} ir_mem_xy_shape_t;
 
 #define IR_ROOT_PACK_WORDS 16u
 
@@ -239,7 +194,7 @@ static unsigned g_xy_cap;
 static void ir_xy_visit(unsigned idx)
 {
     void *shape;
-    const ir_mem_hdr_t *hdr;
+    const Shape_struct *hdr;
     unsigned k;
 
     if (idx == 0u || idx >= IR_SLOT_MAX || g_xy_seen[idx]) {
@@ -250,7 +205,7 @@ static void ir_xy_visit(unsigned idx)
     if (shape == 0) {
         return;
     }
-    hdr = (const ir_mem_hdr_t *)shape;
+    hdr = (const Shape_struct *)shape;
     if (hdr->tag == 7u) {
         if (g_xy_found_n < IR_SLOT_MAX) {
             g_xy_found_n++;
@@ -260,7 +215,7 @@ static void ir_xy_visit(unsigned idx)
         }
     }
     if (hdr->tag == 2u || hdr->tag == 5u) {
-        const ir_mem_pack_shape_t *p = (const ir_mem_pack_shape_t *)shape;
+        const L2RShape_struct *p = (const L2RShape_struct *)shape;
         unsigned wi;
 
         if (p->pack != 0) {
@@ -288,13 +243,13 @@ static void ir_xy_visit(unsigned idx)
             }
         }
     } else if (hdr->tag == 3u || hdr->tag == 6u) {
-        const ir_mem_child_shape_t *c = (const ir_mem_child_shape_t *)shape;
+        const ViewportShape_struct *c = (const ViewportShape_struct *)shape;
         ir_xy_visit(c->child_idx);
     } else if (hdr->tag == 7u) {
-        const ir_mem_xy_shape_t *xy = (const ir_mem_xy_shape_t *)shape;
+        const XYShape_struct *xy = (const XYShape_struct *)shape;
         ir_xy_visit(xy->child_idx);
     } else if (hdr->tag == 4u) {
-        const ir_mem_swap_shape_t *sw = (const ir_mem_swap_shape_t *)shape;
+        const SwapShape_struct *sw = (const SwapShape_struct *)shape;
         unsigned n = sw->n;
         if (n > 8u) {
             n = 8u;

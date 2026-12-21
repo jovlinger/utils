@@ -151,7 +151,7 @@ def _preamble(shape_comment: str) -> list[str]:
 def _append_methods(parts: list[str], inst: object) -> None:
     parts.extend(
         [
-            inst.struct_c().rstrip(),  # type: ignore[attr-defined]
+            f"/* {type(inst).c_struct_name} is defined in ta_shape_dispatch.h. */"  # type: ignore[attr-defined]
             "",
             inst.update_c().rstrip(),  # type: ignore[attr-defined]
             "",
@@ -251,7 +251,7 @@ def render_title_compose() -> str:
             "void draw_all(void);",
             "void ir_shape_table_set(void **slots);",
             "",
-            app.struct_c().rstrip(),
+            f"/* {type(app).c_struct_name} is defined in ta_shape_dispatch.h. */",
             "",
             app.update_c().rstrip(),
             "",
@@ -279,7 +279,7 @@ def render_follow_chrome() -> str:
             "void XYShape_paint_screen_dispatch(void *self);",
             "void XYShape_clear_dirty_dispatch(void *self);",
             "",
-            app.struct_c().rstrip(),
+            f"/* {type(app).c_struct_name} is defined in ta_shape_dispatch.h. */",
             "",
             app.update_c().rstrip(),
             "",

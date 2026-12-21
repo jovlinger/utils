@@ -44,6 +44,7 @@ from .shape import (
     content_child_clear_dirty,
     content_child_paint_local,
     require_content_child,
+    shared_struct,
 )
 
 # Horizontal placement of each child within the T2B exterior.
@@ -73,6 +74,7 @@ def t2b_isqrt(n: int) -> int:
 
 
 @dataclass
+@shared_struct(defaults={"justify": TA_T2B_JUSTIFY_LEFT})
 class T2BShape(ContentShape):
     """Python IR top-to-bottom stack. C: T2BShape_struct / ta_shape_t2b_t.
 
@@ -91,48 +93,8 @@ class T2BShape(ContentShape):
     c_paint_screen_name: ClassVar[str] = "T2BShape_paint_screen"
     c_clear_dirty_name: ClassVar[str] = "T2BShape_clear_dirty"
 
-    tag: int = TA_SHAPE_TAG_T2B
-    dirty: int = 0
-    w: int = 0
-    h: int = 0
-    pixels: Optional[List[int]] = field(default=None)
-    pack: Optional[List[int]] = field(default=None)
-    kernings: Optional[List[int]] = field(default=None)
-    n_items: int = 0
-    justify: int = TA_T2B_JUSTIFY_LEFT
-    radius: int = 0
-    circle_cx: int = 0
-    circle_cy: int = 0
+    # Fields come from T2BShape_struct in lib/ta_shape_dispatch.h.
 
-    def struct_c(self) -> str:
-        """Emit T2BShape_struct -- 1:1 with ta_shape_t2b_t."""
-        return (
-            "/* T2BShape_struct -- 1:1 Python T2BShape.\n"
-            " * Twins ta_shape_t2b_t (host/shape/ta_shape_t2b.h).\n"
-            f" * Table slot: 10-bit idx, TA_SHAPE_MAX={TA_SHAPE_MAX} "
-            f"TA_SD_SLOTS={TA_SD_SLOTS}.\n"
-            " */\n"
-            "typedef struct T2BShape_struct {\n"
-            "    /* TA_SHAPE_TAG_T2B = 5; Class.enum_value */\n"
-            "    uint8_t tag;\n"
-            "    uint8_t dirty;\n"
-            "    uint16_t w;\n"
-            "    uint16_t h;\n"
-            "    /* bake target; may be NULL */\n"
-            "    ta_pack66_t *pixels;\n"
-            "    /* ContentShape idxs; XY rejected */\n"
-            "    const uint32_t *pack;\n"
-            "    /* signed vertical gap after item */\n"
-            "    const int8_t *kernings;\n"
-            "    size_t n_items;\n"
-            "    /* TA_T2B_JUSTIFY_* */\n"
-            "    uint8_t justify;\n"
-            "    /* 0 = off; circle-edge LEFT/RIGHT */\n"
-            "    uint16_t radius;\n"
-            "    int16_t circle_cx;\n"
-            "    int16_t circle_cy;\n"
-            "} T2BShape_struct;\n"
-        )
 
     def packed_idxs(self) -> List[int]:
         """Child shape indexes from pack, via shapepack_unpack.

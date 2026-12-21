@@ -29,7 +29,14 @@ from ..l2r import TA_PACK_TAG_3x10, L2RShape, shapepack_encode
 from ..mem import TA_XY_ROOT_LIST_IDX, bind_static_root_list, collect_xy_roots
 from ..pack66 import pack66_rgba
 from ..xy import PaintPush, paint
-from ..shape import ContentShape, Shape, require_content_child, shape_table_set
+from ..shape import (
+    ContentShape,
+    Shape,
+    require_content_child,
+    shape_table_set,
+    shared_struct,
+    struct_snippet,
+)
 from ..t2b import TA_T2B_JUSTIFY_LEFT, T2BShape
 from ..xy import XYShape
 from .title import (
@@ -224,26 +231,18 @@ def body_fixture() -> "FollowChrome":
 
 
 @dataclass
-class FollowChrome:
-    """App UI: 10 follow slots as XYShape over ContentShape + TITLE nest."""
-
-    c_struct_name: ClassVar[str] = "FollowChrome_struct"
-    c_update_name: ClassVar[str] = "FollowChrome_update"
-    c_draw_name: ClassVar[str] = "FollowChrome_draw"
-    c_paint_name: ClassVar[str] = "FollowChrome_paint"
-
-    nest: int = TitleRecolorNest.OFF
-    n: int = TA_FOLLOW_N
-    l2r_idx: int = TA_GLASS_IDX_TITLE_L2R
-    vp_idx: int = TA_GLASS_IDX_TITLE_VP
-    rc_idx: int = TA_GLASS_IDX_TITLE_RC
-    xy_idx: List[int] = field(
-        default_factory=lambda: [
+@shared_struct(
+    defaults={
+        "n": TA_FOLLOW_N,
+        "l2r_idx": TA_GLASS_IDX_TITLE_L2R,
+        "vp_idx": TA_GLASS_IDX_TITLE_VP,
+        "rc_idx": TA_GLASS_IDX_TITLE_RC,
+    },
+    factories={
+        "xy_idx": lambda: [
             TA_GLASS_IDX_FOLLOW_XY0 + i for i in range(TA_FOLLOW_N)
-        ]
-    )
-    content_idx: List[int] = field(
-        default_factory=lambda: [
+        ],
+        "content_idx": lambda: [
             TA_GLASS_IDX_BASE,
             TA_GLASS_IDX_META_T2B,
             TA_GLASS_IDX_EMPTY,
@@ -254,65 +253,39 @@ class FollowChrome:
             TA_GLASS_IDX_CLOCK,
             TA_GLASS_IDX_NAV,
             TA_GLASS_IDX_DEBUG,
-        ]
-    )
-    x: List[int] = field(default_factory=lambda: [p[0] for p in _K_XY])
-    y: List[int] = field(default_factory=lambda: [p[1] for p in _K_XY])
-    w: List[int] = field(default_factory=_zeros)
-    h: List[int] = field(default_factory=_zeros)
-    accept_hit: List[int] = field(
-        default_factory=lambda: [follow_accept_hit(i) for i in range(TA_FOLLOW_N)]
-    )
-    high_z: List[int] = field(
-        default_factory=lambda: [
+        ],
+        "x": lambda: [p[0] for p in _K_XY],
+        "y": lambda: [p[1] for p in _K_XY],
+        "w": _zeros,
+        "h": _zeros,
+        "accept_hit": lambda: [follow_accept_hit(i) for i in range(TA_FOLLOW_N)],
+        "high_z": lambda: [
             follow_is_high_z_dynamic(i) for i in range(TA_FOLLOW_N)
-        ]
-    )
-    title: TitleCompose = field(default_factory=TitleCompose)
-    table: List[Optional[Shape]] = field(default_factory=_empty_table)
+        ],
+        "table": _empty_table,
+    },
+)
+class FollowChrome:
+    """App UI: 10 follow slots as XYShape over ContentShape + TITLE nest."""
 
+    c_struct_name: ClassVar[str] = "FollowChrome_struct"
+    c_update_name: ClassVar[str] = "FollowChrome_update"
+    c_draw_name: ClassVar[str] = "FollowChrome_draw"
+    c_paint_name: ClassVar[str] = "FollowChrome_paint"
+
+    # Fields come from FollowChrome_struct in lib/ta_shape_dispatch.h.
+    # title is Python-only application state and is not a field of that struct.
+    title: TitleCompose = field(default_factory=TitleCompose)
+
+    def struct_c(self) -> str:
+        """Return FollowChrome_struct from lib/ta_shape_dispatch.h."""
+        return struct_snippet(self.c_struct_name)
     def title_root_idx(self) -> int:
         """Product title_wire_graph root: Recolor when OUTSIDE else Viewport."""
         if int(self.nest) == TitleRecolorNest.OUTSIDE:
             return int(self.rc_idx)
         return int(self.vp_idx)
 
-    def struct_c(self) -> str:
-        """Emit FollowChrome_struct -- app compose, not a library tag."""
-        return (
-            "/* FollowChrome_struct -- 1:1 Python FollowChrome.\n"
-            " * App UI (layer 3). Product analog: ta_follow_chrome + TITLE nest.\n"
-            " * Each slot is an XYShape (paint 2b) over a ContentShape child.\n"
-            f" * Slot idxs are 10-bit (TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
-            " */\n"
-            "typedef struct FollowChrome_struct {\n"
-            "    /* TA_GLASS_TITLE_RC_OFF/OUTSIDE/INSIDE */\n"
-            "    uint8_t nest;\n"
-            "    /* TA_FOLLOW_N = 10 */\n"
-            "    uint8_t n;\n"
-            "    /* TA_GLASS_IDX_TITLE_L2R = 905 */\n"
-            "    unsigned l2r_idx;\n"
-            "    /* TA_GLASS_IDX_TITLE_VP = 904 */\n"
-            "    unsigned vp_idx;\n"
-            "    /* TA_GLASS_IDX_TITLE_RC = 914 */\n"
-            "    unsigned rc_idx;\n"
-            "    /* TA_GLASS_IDX_FOLLOW_XY0 + slot; paint 2b roots */\n"
-            "    unsigned xy_idx[10];\n"
-            "    /* TA_GLASS_IDX_* ContentShape children */\n"
-            "    unsigned content_idx[10];\n"
-            "    /* panel origin per slot; z-order = index */\n"
-            "    int16_t x[10];\n"
-            "    int16_t y[10];\n"
-            "    uint16_t w[10];\n"
-            "    uint16_t h[10];\n"
-            "    /* 1 = hit target (TRANSPORT/VOLUME/NAV/DEBUG) */\n"
-            "    uint8_t accept_hit[10];\n"
-            "    /* 1 = TITLE or CLOCK */\n"
-            "    uint8_t high_z[10];\n"
-            "    /* Shape_struct *[TA_SHAPE_MAX] */\n"
-            "    void **table;\n"
-            "} FollowChrome_struct;\n"
-        )
 
     def install_xy(self) -> None:
         """Bind one XYShape per slot over the ContentShape child."""

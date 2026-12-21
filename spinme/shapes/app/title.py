@@ -26,7 +26,14 @@ from ..shape import TA_SHAPE_MAX
 from ..l2r import TA_PACK_TAG_3x10, L2RShape, shapepack_encode
 from ..pack66 import pack66_rgba
 from ..recolor import RecolorShape
-from ..shape import Shape, draw_all, shape_table_set, update_all
+from ..shape import (
+    Shape,
+    draw_all,
+    shape_table_set,
+    shared_struct,
+    struct_snippet,
+    update_all,
+)
 from ..viewport import ViewportMotion, ViewportShape
 
 
@@ -91,6 +98,14 @@ def body_fixture() -> "TitleCompose":
 
 
 @dataclass
+@shared_struct(
+    defaults={
+        "l2r_idx": TA_GLASS_IDX_TITLE_L2R,
+        "vp_idx": TA_GLASS_IDX_TITLE_VP,
+        "rc_idx": TA_GLASS_IDX_TITLE_RC,
+    },
+    factories={"table": _empty_table},
+)
 class TitleCompose:
     """Minimal app UI: TITLE L2R + Viewport + optional Recolor nest."""
 
@@ -98,32 +113,12 @@ class TitleCompose:
     c_update_name: ClassVar[str] = "TitleCompose_update"
     c_draw_name: ClassVar[str] = "TitleCompose_draw"
 
-    nest: int = TitleRecolorNest.OFF
-    l2r_idx: int = TA_GLASS_IDX_TITLE_L2R
-    vp_idx: int = TA_GLASS_IDX_TITLE_VP
-    rc_idx: int = TA_GLASS_IDX_TITLE_RC
-    table: List[Optional[Shape]] = field(default_factory=_empty_table)
+    # Fields come from TitleCompose_struct in lib/ta_shape_dispatch.h.
 
     def struct_c(self) -> str:
-        """Emit TitleCompose_struct -- app compose, not a library tag."""
-        return (
-            "/* TitleCompose_struct -- 1:1 Python TitleCompose.\n"
-            " * App UI (layer 3). Product analog: TITLE nest in ta_draw_glass.\n"
-            f" * Slot idxs are 10-bit (TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
-            " */\n"
-            "typedef struct TitleCompose_struct {\n"
-            "    /* TA_GLASS_TITLE_RC_OFF/OUTSIDE/INSIDE */\n"
-            "    uint8_t nest;\n"
-            "    /* TA_GLASS_IDX_TITLE_L2R = 905 */\n"
-            "    unsigned l2r_idx;\n"
-            "    /* TA_GLASS_IDX_TITLE_VP = 904 */\n"
-            "    unsigned vp_idx;\n"
-            "    /* TA_GLASS_IDX_TITLE_RC = 914 */\n"
-            "    unsigned rc_idx;\n"
-            "    /* Shape_struct *[TA_SHAPE_MAX] */\n"
-            "    void **table;\n"
-            "} TitleCompose_struct;\n"
-        )
+        """Return TitleCompose_struct from lib/ta_shape_dispatch.h."""
+        return struct_snippet(self.c_struct_name)
+
 
     def wire(self) -> None:
         """Rewrite Viewport/Recolor child_idx for the nest (product analog)."""

@@ -38,10 +38,12 @@ from .shape import (
     content_child_clear_dirty,
     content_child_paint_local,
     require_content_child,
+    shared_struct,
 )
 
 
 @dataclass
+@shared_struct()
 class XYShape(XYShapeBase):
     """Python IR XY. C: XYShape_struct.
 
@@ -59,46 +61,9 @@ class XYShape(XYShapeBase):
     c_paint_screen_name: ClassVar[str] = "XYShape_paint_screen"
     c_clear_dirty_name: ClassVar[str] = "XYShape_clear_dirty"
 
-    tag: int = TA_SHAPE_TAG_XY
-    dirty: int = 0
-    x: int = 0  # C int16_t x; panel origin
-    y: int = 0  # C int16_t y
-    w: int = 0
-    h: int = 0
-    pixels: Optional[List[int]] = field(default=None)
-    child_idx: int = 0  # 10-bit idx; exactly one ContentShape child
-    # Foreshadow stub: 1 aliases child pixels instead of a duplicate buffer.
-    share_child_pixmap: int = 0
+    # Fields come from XYShape_struct in lib/ta_shape_dispatch.h.
+    # share_child_pixmap is 1 when pixels alias the ContentShape child pixmap.
 
-    def struct_c(self) -> str:
-        """Emit XYShape_struct -- 1:1 with this class."""
-        return (
-            "/* XYShape_struct -- 1:1 Python XYShape.\n"
-            " * Absolute panel place. Only XYShapes reach paint 2b screen.\n"
-            " * IR tag TA_SHAPE_TAG_XY=7; not TA_SD_TAG_XY=3 (sd table).\n"
-            " * Cannot nest in L2R/Viewport/T2B/Recolor/Swap.\n"
-            " * Foreshadow: share_child_pixmap aliases the ContentShape child\n"
-            " * pixmap (optional stub; not required to paint).\n"
-            f" * Table slot: 10-bit idx, TA_SHAPE_MAX={TA_SHAPE_MAX} "
-            f"TA_SD_SLOTS={TA_SD_SLOTS}.\n"
-            " */\n"
-            "typedef struct XYShape_struct {\n"
-            "    /* TA_SHAPE_TAG_XY = 7; Class.enum_value */\n"
-            "    uint8_t tag;\n"
-            "    uint8_t dirty;\n"
-            "    /* panel origin */\n"
-            "    int16_t x;\n"
-            "    int16_t y;\n"
-            "    uint16_t w;\n"
-            "    uint16_t h;\n"
-            "    /* optional; share stub may alias child */\n"
-            "    ta_pack66_t *pixels;\n"
-            "    /* 10-bit ContentShape idx */\n"
-            "    unsigned child_idx;\n"
-            "    /* stub: 1 aliases child pixels */\n"
-            "    uint8_t share_child_pixmap;\n"
-            "} XYShape_struct;\n"
-        )
 
     def set_content_child(self, child: ContentShape, idx: int) -> None:
         """Bind the one ContentShape child. Raises TypeError on XYShape."""

@@ -11,20 +11,7 @@
 #include <stddef.h>
 #include "ta_shape_dispatch.h"
 
-/* BitMapShape_struct -- 1:1 Python BitMapShape.
- * Twins ta_shape_bitmap_t (host/shape/ta_uilayout.h).
- * Table slot: 10-bit idx, TA_SHAPE_MAX=1024 TA_SD_SLOTS=1024.
- */
-typedef struct BitMapShape_struct {
-    /* TA_SHAPE_TAG_BITMAP = 1; Class.enum_value */
-    uint8_t tag;
-    uint8_t dirty;
-    uint16_t w;
-    uint16_t h;
-    /* w*h pack66; table-owned */
-    ta_pack66_t *pixels;
-} BitMapShape_struct;
-
+/* BitMapShape_struct is defined in ta_shape_dispatch.h. */
 /* BitMapShape_update -- 1:1 with Python BitMapShape.update.
  * Zero Python runtime. self is a pointer into the static 10-bit
  * idx table (TA_SHAPE_MAX=1024).
@@ -148,26 +135,7 @@ void BitMapShape_clear_dirty(void *self)
 #include <stddef.h>
 #include "ta_shape_dispatch.h"
 
-/* L2RShape_struct -- 1:1 Python L2RShape.
- * Twins ta_shape_l2r_t (host/shape/ta_shape_l2r.h).
- * Table slot: 10-bit idx, TA_SHAPE_MAX=1024 TA_SD_SLOTS=1024.
- */
-typedef struct L2RShape_struct {
-    /* TA_SHAPE_TAG_L2R = 2; Class.enum_value */
-    uint8_t tag;
-    uint8_t dirty;
-    uint16_t w;
-    uint16_t h;
-    /* optional bake; may be NULL */
-    ta_pack66_t *pixels;
-    /* ContentShape idxs; XY rejected */
-    const uint32_t *pack;
-    /* signed int8 per unpacked item */
-    const int8_t *kernings;
-    /* unpacked count (excl terminator) */
-    size_t n_items;
-} L2RShape_struct;
-
+/* L2RShape_struct is defined in ta_shape_dispatch.h. */
 /* L2RShape_update -- 1:1 with Python L2RShape.update.
  * Zero Python runtime. self is a pointer into the static 10-bit
  * idx table (TA_SHAPE_MAX=1024).
@@ -300,31 +268,7 @@ void L2RShape_clear_dirty(void *self)
 #include <stddef.h>
 #include "ta_shape_dispatch.h"
 
-/* ViewportShape_struct -- 1:1 Python ViewportShape.
- * Prefix twins ta_shape_viewport_t (host/shape/ta_viewport.h).
- * IR extras motion/millisperpix map product title scroll on
- * ta_ws_update_ctx (scroll_ms, scroll_step_px, now_ms).
- * Table slot: 10-bit idx, TA_SHAPE_MAX=1024 TA_SD_SLOTS=1024.
- */
-typedef struct ViewportShape_struct {
-    /* TA_SHAPE_TAG_VIEWPORT = 3; Class.enum_value */
-    uint8_t tag;
-    uint8_t dirty;
-    /* window width */
-    uint16_t w;
-    uint16_t h;
-    /* window bake target; table-owned */
-    ta_pack66_t *pixels;
-    /* 10-bit ContentShape idx; TA_SD_REF_BITS */
-    unsigned child_idx;
-    int16_t ox;
-    int16_t oy;
-    /* IR; LEFT2RIGHT = product title ox */
-    uint8_t motion;
-    /* IR; product analog scroll_ms/scroll_step_px */
-    uint32_t millisperpix;
-} ViewportShape_struct;
-
+/* ViewportShape_struct is defined in ta_shape_dispatch.h. */
 /* ViewportShape_update -- 1:1 with Python ViewportShape.update.
  * Zero Python runtime. self is a pointer into the static 10-bit
  * idx table (TA_SHAPE_MAX=1024).
@@ -484,24 +428,7 @@ void ViewportShape_clear_dirty(void *self)
 #include <stddef.h>
 #include "ta_shape_dispatch.h"
 
-/* SwapShape_struct -- 1:1 Python SwapShape.
- * Twins ta_shape_swap_t (host/shape/ta_shape_swap.h).
- * Table slot: 10-bit idx, TA_SHAPE_MAX=1024 TA_SD_SLOTS=1024.
- */
-typedef struct SwapShape_struct {
-    /* TA_SHAPE_TAG_SWAP = 4; Class.enum_value */
-    uint8_t tag;
-    uint8_t dirty;
-    uint16_t w;
-    uint16_t h;
-    /* aliased to active child after bind */
-    ta_pack66_t *pixels;
-    unsigned n;
-    unsigned active;
-    /* ContentShape; XY rejected */
-    unsigned child_idx[8];
-} SwapShape_struct;
-
+/* SwapShape_struct is defined in ta_shape_dispatch.h. */
 /* SwapShape_update -- 1:1 with Python SwapShape.update.
  * Zero Python runtime. self is a pointer into the static 10-bit
  * idx table (TA_SHAPE_MAX=1024).
@@ -640,31 +567,7 @@ void SwapShape_clear_dirty(void *self)
 #include <stddef.h>
 #include "ta_shape_dispatch.h"
 
-/* T2BShape_struct -- 1:1 Python T2BShape.
- * Twins ta_shape_t2b_t (host/shape/ta_shape_t2b.h).
- * Table slot: 10-bit idx, TA_SHAPE_MAX=1024 TA_SD_SLOTS=1024.
- */
-typedef struct T2BShape_struct {
-    /* TA_SHAPE_TAG_T2B = 5; Class.enum_value */
-    uint8_t tag;
-    uint8_t dirty;
-    uint16_t w;
-    uint16_t h;
-    /* bake target; may be NULL */
-    ta_pack66_t *pixels;
-    /* ContentShape idxs; XY rejected */
-    const uint32_t *pack;
-    /* signed vertical gap after item */
-    const int8_t *kernings;
-    size_t n_items;
-    /* TA_T2B_JUSTIFY_* */
-    uint8_t justify;
-    /* 0 = off; circle-edge LEFT/RIGHT */
-    uint16_t radius;
-    int16_t circle_cx;
-    int16_t circle_cy;
-} T2BShape_struct;
-
+/* T2BShape_struct is defined in ta_shape_dispatch.h. */
 /* T2BShape_update -- 1:1 with Python T2BShape.update.
  * Zero Python runtime. self is a pointer into the static 10-bit
  * idx table (TA_SHAPE_MAX=1024).
@@ -796,28 +699,7 @@ void T2BShape_clear_dirty(void *self)
 #include <stddef.h>
 #include "ta_shape_dispatch.h"
 
-/* RecolorShape_struct -- 1:1 Python RecolorShape.
- * Twins ta_shape_recolor_t (host/shape/ta_shape_recolor.h).
- * Table slot: 10-bit idx, TA_SHAPE_MAX=1024 TA_SD_SLOTS=1024.
- */
-typedef struct RecolorShape_struct {
-    /* TA_SHAPE_TAG_RECOLOR = 6; Class.enum_value */
-    uint8_t tag;
-    uint8_t dirty;
-    uint16_t w;
-    uint16_t h;
-    /* bake target; table-owned */
-    ta_pack66_t *pixels;
-    /* 10-bit ContentShape idx; XY rejected */
-    unsigned child_idx;
-    uint8_t from_r6;
-    uint8_t from_g6;
-    uint8_t from_b6;
-    uint8_t to_r6;
-    uint8_t to_g6;
-    uint8_t to_b6;
-} RecolorShape_struct;
-
+/* RecolorShape_struct is defined in ta_shape_dispatch.h. */
 /* RecolorShape_update -- 1:1 with Python RecolorShape.update.
  * Zero Python runtime. self is a pointer into the static 10-bit
  * idx table (TA_SHAPE_MAX=1024).
@@ -950,31 +832,7 @@ void RecolorShape_clear_dirty(void *self)
 #include <stddef.h>
 #include "ta_shape_dispatch.h"
 
-/* XYShape_struct -- 1:1 Python XYShape.
- * Absolute panel place. Only XYShapes reach paint 2b screen.
- * IR tag TA_SHAPE_TAG_XY=7; not TA_SD_TAG_XY=3 (sd table).
- * Cannot nest in L2R/Viewport/T2B/Recolor/Swap.
- * Foreshadow: share_child_pixmap aliases the ContentShape child
- * pixmap (optional stub; not required to paint).
- * Table slot: 10-bit idx, TA_SHAPE_MAX=1024 TA_SD_SLOTS=1024.
- */
-typedef struct XYShape_struct {
-    /* TA_SHAPE_TAG_XY = 7; Class.enum_value */
-    uint8_t tag;
-    uint8_t dirty;
-    /* panel origin */
-    int16_t x;
-    int16_t y;
-    uint16_t w;
-    uint16_t h;
-    /* optional; share stub may alias child */
-    ta_pack66_t *pixels;
-    /* 10-bit ContentShape idx */
-    unsigned child_idx;
-    /* stub: 1 aliases child pixels */
-    uint8_t share_child_pixmap;
-} XYShape_struct;
-
+/* XYShape_struct is defined in ta_shape_dispatch.h. */
 /* XYShape_update -- 1:1 with Python XYShape.update.
  * Zero Python runtime. self is a pointer into the static 10-bit
  * idx table (TA_SHAPE_MAX=1024).
@@ -1128,18 +986,7 @@ void XYShape_clear_dirty(void *self)
 #include <assert.h>
 #include "ta_shape_dispatch.h"
 
-/* Shape_struct -- 1:1 Python Shape (common table-slot header).
- * Twins the first two fields of every ta_shape_*_t.
- * Table: TA_SHAPE_MAX=1024 TA_SD_SLOTS=1024 (10-bit idx).
- * ContentShape and XYShape classes are listed separately for
- * generated switches; only XY reaches
- * paint 2b. See ir_content_reject_xy_tag.
- */
-typedef struct Shape_struct {
-    /* Class.enum_value / TA_SHAPE_TAG_* */
-    uint8_t tag;
-    uint8_t dirty;
-} Shape_struct;
+/* Shape_struct is defined in ta_shape_dispatch.h. */
 
 #ifndef BitMapShape_enum_value
 /* Class.enum_value */
@@ -2153,22 +2000,7 @@ void update_all(uint32_t time_millis);
 void draw_all(void);
 void ir_shape_table_set(void **slots);
 
-/* TitleCompose_struct -- 1:1 Python TitleCompose.
- * App UI (layer 3). Product analog: TITLE nest in ta_draw_glass.
- * Slot idxs are 10-bit (TA_SHAPE_MAX=1024).
- */
-typedef struct TitleCompose_struct {
-    /* TA_GLASS_TITLE_RC_OFF/OUTSIDE/INSIDE */
-    uint8_t nest;
-    /* TA_GLASS_IDX_TITLE_L2R = 905 */
-    unsigned l2r_idx;
-    /* TA_GLASS_IDX_TITLE_VP = 904 */
-    unsigned vp_idx;
-    /* TA_GLASS_IDX_TITLE_RC = 914 */
-    unsigned rc_idx;
-    /* Shape_struct *[TA_SHAPE_MAX] */
-    void **table;
-} TitleCompose_struct;
+/* TitleCompose_struct is defined in ta_shape_dispatch.h. */
 
 /* TitleCompose_update -- 1:1 with Python TitleCompose.update.
  * App layer (not a library tag). self is TitleCompose_struct.
@@ -2181,14 +2013,7 @@ typedef struct TitleCompose_struct {
 #define TitleCompose_NEST_OUTSIDE 1
 #define TitleCompose_NEST_INSIDE 2
 
-typedef struct TitleCompose_child_prefix {
-    uint8_t tag;
-    uint8_t dirty;
-    uint16_t w;
-    uint16_t h;
-    ta_pack66_t *pixels;
-    unsigned child_idx;
-} TitleCompose_child_prefix;
+/* TitleCompose_child_prefix is defined in ta_shape_dispatch.h. */
 
 void TitleCompose_wire(TitleCompose_struct *app);
 
@@ -2265,38 +2090,7 @@ void XYShape_paint_local_dispatch(void *self);
 void XYShape_paint_screen_dispatch(void *self);
 void XYShape_clear_dirty_dispatch(void *self);
 
-/* FollowChrome_struct -- 1:1 Python FollowChrome.
- * App UI (layer 3). Product analog: ta_follow_chrome + TITLE nest.
- * Each slot is an XYShape (paint 2b) over a ContentShape child.
- * Slot idxs are 10-bit (TA_SHAPE_MAX=1024).
- */
-typedef struct FollowChrome_struct {
-    /* TA_GLASS_TITLE_RC_OFF/OUTSIDE/INSIDE */
-    uint8_t nest;
-    /* TA_FOLLOW_N = 10 */
-    uint8_t n;
-    /* TA_GLASS_IDX_TITLE_L2R = 905 */
-    unsigned l2r_idx;
-    /* TA_GLASS_IDX_TITLE_VP = 904 */
-    unsigned vp_idx;
-    /* TA_GLASS_IDX_TITLE_RC = 914 */
-    unsigned rc_idx;
-    /* TA_GLASS_IDX_FOLLOW_XY0 + slot; paint 2b roots */
-    unsigned xy_idx[10];
-    /* TA_GLASS_IDX_* ContentShape children */
-    unsigned content_idx[10];
-    /* panel origin per slot; z-order = index */
-    int16_t x[10];
-    int16_t y[10];
-    uint16_t w[10];
-    uint16_t h[10];
-    /* 1 = hit target (TRANSPORT/VOLUME/NAV/DEBUG) */
-    uint8_t accept_hit[10];
-    /* 1 = TITLE or CLOCK */
-    uint8_t high_z[10];
-    /* Shape_struct *[TA_SHAPE_MAX] */
-    void **table;
-} FollowChrome_struct;
+/* FollowChrome_struct is defined in ta_shape_dispatch.h. */
 
 /* FollowChrome_update -- 1:1 with Python FollowChrome.update.
  * App layer (not a library tag). self is FollowChrome_struct.
@@ -2312,27 +2106,8 @@ typedef struct FollowChrome_struct {
 /* TA_GLASS_TITLE_RC_OUTSIDE */
 #define FollowChrome_NEST_OUTSIDE 1
 
-typedef struct FollowChrome_title_prefix {
-    /* TA_GLASS_TITLE_RC_* */
-    uint8_t nest;
-    unsigned l2r_idx;
-    unsigned vp_idx;
-    unsigned rc_idx;
-    void **table;
-} FollowChrome_title_prefix;
-
-typedef struct FollowChrome_xy_prefix {
-    uint8_t tag;
-    uint8_t dirty;
-    /* panel origin */
-    int16_t x;
-    int16_t y;
-    uint16_t w;
-    uint16_t h;
-    ta_pack66_t *pixels;
-    /* 10-bit ContentShape idx */
-    unsigned child_idx;
-} FollowChrome_xy_prefix;
+/* FollowChrome_title_prefix and FollowChrome_xy_prefix are defined
+ * in ta_shape_dispatch.h. */
 
 void TitleCompose_update(void *self, uint32_t time_millis);
 void TitleCompose_draw(void *self);
