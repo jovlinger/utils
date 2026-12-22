@@ -1,6 +1,6 @@
 #include "ta_ws_ui.h"
 
-#include "ta_draw_phase1.h" /* TA_PHASE1_SCROLL_GAP */
+#define TA_PHASE1_SCROLL_GAP 24
 #include "ta_shape_l2r.h"
 
 #include <string.h>

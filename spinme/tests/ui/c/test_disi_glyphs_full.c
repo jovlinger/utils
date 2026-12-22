@@ -130,8 +130,7 @@ static int glyph_ink(ta_pack66_t gpx) {
  * Returns: int. */
 static int l2r_char_ox(const ta_shape_l2r_t *l2r, int char_index) {
     size_t wi = 0;
-    unsigned tmp[8];
-    int ox = 0;
+        int ox = 0;
     int seen = 0;
     size_t item = 0;
 
@@ -139,23 +138,23 @@ static int l2r_char_ox(const ta_shape_l2r_t *l2r, int char_index) {
         return -1;
     }
     for (;;) {
-        size_t got = ta_shapepack_decode_word(l2r->pack[wi], tmp, 8);
+        size_t got = ta_count_shapepack_word_slots(l2r->pack[wi]);
         size_t i;
 
-        if (got == 0) {
+        if (ta_check_shapepack_word_empty(l2r->pack[wi])) {
             break;
         }
         for (i = 0; i < got; i++) {
             ta_shape_bitmap_t *ch;
             int kern = 0;
 
-            if (tmp[i] == 0) {
+            if (ta_get_shapepack_word_index(l2r->pack[wi], (unsigned)i) == 0) {
                 continue;
             }
             if (seen == char_index) {
                 return ox;
             }
-            ch = ta_shape_table_get(tmp[i]);
+            ch = ta_shape_table_get(ta_get_shapepack_word_index(l2r->pack[wi], (unsigned)i));
             if (ch == NULL || ch->tag != TA_SHAPE_TAG_BITMAP) {
                 return -1;
             }
@@ -179,8 +178,7 @@ static int l2r_char_ox(const ta_shape_l2r_t *l2r, int char_index) {
  * Returns: int. */
 static int t2b_child_oy(const ta_shape_t2b_t *t2b, int item_index) {
     size_t wi = 0;
-    unsigned tmp[8];
-    int oy = 0;
+        int oy = 0;
     int seen = 0;
     size_t item = 0;
 
@@ -188,10 +186,10 @@ static int t2b_child_oy(const ta_shape_t2b_t *t2b, int item_index) {
         return -1;
     }
     for (;;) {
-        size_t got = ta_shapepack_decode_word(t2b->pack[wi], tmp, 8);
+        size_t got = ta_count_shapepack_word_slots(t2b->pack[wi]);
         size_t i;
 
-        if (got == 0) {
+        if (ta_check_shapepack_word_empty(t2b->pack[wi])) {
             break;
         }
         for (i = 0; i < got; i++) {
@@ -199,13 +197,13 @@ static int t2b_child_oy(const ta_shape_t2b_t *t2b, int item_index) {
             int kern = 0;
             int chh;
 
-            if (tmp[i] == 0) {
+            if (ta_get_shapepack_word_index(t2b->pack[wi], (unsigned)i) == 0) {
                 continue;
             }
             if (seen == item_index) {
                 return oy;
             }
-            ch = ta_shape_table_get(tmp[i]);
+            ch = ta_shape_table_get(ta_get_shapepack_word_index(t2b->pack[wi], (unsigned)i));
             if (ch == NULL) {
                 return -1;
             }

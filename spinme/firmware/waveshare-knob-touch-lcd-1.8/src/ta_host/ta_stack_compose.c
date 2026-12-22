@@ -1,1 +1,0 @@
-../../../../host/shape/ta_stack_compose.c

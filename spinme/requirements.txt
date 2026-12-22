@@ -1,0 +1,2 @@
+# Host Python for shape IR. cffi reads the shared struct header.
+cffi>=1.15

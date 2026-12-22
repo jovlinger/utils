@@ -16,10 +16,38 @@ PIO_ENV := waveshare_knob_18_s3
 TASKS_DIR := $(ROOT)/build/tasks
 BUILD_DIR := $(ROOT)/build
 
-.PHONY: binlinks test all-tests test-taskevent uitest
+.PHONY: binlinks test all-tests test-taskevent test-shapes uitest
 .PHONY: build build-nucleus build-tasks
 .PHONY: clean distclean
 .PHONY: usbinstallall usbinstalltasks otainstalltasks
+.PHONY: shapes-c-methods
+
+# Emitted C from Python IR. Regen when emitter sources change.
+SHAPES_GEN := $(ROOT)/shapes/generated/dispatch.gen.c \
+	$(ROOT)/shapes/generated/shape.c \
+	$(ROOT)/shapes/generated/draw.c \
+	$(ROOT)/shapes/generated/generated_draw.h
+SHAPES_GEN_DEPS := \
+	$(ROOT)/shapes/gen_c_methods.py \
+	$(ROOT)/shapes/emitters_c.py \
+	$(ROOT)/shapes/emit_draw_c.py \
+	$(ROOT)/shapes/c_docstrings.py \
+	$(ROOT)/shapes/viewport.py \
+	$(ROOT)/shapes/bitmap.py \
+	$(ROOT)/shapes/l2r.py \
+	$(ROOT)/shapes/shapepack.py \
+	$(ROOT)/shapes/mem.py \
+	$(ROOT)/shapes/recolor.py \
+	$(ROOT)/shapes/swap.py \
+	$(ROOT)/shapes/t2b.py \
+	$(ROOT)/shapes/xy.py \
+	$(ROOT)/shapes/pack66.py \
+	$(ROOT)/shapes/shape.py \
+	$(ROOT)/shapes/lib/ta_shape_dispatch.c \
+	$(ROOT)/shapes/lib/ta_shape_dispatch.h \
+	$(ROOT)/shapes/app/title.py \
+	$(ROOT)/shapes/app/follow.py \
+	$(ROOT)/shapes/app/emitters_c.py
 
 binlinks:
 	mkdir -p $(BINLINKS)
@@ -29,13 +57,26 @@ binlinks:
 uitest:
 	$(MAKE) -C host uitest
 
-# Fast suite: Python TaskEvent SoT + host C tests when present.
-test: test-taskevent
+# Fast suite: Python TaskEvent SoT + shape IR exemplar + host C tests.
+test: test-taskevent test-shapes
 	$(MAKE) -C host test
 
 test-taskevent:
 	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/taskevent/py/test_taskevent.py
 	cd "$(ROOT)" && PYTHONPATH=. ./taskevent/gen_c_header.py --check
+
+shapes-c-methods:
+	$(MAKE) -C "$(ROOT)/shapes" regen
+
+$(SHAPES_GEN): $(SHAPES_GEN_DEPS)
+	$(MAKE) -C "$(ROOT)/shapes" regen
+
+test-shapes: $(SHAPES_GEN)
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_shapes_low_level.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_shapes_classes.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_shapes_dispatch.py
+	cd "$(ROOT)" && PYTHONPATH=. detest --runner=unittest tests/shapes/py/test_shapes_app.py
+	cd "$(ROOT)" && PYTHONPATH=. python3 ./shapes/gen_c_methods.py --check
 
 all-tests: test
 

@@ -170,13 +170,15 @@ ta_uilayout_t ta_uilo_set_dirty(ta_uilayout_t w, int dirty) {
     return w & ~(1u << TA_UILO_DIRTY_SHIFT);
 }
 
-static ta_shape_bitmap_t *g_shapes[TA_SHAPE_MAX];
+/* The product table and the generated shape table are one table.
+ * shape_table_set, shape_table_get, and shape_table_clear own the storage. */
+#include "ta_shape_dispatch.h"
 
 /* ta_shape_table_reset -- Ta shape table reset.
  * Arguments: none.
  * Returns: nothing. */
 void ta_shape_table_reset(void) {
-    memset(g_shapes, 0, sizeof(g_shapes));
+    shape_table_clear();
 }
 
 /* ta_shape_table_set -- Ta shape table set.
@@ -188,7 +190,7 @@ int ta_shape_table_set(unsigned idx, ta_shape_bitmap_t *shape) {
     if (idx >= TA_SHAPE_MAX) {
         return -1;
     }
-    g_shapes[idx] = shape;
+    shape_table_set(idx, (Shape *)(void *)shape);
     return 0;
 }
 
@@ -200,5 +202,5 @@ ta_shape_bitmap_t *ta_shape_table_get(unsigned idx) {
     if (idx >= TA_SHAPE_MAX) {
         return NULL;
     }
-    return g_shapes[idx];
+    return (ta_shape_bitmap_t *)shape_table_get(idx);
 }

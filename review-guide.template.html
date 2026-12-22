@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review guide -- spinme shape hierarchy</title>
+
+  <style>
+    :root { --fg:#1a1a1a; --muted:#555; --border:#ccc; --bg:#fafafa; --code-bg:#f0f0f0; }
+    body { font-family: Georgia, "Times New Roman", serif; line-height:1.45; color:var(--fg);
+      background:var(--bg); max-width:52rem; margin:1.5rem auto; padding:0 1rem 3rem; }
+    h1,h2,h3,h4 { font-family: Helvetica, Arial, sans-serif; line-height:1.2; }
+    h1 { font-size:1.6rem; }
+    h2 { font-size:1.25rem; margin-top:2rem; border-bottom:1px solid var(--border); padding-bottom:0.25rem; }
+    h3 { font-size:1.05rem; margin-top:1.25rem; }
+    .meta { color:var(--muted); font-size:0.95rem; }
+    .howto { border:1px solid var(--border); padding:0.75rem 1rem; margin:1rem 0 1.5rem; background:#fff; }
+    ol.fc-index > li { margin:0.35rem 0; }
+    a { color:#0645ad; } a:visited { color:#6b4ea3; }
+    code, .path { font-family: Menlo, Consolas, monospace; font-size:0.9em;
+      background:var(--code-bg); padding:0.05em 0.25em; }
+    .tier-must { border-left:4px solid #b00020; padding-left:0.75rem; }
+    .tier-skim { border-left:4px solid #c47d00; padding-left:0.75rem; }
+    .tier-skip { border-left:4px solid #888; padding-left:0.75rem; }
+    nav.toc ul { padding-left:1.25rem; }
+    pre.flow { background:#fff; border:1px solid var(--border); padding:0.75rem 1rem;
+      overflow-x:auto; font-family: Menlo, Consolas, monospace; font-size:0.82rem; }
+    table { border-collapse:collapse; width:100%; background:#fff; font-size:0.9rem; }
+    th, td { border:1px solid var(--border); padding:0.35rem 0.5rem; text-align:left; vertical-align:top; }
+    ul.files { padding-left:1.2rem; }
+    ul.files li { margin:0.35rem 0; }
+  </style>
+
+</head>
+<body>
+  <h1>Review guide -- spinme shape hierarchy</h1>
+  <p class="meta">
+    Branch: <code>7a76d309-spinme-python-sot-shape</code> into <code>dev</code>.
+    PR: <a href="https://github.com/jovlinger/utils/pull/16" target="code">pr:16</a>.
+    Head: <code>sha:0da4402</code>.
+    Todo: <code>todo:7a76d309</code>.
+    Template citations use the constant form <code>code:REPO_PATH:START-END</code>.
+  </p>
+
+  <div class="howto">
+    <strong>How to read.</strong> Keep this page in one window. The first code
+    link opens a second window; put it beside this one. All code links reuse
+    <code>target=&quot;code&quot;</code>. Section links stay here.
+    Code links to files changed in
+    <a href="https://github.com/jovlinger/utils/pull/16/changes" target="code">pr:16</a>
+    open that PR's Changes view. A blob link means the file is context outside
+    the PR files list.
+    This guide covers the shape hierarchy. Reading order: high-level overview
+    of the hierarchy, then the review-comment answers about shapes, then the
+    low-level storage of shapes, then the shape classes and their Python/C
+    twin, then the hand-written C for the same shape kinds. The file catalog
+    at the end lists the files that belong to the shape hierarchy.
+  </div>
+
+  <nav class="toc" aria-label="Contents">
+    <h2>Contents</h2>
+    <ul>
+      <li><a href="#overview">1. High-level overview of the shape hierarchy</a></li>
+      <li><a href="#functional-changes">2. Functional changes</a></li>
+      <li><a href="#operational">3. Operational requirements</a></li>
+      <li><a href="#review-comments">4. Answers to the review comments</a></li>
+      <li><a href="#fc-1">FC 1 -- Low-level storage: pixels, shape table, packed lists</a></li>
+      <li><a href="#fc-2">FC 2 -- Shape classes and the Python/C twin</a></li>
+      <li><a href="#fc-3">FC 3 -- Hand-written C for the shape kinds</a></li>
+      <li><a href="#catalog">File catalog: shape hierarchy</a></li>
+    </ul>
+  </nav>
+
+  <h2 id="overview">1. High-level overview of the shape hierarchy</h2>
+  <p>
+    The UI is made of shapes. A shape is a small struct stored in a table of
+    1024 entries and named by a 10-bit index. Index 0 is empty.
+    Lists of child shapes are stored as packed 32-bit words.
+  </p>
+  <p>
+    The class hierarchy separates content shapes from shapes that have a panel position:
+  </p>
+  <pre class="flow">Shape
+  ContentShape                  tags 1..6; bakes into a local pixmap
+    BitMapShape                 tag 1: stores pixels
+    L2RShape                    tag 2: arranges child shapes left to right
+    ViewportShape               tag 3: shows a window onto a child, used for title scrolling
+    SwapShape                   tag 4: shows one of several children
+    T2BShape                    tag 5: arranges child shapes top to bottom
+    RecolorShape                tag 6: changes one color in its child
+  XYShapeBase
+    XYShape                     tag 7: stores x and y, and contains one ContentShape</pre>
+  <p>
+    <code>XYShape</code> is a subclass of <code>XYShapeBase</code> and is not a
+    subclass of <code>ContentShape</code>. An L2RShape can contain ContentShape
+    children and rejects an XYShape child. XYShape is the only shape kind
+    that is written to the screen in the target paint order.
+  </p>
+  <p>
+    This branch adds a Python description of those shapes. Each Python shape
+    class has the same fields as its C struct, and the fields come from one
+    header, <a href="code:spinme/shapes/lib/ta_shape_dispatch.h:250-534" target="code">ta_shape_dispatch.h</a>.
+    Methods named <code>update_c</code> and <code>draw_c</code> emit the C
+    functions into <a href="code:spinme/shapes/generated/dispatch.gen.c:1-40" target="code">dispatch.gen.c</a>.
+    The device runs that C and runs no Python.
+  </p>
+  <p>
+    The same build writes <a href="code:spinme/shapes/generated/shape.c:1-642" target="code">shape.c</a>, <a href="code:spinme/shapes/generated/draw.c:1-360" target="code">draw.c</a>, and <a href="code:spinme/shapes/generated/generated_draw.h:1-40" target="code">generated_draw.h</a> from <a href="code:spinme/shapes/emit_draw_c.py:1-965" target="code">emit_draw_c.py</a>, through <code>gen_c_methods.py</code>. <code>shape.c</code> bakes the local pixmap of each content shape. <code>draw.c</code> writes the XYShape roots to the screen through <code>draw_roots</code> and <code>draw_xy</code>. These generated files are stored in version control. Product paint in <code>ta_glass_paint</code> calls <code>draw_roots</code>.
+  </p>
+  <p>
+    Paint order: update changes shape fields and marks dirty; <code>is_dirty</code>
+    reports whether redraw is needed; phase 2a bakes dirty local pixmaps and
+    leaves dirty set; phase 2b writes XYShape roots to the screen;
+    <code>clear_dirty</code> then sets dirty to 0.
+  </p>
+  <p>
+    <strong id="file-count">Why the PR lists 50 files.</strong> GitHub counts 37 added
+    and 13 modified files against <code>dev</code>. The move of existing tests
+    into <span class="path">spinme/tests/&lt;subject&gt;/{py,c}/</span> and the
+    docstring updates that list each C function's arguments and return value
+    are committed on <code>dev</code> at <code>sha:3e85ec5</code>, and that
+    branch is merged into this PR. Because <code>dev</code> is the base of
+    pr:16, those renames and docstring updates are outside this Changes view.
+    This guide describes the files of the shape hierarchy.
+  </p>
+
+  <h2 id="functional-changes">2. Functional changes</h2>
+  <ol class="fc-index">
+    <li><a href="#fc-1">Low-level storage: pixels, shape table, packed lists</a></li>
+    <li><a href="#fc-2">Shape classes and the Python/C twin</a></li>
+    <li><a href="#fc-3">Hand-written C for the shape kinds</a></li>
+  </ol>
+
+  <h2 id="operational">3. Operational requirements</h2>
+  <ul>
+    <li>From <span class="path">spinme/</span>, <code>make test</code> runs the Python shape tests,
+      the generated-C check, and the host C tests.
+      <code>detest</code> must be on <code>PATH</code>, from the sibling
+      <span class="path">bin/binlinks</span>.</li>
+    <li>Regenerate generated shape C with <code>make -C spinme/shapes regen</code>,
+      or force it with <code>make -C spinme/shapes -B regen</code>.
+      Check it with <code>PYTHONPATH=. python3 ./shapes/gen_c_methods.py --check</code>.
+      Do not hand-edit <span class="path">spinme/shapes/generated/dispatch.gen.c</span>,
+      <span class="path">spinme/shapes/generated/shape.c</span>,
+      <span class="path">spinme/shapes/generated/draw.c</span>, or
+      <span class="path">spinme/shapes/generated/generated_draw.h</span>.</li>
+    <li><a href="code:spinme/shapes/Makefile:1-39" target="code">spinme/shapes/Makefile</a> sets
+      <code>GEN</code> to <span class="path">generated/dispatch.gen.c</span>,
+      <span class="path">generated/shape.c</span>,
+      <span class="path">generated/draw.c</span>, and
+      <span class="path">generated/generated_draw.h</span>.
+      The rule <code>$(GEN): $(GEN_DEPS)</code> runs
+      <code>PYTHONPATH=. $(PYTHON) ./shapes/gen_c_methods.py</code> from <span class="path">spinme/</span>.
+      <code>GEN_DEPS</code> includes <span class="path">gen_c_methods.py</span>,
+      <span class="path">emitters_c.py</span>, <span class="path">emit_draw_c.py</span>,
+      <span class="path">c_docstrings.py</span>, and the Python shape sources.
+      Make uses the modification times of those inputs: it reruns the generator when an input is newer than a generated file.
+      <a href="code:spinme/Makefile:1-129" target="code">spinme/Makefile</a> lists the same four generated files in <code>SHAPES_GEN</code>,
+      with <span class="path">spinme/shapes/emit_draw_c.py</span> among <code>SHAPES_GEN_DEPS</code>,
+      and depends on them for <code>test-shapes</code>.
+      <code>gen_c_methods.py</code> writes each of the four files from its emitters, and <code>--check</code> compares all four.</li>
+    <li>On the device, the shape table is allocated once from PSRAM with
+      <code>heap_caps_calloc(..., MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)</code>.
+      See <a href="#psram">PSRAM shape table</a> for why this is a heap allocation
+      with the lifetime of the program.</li>
+    <li>Review guide files:
+      <a href="code:review-guide.template.html:1-20" target="code">review-guide.template.html</a>,
+      <a href="code:review-guide.html:1-20" target="code">review-guide.html</a>, and
+      <a href="code:spinme/review-guide-python-c.html:1-20" target="code">spinme/review-guide-python-c.html</a>.</li>
+  </ul>
+
+  <h2 id="review-comments">4. Answers to the review comments</h2>
+  <p>Each inline reply on pr:16 points to one of these sections.</p>
+  <table>
+    <tr><th>Comment</th><th>Request</th><th>Where the answer is</th></tr>
+    <tr><td>4991882336</td><td>Explain what registering does, in terms of shapes.</td><td><a href="#registration">Registration</a></td></tr>
+    <tr><td>4994556067, 4995327154</td><td>One struct definition, included by C and read by Python.</td><td><a href="#shared-struct">One struct definition</a></td></tr>
+    <tr><td>4994581810, 4995355987</td><td>Why Shape differs from its subclasses; what "hold" means.</td><td><a href="#registration">Registration</a></td></tr>
+    <tr><td>4995351054</td><td>Registration should check the subtype and upsert into a global list; infinite loop?</td><td><a href="#registration">Registration</a></td></tr>
+    <tr><td>4995361829</td><td>One global registry; _slots becomes shapes.</td><td><a href="#registration">Registration</a></td></tr>
+    <tr><td>4995364392</td><td>Separate walk_for_dirty method; number of files.</td><td><a href="#registration">Registration</a>, <a href="#file-count">file count</a></td></tr>
+    <tr><td>4995184261, 4995365207, 4995366171</td><td>Get/set, module-level functions, no wrappers, C names match Python.</td><td><a href="#names">Names and wrappers</a></td></tr>
+    <tr><td>4995205029</td><td>Dispatch call count for update, draw, and dirty.</td><td><a href="#names">Names and wrappers</a></td></tr>
+    <tr><td>4996130075, 4996132979</td><td>Shape pointers use Shape *, including returned pointers.</td><td><a href="#names">Names and wrappers</a></td></tr>
+    <tr><td>4996146504</td><td>Allocate the shape table in PSRAM.</td><td><a href="#psram">PSRAM shape table</a></td></tr>
+    <tr><td>4996150459</td><td>Remove old names and update tests.</td><td><a href="#names">Names and wrappers</a></td></tr>
+    <tr><td>4996252301</td><td>C function names and docstrings.</td><td><a href="#docstrings">C function names and docstrings</a></td></tr>
+    <tr><td>4996319252</td><td>Keep shape lists packed; index get/set; foldL.</td><td><a href="#packed">Packed shape lists and foldL</a></td></tr>
+  </table>
+  <h3 id="shared-struct">One struct definition shared by C and Python</h3>
+  <p>
+    The follow-up on the cffi comment asks to load the file that defines the
+    struct snippet, include that file in the C sources, and interpret the same
+    file in Python. That file is
+    <a href="code:spinme/shapes/lib/ta_shape_dispatch.h:250-534" target="code">spinme/shapes/lib/ta_shape_dispatch.h</a>.
+    Generated C includes it. Python reads it with
+    <a href="code:spinme/shapes/shape.py:84-222" target="code">struct_snippet, struct_fields, and shared_struct</a>.
+    The decorator <code>@shared_struct()</code> gives each Python shape class
+    the fields named in its typedef, in the order of the typedef.
+    <a href="code:spinme/shapes/bitmap.py:27-64" target="code">BitMapShape</a> uses that decorator.
+    cffi is not used: the Python parser reads the C declarations directly, and
+    the device compiles the header without Python.
+  </p>
+
+  <h3 id="registration">Registration, one global list, and the loop question</h3>
+  <p>
+    Registration is now the requested operation: check that the class is a
+    subclass of <code>Shape</code>, then upsert it into one global list.
+    <a href="code:spinme/shapes/shape.py:292-315" target="code">register_shape_class</a>
+    rejects a class that is not a subclass of <code>Shape</code>. If a class
+    with the same identity or name is already in <code>shape_classes</code>,
+    that entry is replaced; otherwise the class is appended.
+    <a href="code:spinme/shapes/shape.py:317-334" target="code">registered_shape_classes</a>
+    returns classes from that one list. Its optional <code>base</code>
+    argument selects the classes that are subclasses of <code>ContentShape</code>
+    or of <code>XYShapeBase</code>. The C generator uses those classes to emit
+    one <code>case</code> per shape class.
+  </p>
+  <p>
+    The earlier code forwarded from <code>Shape.register</code> to
+    <code>ContentShape.register</code>. That call did not loop forever because
+    the forwarding branch ran only when the receiving class was <code>Shape</code>.
+    Inside the call to <code>ContentShape.register</code>, the receiving class
+    was <code>ContentShape</code>, so the branch was skipped and the class was
+    appended. The forwarding and the separate per-class lists are gone.
+  </p>
+  <p>
+    The word "hold" was ambiguous. Where the earlier text said a class holds a
+    list, it meant that the list was stored on that class. Where it described
+    children, the accurate wording is that a composite shape can contain child
+    shapes. The module comment now says that
+    <a href="code:spinme/shapes/shape.py:28-41" target="code">shape_classes contains shape classes</a>,
+    and that lists of shape objects are shapepacks.
+    <code>XYShape</code> is a subclass of <code>XYShapeBase</code> and is not a
+    subclass of <code>ContentShape</code>. An L2RShape can contain ContentShape
+    children and rejects an XYShape child.
+  </p>
+  <p>
+    The shape table is one module-level list named <code>shapes</code> in Python,
+    and the C table pointer is named <code>shapes</code>.
+    The separate method <code>walk_for_dirty</code> only returned the result of
+    <code>walk_registered</code>. It was removed. Dirty generation reads
+    <code>registered_shape_classes</code> directly.
+  </p>
+
+  <h3 id="names">Names, wrappers, and Shape pointers</h3>
+  <p>
+    The table functions are module-level and use get and set:
+    <a href="code:spinme/shapes/shape.py:267-289" target="code">shape_table_set, shape_table_get, shape_table_clear</a>
+    in Python, and
+    <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:51-94" target="code">shape_table_set, shape_table_get, shape_table_clear</a>
+    in C. The C names match the Python names.
+    The older wrappers <code>Shape.bind_slot</code>, <code>Shape.slot_at</code>,
+    <code>Shape.clear_slots</code>, <code>ir_shape_table_bind</code>,
+    <code>ir_shape_at</code>, <code>ta_shape_update</code>,
+    <code>ta_shape_draw</code>, and <code>ta_shape_dirty</code> were removed,
+    and tests call the current names.
+  </p>
+  <p>
+    Shape arguments and returned shapes use the union type
+    <a href="code:spinme/shapes/lib/ta_shape_dispatch.h:519-532" target="code">union Shape</a>.
+    <code>shape_table_set</code> takes <code>Shape *shape</code>, and
+    <code>shape_table_get</code> returns <code>Shape *</code>.
+    <code>void *</code> remains only as the accumulator type of fold callbacks,
+    which the packed-list comment allows: "I normally hate void* as a type, but
+    will be acc type."
+  </p>
+  <p>
+    The module-level functions are
+    <a href="code:spinme/shapes/shape.py:583-629" target="code">update_all, draw_all, and is_dirty</a>.
+    <code>update_all(time_millis)</code> and <code>draw_all()</code> take no
+    shape argument and call update or draw once on each shape stored in the
+    table. <code>is_dirty(shape)</code> takes one shape and returns 1 when that
+    shape, or a child it contains, is dirty. It does not change the dirty field.
+    <code>clear_dirty</code> marks a shape clean by setting <code>dirty</code> to 0
+    after paint.
+  </p>
+  <p>
+    The call-count test uses the text fields "1,2,3" and "a,b,c":
+    <a href="code:spinme/tests/shapes/py/test_shapes_dispatch.py:460-597" target="code">DispatchCallCountTests</a>.
+    Update and draw run once per text field. For dirty, a parent L2RShape used
+    to call the dirty query of each glyph that the table pass had already
+    queried. <a href="code:spinme/shapes/shape.py:632-646" target="code">child_any_dirty</a>
+    reads a leaf child's <code>dirty</code> field directly, and the generated C
+    fold does the same for a BitMapShape child:
+    <a href="code:spinme/shapes/generated/dispatch.gen.c:2085-2102" target="code">ir_fold_check_dirty</a>.
+    A leaf has no children, so its dirty field is the complete answer.
+    The dirty call-count test passes.
+  </p>
+
+  <h3 id="psram">PSRAM shape table</h3>
+  <p>
+    The review asks to allocate the table statically in PSRAM and let the cache
+    map it into SRAM, either in the table code or in application init.
+    On the device,
+    <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:19-49" target="code">shape_table_storage</a>
+    allocates the 1024 pointers once with
+    <code>heap_caps_calloc(IR_SLOT_MAX, sizeof(Shape *), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)</code>.
+    The allocation stays alive for the life of the program, and the ESP32-S3
+    cache maps PSRAM into the address space the CPU reads.
+    This is allocation from the PSRAM heap. It is not storage placed by the
+    linker.
+  </p>
+  <p>
+    Linker placement was not available with this Arduino SDK. The attribute
+    <code>EXT_RAM_ATTR</code> places data in <code>.ext_ram.bss</code> only when
+    <code>CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY</code> is enabled; otherwise
+    the attribute is empty. The ESP32-S3 <code>qio_opi</code> linker script places
+    <code>.ext_ram.bss</code> inside the internal DRAM section <code>.dram0.bss</code>.
+    A static array marked with that attribute would therefore stay in internal
+    RAM on this build. The PSRAM heap allocation puts the table in PSRAM.
+    On the host, the table is the static array <code>shapes_storage</code>.
+  </p>
+
+  <h3 id="packed">Packed shape lists and foldL</h3>
+  <p>
+    A list of shape indexes stays packed in 32-bit words. The top 2 bits choose
+    the layout: tag 3 stores three 10-bit indexes, tag 2 stores four 7-bit
+    indexes, tag 1 stores five 6-bit indexes, and tag 0 stores six 5-bit indexes.
+    The list ends in the word whose last index is 0.
+    <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:146-169" target="code">ir_decode_pointerpacking</a>
+    reads that layout. It was previously named <code>ir_pack_layout</code>.
+  </p>
+  <p>
+    Indexed access is
+    <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:223-260" target="code">shapepack_get</a>
+    and <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:280-361" target="code">shapepack_set</a>.
+    A lookup walks the packed words from the start, so it costs O(n), and
+    repeated indexed lookups cost O(n^2). <code>shapepack_set</code> changes the
+    bits in place when the new index fits the width of its word. Otherwise it
+    rewrites the whole list with 10-bit indexes. One actor owns the list during
+    that rewrite.
+    Iteration uses
+    <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:187-221" target="code">shapepack_foldl</a>,
+    which takes the packed list, a callback <code>fun(acc, Shape *)</code>, and
+    the initial accumulator, and returns the final accumulator. It calls the
+    callback once for each nonzero index and does not build an unpacked array.
+    Python has the same operations in <a href="code:spinme/shapes/shapepack.py:1-284" target="code">shapepack.py</a>.
+  </p>
+  <p>
+    XYShape roots are visited by
+    <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:492-518" target="code">ir_fold_xy_roots</a>
+    and Python <a href="code:spinme/shapes/mem.py:107-116" target="code">fold_xy_roots</a>.
+    The trace starts at static roots, table indexes 1..63. Static root 63 stores
+    FollowChrome's XYShape indexes 920..929 as a shapepack.
+    FollowChrome paint folds over those roots three times, for local bake,
+    screen write, and clearing dirty:
+    <a href="code:spinme/shapes/generated/dispatch.gen.c:2522-2542" target="code">FollowChrome_paint</a>
+    and <a href="code:spinme/shapes/app/follow.py:459-517" target="code">FollowChrome.fold_xy and paint</a>.
+    Product paint, <code>ta_glass_paint</code> in <a href="code:spinme/host/shape/ta_draw_glass.c:1-1380" target="code">ta_draw_glass.c</a>, publishes the follow slots as XYShape roots in the packed list on static root 63
+    and calls <code>draw_roots</code> in <a href="code:spinme/shapes/generated/draw.c:1-360" target="code">generated/draw.c</a>.
+    <code>draw_roots</code> visits those XYShape roots and writes the dirty ones to the screen.
+  </p>
+  <p>
+    The Python helper <a href="code:spinme/shapes/xy.py:132-153" target="code">xy.paint</a>
+    still takes <code>roots: Sequence[XYShape]</code>, a sequence of XYShape
+    objects supplied by its caller, and loops over that sequence three times.
+    Its caller in the dispatch test passes the one-element tuple
+    <code>(xy,)</code>. This helper does not read a shapepack and does not
+    build a global unpacked list. FollowChrome paint and generated <code>draw_roots</code>,
+    which visit the stored XYShape roots, use the packed folds described above.
+  </p>
+  <p>
+    L2RShape and T2BShape store <code>n_items</code>, described in
+    <a href="code:spinme/shapes/lib/ta_shape_dispatch.h:294-308" target="code">L2RShape_struct</a>
+    as the item count excluding the terminator. That field is a count.
+    The child indexes themselves remain in the packed words at <code>pack</code>.
+  </p>
+
+  <h3 id="docstrings">C function names and docstrings</h3>
+  <p>
+    The review asks that C functions use verb_noun or noun_verb names unless the
+    name is clear, and that every C function have a docstring with a one-line
+    summary, its arguments marked in, out, or inout, and its return value.
+    The decoder named in the comment is now <code>ir_decode_pointerpacking</code>.
+    Existing public names that begin with a module prefix keep those names,
+    because callers, tests, and the firmware symlinks use them. Their action is
+    the verb after the prefix.
+  </p>
+  <p>
+    C functions and declarations carry a comment that names the function, gives
+    a summary, lists each argument with in, out, or inout, and states the return
+    value. Generated C receives these comments from
+    <a href="code:spinme/shapes/c_docstrings.py:1-30" target="code">c_docstrings.py</a>,
+    which the emitters and <a href="code:spinme/shapes/gen_c_methods.py:1-40" target="code">gen_c_methods.py</a>
+    apply, so <code>gen_c_methods.py --check</code> stays bit-identical.
+    Many generated summaries repeat the words of the function name. The argument list and return
+    value are present. A summary that describes behavior beyond the name is
+    present where the function already had a descriptive comment.
+  </p>
+
+  <h2 id="fc-1">5. FC 1 -- Low-level storage: pixels, shape table, packed lists</h2>
+  <h3>Intent</h3>
+  <p>Start here for memory layout. A pixel is one pack66 word. Shapes live in a table of 1024 entries. References between shapes are 10-bit indexes, and lists of those indexes are packed into words. XYShape roots are found by tracing from static roots below index 64.</p>
+  <h3>Affected files</h3>
+  <ol>
+    <li><strong><a href="code:spinme/shapes/pack66.py:1-111" target="code">spinme/shapes/pack66.py</a></strong>. Python definition of the pack66 pixel word, R6 | G6&lt;&lt;8 | B6&lt;&lt;16 | A2&lt;&lt;24, with packing, unpacking, and alpha conversion. The module comment gives the layout and the C twin of each function.</li><li><strong><a href="code:spinme/host/shape/ta_uilayout.h:1-155" target="code">spinme/host/shape/ta_uilayout.h</a></strong>. C definition of ta_pack66_t, alpha weights, the UILayout display-list word, and the bitmap shape used by product drawing.</li><li><strong><a href="code:spinme/host/shape/ta_uilayout.c:1-204" target="code">spinme/host/shape/ta_uilayout.c</a></strong>. Implementation of pack66 channel helpers and UILayout word packing.</li><li><strong><a href="code:spinme/shapes/shape.py:1-687" target="code">spinme/shapes/shape.py</a></strong>. Python shape base, the module-level shape table named shapes, the global list of shape classes, update_all, draw_all, is_dirty, and the parser that reads struct definitions from the shared header.</li><li><strong><a href="code:spinme/shapes/lib/ta_shape_dispatch.h:1-534" target="code">spinme/shapes/lib/ta_shape_dispatch.h</a></strong>. The single definition of every shape struct, the union Shape, and declarations for the table, packed lists, and dispatch.</li><li><strong><a href="code:spinme/shapes/lib/ta_shape_dispatch.c:1-518" target="code">spinme/shapes/lib/ta_shape_dispatch.c</a></strong>. C shape table, PSRAM allocation on the device, packed-list get, set, and foldL, and the trace that folds over XYShape roots.</li><li><strong><a href="code:spinme/shapes/shapepack.py:1-284" target="code">spinme/shapes/shapepack.py</a></strong>. Python packed shape lists: encoding, end rule, index get and set, and foldL.</li><li><strong><a href="code:spinme/shapes/mem.py:1-169" target="code">spinme/shapes/mem.py</a></strong>. Static roots and fold_xy_roots, the recursive trace from indexes 1..63 to the XYShape roots.</li><li><strong><a href="code:spinme/host/shape/ta_shape_l2r.h:1-87" target="code">spinme/host/shape/ta_shape_l2r.h</a></strong>. Product L2R shape and the shapepack word layout used by hand-written drawing.</li><li><strong><a href="code:spinme/host/shape/ta_shape_l2r.c:1-231" target="code">spinme/host/shape/ta_shape_l2r.c</a></strong>. Product shapepack encoding and L2R layout.</li><li><strong><a href="code:spinme/host/shape/ta_shape_draw.h:1-296" target="code">spinme/host/shape/ta_shape_draw.h</a></strong>. Older tagged-union shape table and the XY run-length drawing helpers used by mechanism tests.</li><li><strong><a href="code:spinme/host/shape/ta_shape_draw.c:1-983" target="code">spinme/host/shape/ta_shape_draw.c</a></strong>. Implementation of that table, blending, and run-length drawing. Its comment notes that 1024 slots are too large for ESP32 DRAM BSS, so the table uses the heap.</li>
+  </ol>
+  <div class="tier-must"><h3>Must review</h3><p>Read the packed-word layout in <a href="code:spinme/shapes/shapepack.py:1-36" target="code">shapepack.py (L1-L36)</a>, the fold in <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:187-221" target="code">shapepack_foldl</a>, and the PSRAM allocation in <a href="code:spinme/shapes/lib/ta_shape_dispatch.c:19-49" target="code">shape_table_storage</a>. The union that gives every shape pointer the type <code>Shape *</code> is <a href="code:spinme/shapes/lib/ta_shape_dispatch.h:519-532" target="code">union Shape</a>.</p>
+<p>pack66 alpha: word 0 is transparent. Alpha values 1, 2, and 3 blend at 25%, 50%, and 100%. Blending keeps the source alpha when the destination is transparent, so soft glyph edges do not become dark fringes over album art.</p>
+<p><strong>pack66 bit layout.</strong> <a href="code:spinme/shapes/pack66.py:1-111" target="code">pack66.py</a> defines one pixel as one 32-bit word.</p>
+<pre class="flow">bits  0..5   R6   red,   0..63
+bits  6..7   unused, written as 0
+bits  8..13  G6   green, 0..63
+bits 14..15  unused, written as 0
+bits 16..21  B6   blue,  0..63
+bits 22..23  unused, written as 0
+bits 24..25  A2   alpha, 0..3
+bits 26..31  unused, written as 0
+
+packed word = (r6 &amp; 0x3F) | ((g6 &amp; 0x3F) &lt;&lt; 8) | ((b6 &amp; 0x3F) &lt;&lt; 16) | ((a2 &amp; 3) &lt;&lt; 24)
+
+word == 0 (R6=G6=B6=0 and a2=0)   transparent hole: drawing skips this pixel
+a2 == 0 and RGB nonzero            clamped additive: source color is added
+                                   to the destination color, each channel
+                                   limited to 63
+a2 == 1                            25% source-over
+a2 == 2                            50% source-over
+a2 == 3                            100% source-over, opaque
+
+pack66_a2_weight(a2): a2 0, 1, 2, 3 -&gt; weight 0, 1, 2, 4
+pack66_a2_from_weight(w4): weight 0, 1, 2 -&gt; a2 0, 1, 2; weight 3 or more -&gt; a2 3
+pack66_a2_from_u8(alpha8):
+  0..31 -&gt; a2 0; 32..95 -&gt; a2 1; 96..191 -&gt; a2 2; 192..255 -&gt; a2 3</pre>
+<p>Each color channel starts at the low bit of its own byte. Alpha sits at bits 24 and 25, so <code>TA_PACK66_A2_SHIFT</code> is 24. The masks stop a value wider than its field from spilling into the next field. <code>unpack66</code> reads a2 from bits 24..25. If a2 is 0, it returns <code>(0, 0, 0, 0)</code>, including for a clamped additive word with nonzero color. Otherwise it returns red, green, blue, and a2. C <code>ta_unpack66</code> in <a href="code:spinme/host/shape/ta_uilayout.c:60-95" target="code">ta_uilayout.c</a> writes the same four values through output pointers. Python and C pairs: <code>pack66_a2_weight</code> / <code>ta_pack66_a2_weight</code>, <code>pack66_a2_from_weight</code> / <code>ta_pack66_a2_from_weight</code>, <code>pack66_a2_from_u8</code> / <code>ta_pack66_a2_from_u8</code>, <code>pack66_rgba</code> / <code>ta_pack66_rgba</code>, and <code>unpack66</code> / <code>ta_unpack66</code>. A BitMapShape stores <code>w * h</code> of these words in <code>pixels</code>.</p></div>
+  <div class="tier-skim"><h3>Should skim</h3><p>Product L2R packing in ta_shape_l2r.c and the older drawing table in ta_shape_draw.c use the same index widths.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>None for this section.</p></div>
+  <h3>Tests</h3>
+  <p><a href="code:spinme/tests/shapes/py/test_shapes_low_level.py:1-387" target="code">test_shapes_low_level.py</a> covers pack66, shapepack get/set/foldL, and the XY root trace. <a href="code:spinme/tests/shapes/c/test_shape_l2r.c:1-82" target="code">test_shape_l2r.c</a> and <a href="code:spinme/tests/shapes/c/test_uilayout.c:1-84" target="code">test_uilayout.c</a> cover the product C packing.</p>
+
+  <h2 id="fc-2">6. FC 2 -- Shape classes and the Python/C twin</h2>
+  <h3>Intent</h3>
+  <p>Each shape class has a Python definition and a C struct with the same fields. Content shapes bake local pixmaps. XYShape places content on the panel. Generated switches select the function for a shape by its tag.</p>
+  <h3>Affected files</h3>
+  <ol>
+    <li><strong><a href="code:spinme/shapes/bitmap.py:1-64" target="code">spinme/shapes/bitmap.py</a></strong>. BitMapShape, tag 1: tag, dirty, width, height, and pixels. Fields come from the shared header.</li><li><strong><a href="code:spinme/shapes/glyph_bin.py:1-192" target="code">spinme/shapes/glyph_bin.py</a></strong>. Glyph bitmaps for ASCII 32..126 at table indexes 1..95, and the map from character to index.</li><li><strong><a href="code:spinme/shapes/l2r.py:1-184" target="code">spinme/shapes/l2r.py</a></strong>. L2RShape, tag 2: children left to right, stored as a shapepack.</li><li><strong><a href="code:spinme/shapes/viewport.py:1-146" target="code">spinme/shapes/viewport.py</a></strong>. ViewportShape, tag 3: a window onto one child, with offsets used for title scrolling.</li><li><strong><a href="code:spinme/shapes/swap.py:1-194" target="code">spinme/shapes/swap.py</a></strong>. SwapShape, tag 4: up to eight children, showing the one selected by active.</li><li><strong><a href="code:spinme/shapes/t2b.py:1-223" target="code">spinme/shapes/t2b.py</a></strong>. T2BShape, tag 5: children top to bottom, with justification on the round panel.</li><li><strong><a href="code:spinme/shapes/recolor.py:1-164" target="code">spinme/shapes/recolor.py</a></strong>. RecolorShape, tag 6: replaces one RGB color in its child and keeps alpha.</li><li><strong><a href="code:spinme/shapes/xy.py:1-160" target="code">spinme/shapes/xy.py</a></strong>. XYShape, tag 7: panel position and one content child. Defines the paint sequence of local bake, screen write, and clear.</li><li><strong><a href="code:spinme/shapes/emitters_c.py:1-1654" target="code">spinme/shapes/emitters_c.py</a></strong>. Emitters that write the C functions for each shape class and the generated dispatch.</li><li><strong><a href="code:spinme/shapes/gen_c_methods.py:1-387" target="code">spinme/shapes/gen_c_methods.py</a></strong>. Combines emitted C into dispatch.gen.c, writes generated shape.c, draw.c, and generated_draw.h from emit_draw_c.py, and checks that those files match the emitters.</li><li><strong><a href="code:spinme/shapes/emit_draw_c.py:1-965" target="code">spinme/shapes/emit_draw_c.py</a></strong>. C text that gen_c_methods.py writes to generated shape.c, draw.c, and generated_draw.h.</li><li><strong><a href="code:spinme/shapes/generated/shape.c:1-642" target="code">spinme/shapes/generated/shape.c</a></strong>. Generated local pixmap baking, blending, dirty queries, and dirty clearing for the content shapes.</li><li><strong><a href="code:spinme/shapes/generated/draw.c:1-360" target="code">spinme/shapes/generated/draw.c</a></strong>. Generated screen drawing: draw_roots and draw_xy write dirty XYShape roots to the screen.</li><li><strong><a href="code:spinme/shapes/generated/generated_draw.h:1-40" target="code">spinme/shapes/generated/generated_draw.h</a></strong>. Declarations for generated shape.c and draw.c.</li><li><strong><a href="code:spinme/shapes/Makefile:1-39" target="code">spinme/shapes/Makefile</a></strong>. Regenerates the four generated files when a generator input, including emit_draw_c.py, is newer.</li><li><strong><a href="code:spinme/shapes/generated/dispatch.gen.c:1-2542" target="code">spinme/shapes/generated/dispatch.gen.c</a></strong>. Generated C for shape methods, update_all, draw_all, is_dirty, packed-list folds, and application paint.</li><li><strong><a href="code:spinme/shapes/c_docstrings.py:1-280" target="code">spinme/shapes/c_docstrings.py</a></strong>. Adds argument and return docstrings to emitted C.</li><li><strong><a href="code:spinme/shapes/lib/ir_host_main.c:1-94" target="code">spinme/shapes/lib/ir_host_main.c</a></strong>. Host smoke program for the generated shape library.</li><li><strong><a href="code:spinme/shapes/__init__.py:1-91" target="code">spinme/shapes/__init__.py</a></strong>. Exports the Python shape API.</li><li><strong><a href="code:spinme/shapes/app/title.py:1-166" target="code">spinme/shapes/app/title.py</a></strong>. TitleCompose application object: title text, viewport, and recolor nesting.</li><li><strong><a href="code:spinme/shapes/app/follow.py:1-533" target="code">spinme/shapes/app/follow.py</a></strong>. FollowChrome application object: ten XYShape slots for the music screen, painted by folding over packed roots.</li><li><strong><a href="code:spinme/shapes/app/emitters_c.py:1-337" target="code">spinme/shapes/app/emitters_c.py</a></strong>. C emitters for TitleCompose and FollowChrome.</li><li><strong><a href="code:spinme/shapes/app/__init__.py:1-25" target="code">spinme/shapes/app/__init__.py</a></strong>. Exports the application UI classes.</li>
+  </ol>
+  <div class="tier-must"><h3>Must review</h3><p>ContentShape covers tags 1..6 and bakes into a local pixmap. XYShape has tag 7, stores x and y, and contains one ContentShape. Content composites reject an XYShape child. Paint order: update changes shape fields and marks dirty; is_dirty reports whether redraw is needed; phase 2a bakes dirty local pixmaps and leaves dirty set; phase 2b writes XYShape roots to the screen; clear_dirty then sets dirty to 0.</p>
+<p><a href="code:spinme/shapes/shape.py:292-334" target="code">register_shape_class and registered_shape_classes</a> supply the classes for generated switch cases.</p></div>
+  <div class="tier-skim"><h3>Should skim</h3><p>Per-class emitters, once the generated output matches them.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>Generated method bodies after the generator check passes.</p></div>
+  <h3>Tests</h3>
+  <p><a href="code:spinme/tests/shapes/py/test_shapes_classes.py:1-1445" target="code">test_shapes_classes.py</a>, <a href="code:spinme/tests/shapes/py/test_shapes_dispatch.py:1-1434" target="code">test_shapes_dispatch.py</a>, including the call-count tests, and <a href="code:spinme/tests/shapes/py/test_shapes_app.py:1-723" target="code">test_shapes_app.py</a>.</p>
+
+  <h2 id="fc-3">7. FC 3 -- Hand-written C for the shape kinds</h2>
+  <h3>Intent</h3>
+  <p>The hand-written product sources implement the same shape kinds as the Python classes: L2RShape, ViewportShape, SwapShape, T2BShape, and RecolorShape. Text lines are L2R shapes built from glyph bitmaps. The product L2R sources are listed under <a href="#fc-1">FC 1</a>.</p>
+  <h3>Affected files</h3>
+  <ol>
+    <li><strong><a href="code:spinme/host/shape/ta_viewport.h:1-37" target="code">spinme/host/shape/ta_viewport.h</a></strong>. Product viewport shape.</li><li><strong><a href="code:spinme/host/shape/ta_viewport.c:1-46" target="code">spinme/host/shape/ta_viewport.c</a></strong>. Viewport baking.</li><li><strong><a href="code:spinme/host/shape/ta_shape_t2b.h:1-74" target="code">spinme/host/shape/ta_shape_t2b.h</a></strong>. Product top-to-bottom stack.</li><li><strong><a href="code:spinme/host/shape/ta_shape_t2b.c:1-132" target="code">spinme/host/shape/ta_shape_t2b.c</a></strong>. Top-to-bottom layout, including placement along the circle.</li><li><strong><a href="code:spinme/host/shape/ta_shape_swap.h:1-55" target="code">spinme/host/shape/ta_shape_swap.h</a></strong>. Product swap shape.</li><li><strong><a href="code:spinme/host/shape/ta_shape_swap.c:1-80" target="code">spinme/host/shape/ta_shape_swap.c</a></strong>. Selects the active child.</li><li><strong><a href="code:spinme/host/shape/ta_shape_recolor.h:1-52" target="code">spinme/host/shape/ta_shape_recolor.h</a></strong>. Product recolor shape.</li><li><strong><a href="code:spinme/host/shape/ta_shape_recolor.c:1-54" target="code">spinme/host/shape/ta_shape_recolor.c</a></strong>. Recolor baking.</li><li><strong><a href="code:spinme/host/shape/ta_text.h:1-52" target="code">spinme/host/shape/ta_text.h</a></strong>. Builds an L2R text line from glyph bitmaps.</li><li><strong><a href="code:spinme/host/shape/ta_text.c:1-103" target="code">spinme/host/shape/ta_text.c</a></strong>. Text construction.</li><li><strong><a href="code:spinme/host/shape/ta_glyph_bin.h:1-58" target="code">spinme/host/shape/ta_glyph_bin.h</a></strong>. Loads glyphs.bin into pack66 glyphs.</li><li><strong><a href="code:spinme/host/shape/ta_glyph_bin.c:1-275" target="code">spinme/host/shape/ta_glyph_bin.c</a></strong>. Glyph file loader.</li>
+  </ol>
+  <div class="tier-must"><h3>Must review</h3><p>Compare each product shape kind with its Python class in <a href="#fc-2">FC 2</a>: L2RShape arranges children left to right, ViewportShape shows a window onto one child, SwapShape shows the child selected by active, T2BShape arranges children top to bottom, and RecolorShape replaces one RGB color in its child and keeps alpha.</p></div>
+  <div class="tier-skim"><h3>Should skim</h3><p>Text construction from glyph bitmaps and glyph loading.</p></div>
+  <div class="tier-skip"><h3>Can skip</h3><p>None for this section.</p></div>
+  <h3>Tests</h3>
+  <p><a href="code:spinme/tests/shapes/c/test_shape_l2r.c:1-82" target="code">test_shape_l2r.c</a>, <a href="code:spinme/tests/shapes/c/test_viewport.c:1-86" target="code">test_viewport.c</a>, <a href="code:spinme/tests/shapes/c/test_shape_swap.c:1-107" target="code">test_shape_swap.c</a>, <a href="code:spinme/tests/shapes/c/test_shape_t2b.c:1-100" target="code">test_shape_t2b.c</a>, <a href="code:spinme/tests/shapes/c/test_shape_recolor.c:1-90" target="code">test_shape_recolor.c</a>, and <a href="code:spinme/tests/shapes/c/test_text.c:1-77" target="code">test_text.c</a> cover the hand-written shape kinds.</p>
+
+  <h2 id="catalog">File catalog: shape hierarchy</h2>
+  <p>
+    Each entry links to the file and gives the description from the file's
+    opening comment, or the role of the file when it has no opening comment.
+    The status in brackets says how pr:16 changes the file. "outside PR diff"
+    means the file is unchanged by this PR and the link opens the file at the
+    PR head. This catalog lists 85 files of the shape hierarchy.
+  </p>
+<h3 id="catalog-classes">Python shape classes, shared structs, and generated C (21 files)</h3>
+<ul class="files">
+<li><a href="code:spinme/shapes/__init__.py:1-91" target="code">spinme/shapes/__init__.py</a> <span class='meta'>[added]</span> -- Exports the Python shape API.</li>
+<li><a href="code:spinme/shapes/shape.py:1-687" target="code">spinme/shapes/shape.py</a> <span class='meta'>[added]</span> -- Python shape base, the module-level shape table named shapes, the global list of shape classes, update_all, draw_all, is_dirty, and the parser that reads struct definitions from the shared header. Defines: StructField, _header_text, struct_snippet, struct_fields, shared_struct, shape_table_set, shape_table_get, shape_table_clear, register_shape_class, registered_shape_classes, Shape, ContentShape, XYShapeBase, update_all, draw_all, is_dirty, child_any_dirty, content_child_any_dirty, content_child_paint_local, content_child_clear_dirty, require_content_child.</li>
+<li><a href="code:spinme/shapes/bitmap.py:1-64" target="code">spinme/shapes/bitmap.py</a> <span class='meta'>[added]</span> -- BitMapShape, tag 1: tag, dirty, width, height, and pixels. Fields come from the shared header. Defines: BitMapShape.</li>
+<li><a href="code:spinme/shapes/l2r.py:1-184" target="code">spinme/shapes/l2r.py</a> <span class='meta'>[added]</span> -- L2RShape, tag 2: children left to right, stored as a shapepack. Defines: _SizedChild, L2RShape.</li>
+<li><a href="code:spinme/shapes/viewport.py:1-146" target="code">spinme/shapes/viewport.py</a> <span class='meta'>[added]</span> -- ViewportShape, tag 3: a window onto one child, with offsets used for title scrolling. Defines: ViewportMotion, ViewportShape.</li>
+<li><a href="code:spinme/shapes/swap.py:1-194" target="code">spinme/shapes/swap.py</a> <span class='meta'>[added]</span> -- SwapShape, tag 4: up to eight children, showing the one selected by active. Defines: _PixmapChild, _child_idx_slot, SwapShape.</li>
+<li><a href="code:spinme/shapes/t2b.py:1-223" target="code">spinme/shapes/t2b.py</a> <span class='meta'>[added]</span> -- T2BShape, tag 5: children top to bottom, with justification on the round panel. Defines: _TaggedSizedChild, t2b_isqrt, T2BShape.</li>
+<li><a href="code:spinme/shapes/recolor.py:1-164" target="code">spinme/shapes/recolor.py</a> <span class='meta'>[added]</span> -- RecolorShape, tag 6: replaces one RGB color in its child and keeps alpha. Defines: _PixmapChild, RecolorShape.</li>
+<li><a href="code:spinme/shapes/xy.py:1-160" target="code">spinme/shapes/xy.py</a> <span class='meta'>[added]</span> -- XYShape, tag 7: panel position and one content child. Defines the paint sequence of local bake, screen write, and clear. Defines: XYShape, paint, paint_one.</li>
+<li><a href="code:spinme/shapes/glyph_bin.py:1-192" target="code">spinme/shapes/glyph_bin.py</a> <span class='meta'>[added]</span> -- Glyph bitmaps for ASCII 32..126 at table indexes 1..95, and the map from character to index. Defines: _rd32, _rd16, _empty_glyphs, _empty_map_idx, _empty_kern, GlyphMap, GlyphBin.</li>
+<li><a href="code:spinme/shapes/lib/ta_shape_dispatch.h:1-534" target="code">spinme/shapes/lib/ta_shape_dispatch.h</a> <span class='meta'>[added]</span> -- The single definition of every shape struct, the union Shape, and declarations for the table, packed lists, and dispatch. Defines: update_all, draw_all, is_dirty, Shape_paint_local_dispatch, Shape_paint_screen_dispatch, Shape_clear_dirty_dispatch, ContentShape_dirty_dispatch, ContentShape_paint_local_dispatch, ContentShape_paint_screen_dispatch, ContentShape_clear_dirty_dispatch, XYShape_dirty_dispatch, XYShape_paint_local_dispatch, XYShape_paint_screen_dispatch, XYShape_clear_dirty_dispatch, ir_content_reject_xy_tag, ir_tag_is_content, ir_content_assert_child_tag, ir_check_pack_dirty, ir_paint_pack_local, ir_clear_pack_dirty, shape_table_set, shape_table_get, shape_table_clear, shapepack_foldl, shapepack_get, shapepack_set, ir_set_static_root_list, ir_clear_static_root_lists, ir_fold_xy_roots, ta_shape_paint_local, ta_shape_paint_screen, ta_shape_clear_dirty, ta_shape_paint, Shape, BitMapShape_struct, L2RShape_struct, ViewportShape_struct, SwapShape_struct, T2BShape_struct, RecolorShape_struct, and 7 more.</li>
+<li><a href="code:spinme/shapes/emitters_c.py:1-1654" target="code">spinme/shapes/emitters_c.py</a> <span class='meta'>[added]</span> -- Emitters that write the C functions for each shape class and the generated dispatch. Defines: _motion_name, viewport_update_c, viewport_draw_c, viewport_dirty_c, viewport_paint_local_c, viewport_paint_screen_c, viewport_clear_dirty_c, install_viewport, bitmap_update_c, bitmap_draw_c, bitmap_dirty_c, bitmap_paint_local_c, bitmap_paint_screen_c, bitmap_clear_dirty_c, install_bitmap, l2r_update_c, l2r_draw_c, l2r_dirty_c, l2r_paint_local_c, l2r_paint_screen_c, l2r_clear_dirty_c, install_l2r, recolor_update_c, recolor_draw_c, recolor_dirty_c, recolor_paint_local_c, recolor_paint_screen_c, recolor_clear_dirty_c, install_recolor, swap_update_c, swap_draw_c, swap_dirty_c, swap_paint_local_c, swap_paint_screen_c, swap_clear_dirty_c, install_swap, t2b_update_c, t2b_draw_c, t2b_dirty_c, t2b_paint_local_c, and 40 more.</li>
+<li><a href="code:spinme/shapes/gen_c_methods.py:1-387" target="code">spinme/shapes/gen_c_methods.py</a> <span class='meta'>[added]</span> -- Combines emitted C into dispatch.gen.c, writes generated shape.c, draw.c, and generated_draw.h from emit_draw_c.py, and checks that those files match the emitters. Defines: bitmap_body_fixture, body_fixture, l2r_body_fixture, recolor_body_fixture, swap_body_fixture, t2b_body_fixture, xy_body_fixture, _preamble, _append_methods, render_viewport_methods, render_bitmap_methods, render_l2r_methods, render_recolor_methods, render_swap_methods, render_t2b_methods, render_xy_methods, render_methods, render_title_compose, render_follow_chrome, render_dispatch, render_combined, _write_or_check, main.</li>
+<li><a href="code:spinme/shapes/generated/dispatch.gen.c:1-2542" target="code">spinme/shapes/generated/dispatch.gen.c</a> <span class='meta'>[added]</span> -- Generated C for shape methods, update_all, draw_all, is_dirty, packed-list folds, and application paint. Defines: BitMapShape_update, BitMapShape_draw, BitMapShape_dirty, BitMapShape_paint_local, BitMapShape_paint_screen, BitMapShape_clear_dirty, L2RShape_update, L2RShape_draw, L2RShape_dirty, L2RShape_paint_local, L2RShape_paint_screen, L2RShape_clear_dirty, ViewportShape_update, ViewportShape_draw, ViewportShape_dirty, ViewportShape_paint_local, ViewportShape_paint_screen, ViewportShape_clear_dirty, SwapShape_update, SwapShape_draw, SwapShape_dirty, SwapShape_paint_local, SwapShape_paint_screen, SwapShape_clear_dirty, T2BShape_update, T2BShape_draw, T2BShape_dirty, T2BShape_paint_local, T2BShape_paint_screen, T2BShape_clear_dirty, RecolorShape_update, RecolorShape_draw, RecolorShape_dirty, RecolorShape_paint_local, RecolorShape_paint_screen, RecolorShape_clear_dirty, XYShape_update, XYShape_draw, XYShape_dirty, XYShape_paint_local, and 37 more.</li>
+<li><a href="code:spinme/shapes/c_docstrings.py:1-280" target="code">spinme/shapes/c_docstrings.py</a> <span class='meta'>[added]</span> -- Adds argument and return docstrings to emitted C. Defines: _split_args, _arg_info, _summary, _make_doc, _comment_before, _find_functions, _drop_misplaced_struct_docs, annotate_c_docstrings, documented.</li>
+<li><a href="code:spinme/shapes/lib/ir_host_main.c:1-94" target="code">spinme/shapes/lib/ir_host_main.c</a> <span class='meta'>[added]</span> -- Host smoke program for the generated shape library. Defines: TitleCompose_update, TitleCompose_draw, FollowChrome_update, FollowChrome_draw, FollowChrome_paint, main.</li>
+<li><a href="code:spinme/shapes/Makefile:1-39" target="code">spinme/shapes/Makefile</a> <span class='meta'>[added]</span> -- Regenerates generated/dispatch.gen.c, generated/shape.c, generated/draw.c, and generated/generated_draw.h. The rule $(GEN): $(GEN_DEPS) reruns gen_c_methods.py when a dependency, including emit_draw_c.py, is newer than a generated file. Host compile of those units is spinme/host/Makefile (build/ir_shapes).</li>
+<li><a href="code:spinme/shapes/emit_draw_c.py:1-965" target="code">spinme/shapes/emit_draw_c.py</a> <span class='meta'>[added]</span> -- C text for generated shape.c, draw.c, and generated_draw.h, written by gen_c_methods.py. Defines: SHAPE_C, DRAW_C, DRAW_H.</li>
+<li><a href="code:spinme/shapes/generated/shape.c:1-642" target="code">spinme/shapes/generated/shape.c</a> <span class='meta'>[added]</span> -- Generated by shapes/gen_c_methods.py from shapes/emit_draw_c.py. Local pixmap baking for content shapes. Defines: shape_blend, shape_pixels, shape_blit, shape_is_dirty, shape_bake, shape_clear_dirty.</li>
+<li><a href="code:spinme/shapes/generated/draw.c:1-360" target="code">spinme/shapes/generated/draw.c</a> <span class='meta'>[added]</span> -- Generated by shapes/gen_c_methods.py from shapes/emit_draw_c.py. Screen drawing for XYShape roots. Defines: draw_set_output, draw_set_panel, draw_pushes, draw_xy, draw_roots.</li>
+<li><a href="code:spinme/shapes/generated/generated_draw.h:1-40" target="code">spinme/shapes/generated/generated_draw.h</a> <span class='meta'>[added]</span> -- Generated by shapes/gen_c_methods.py from shapes/emit_draw_c.py. Declarations for generated shape.c and draw.c. Defines: draw_set_output, draw_set_panel, draw_pushes, draw_xy, draw_roots, shape_blend, shape_pixels, shape_blit, shape_is_dirty, shape_bake, shape_clear_dirty.</li>
+</ul>
+<h3 id="catalog-storage">Pixels, shape table, packed child lists, and XYShape roots (8 files)</h3>
+<ul class="files">
+<li><a href="code:spinme/shapes/pack66.py:1-111" target="code">spinme/shapes/pack66.py</a> <span class='meta'>[added]</span> -- Python definition of the pack66 pixel word, R6 | G6&lt;&lt;8 | B6&lt;&lt;16 | A2&lt;&lt;24, with packing, unpacking, and alpha conversion. The module comment gives the layout and the C twin of each function. Defines: pack66_a2_weight, pack66_a2_from_weight, pack66_a2_from_u8, pack66_rgba, unpack66.</li>
+<li><a href="code:spinme/shapes/shapepack.py:1-284" target="code">spinme/shapes/shapepack.py</a> <span class='meta'>[added]</span> -- Python packed shape lists: encoding, end rule, index get and set, and foldL. Defines: bits_per_idx, idxs_per_word, shapepack_encode, shapepack_decode_word, shapepack_word_slots, shapepack_word_ends, _packed_indexes, shapepack_get, shapepack_foldl, shapepack_set.</li>
+<li><a href="code:spinme/shapes/mem.py:1-169" target="code">spinme/shapes/mem.py</a> <span class='meta'>[added]</span> -- Static roots and fold_xy_roots, the recursive trace from indexes 1..63 to the XYShape roots. Defines: static_root_list_set, clear_static_root_lists, static_root_pack, fold_xy_roots.</li>
+<li><a href="code:spinme/shapes/lib/ta_shape_dispatch.c:1-518" target="code">spinme/shapes/lib/ta_shape_dispatch.c</a> <span class='meta'>[added]</span> -- C shape table, PSRAM allocation on the device, packed-list get, set, and foldL, and the trace that folds over XYShape roots. Defines: shape_table_storage, shape_table_set, shape_table_get, shape_table_clear, ta_shape_paint_local, ta_shape_paint_screen, ta_shape_clear_dirty, ta_shape_paint, ir_decode_pointerpacking, ir_word_ends_pack, shapepack_foldl, shapepack_get, ir_count_pack_indexes, shapepack_set, ir_set_static_root_list, ir_clear_static_root_lists, ir_visit_xy, ir_fold_visit_packed, ir_fold_xy_roots.</li>
+<li><a href="code:spinme/host/shape/ta_uilayout.h:1-155" target="code">spinme/host/shape/ta_uilayout.h</a> <span class='meta'>[modified]</span> -- C definition of ta_pack66_t, alpha weights, the UILayout display-list word, and the bitmap shape used by product drawing. Defines: ta_pack66_a2_weight, ta_pack66_a2_from_weight, ta_pack66_a2_from_u8, ta_pack66_rgba, ta_unpack66, ta_uilo_make, ta_uilo_dirty, ta_uilo_x, ta_uilo_y, ta_uilo_shape, ta_uilo_set_dirty, ta_shape_table_reset, ta_shape_table_set, ta_shape_table_get, ta_shape_bitmap.</li>
+<li><a href="code:spinme/host/shape/ta_uilayout.c:1-204" target="code">spinme/host/shape/ta_uilayout.c</a> <span class='meta'>[modified]</span> -- Implementation of pack66 channel helpers and UILayout word packing. Defines: ta_pack66_a2_weight, ta_pack66_a2_from_weight, ta_pack66_a2_from_u8, ta_pack66_rgba, ta_unpack66, ta_uilo_make, ta_uilo_dirty, ta_uilo_x, ta_uilo_y, ta_uilo_shape, ta_uilo_set_dirty, ta_shape_table_reset, ta_shape_table_set, ta_shape_table_get.</li>
+<li><a href="code:spinme/host/shape/ta_shape_draw.h:1-296" target="code">spinme/host/shape/ta_shape_draw.h</a> <span class='meta'>[modified]</span> -- Older tagged-union shape table and the XY run-length drawing helpers used by mechanism tests. Defines: ta_sd_reset, ta_sd_get, ta_sd_pack3, ta_sd_unpack3, ta_sd_alloc_bitmap, ta_sd_alloc_bitmap_rlc, ta_sd_free, ta_sd_rlc_n, ta_sd_rlc_max_ranges, ta_sd_rlc_clear_row, ta_sd_rlc_set_ranges, ta_sd_rlc_merge_to_n, ta_sd_xy_rlc, ta_sd_xy_sample_badness, ta_sd_badness_overflow, ta_sd_badness_slack, ta_sd_format_badness_report, ta_sd_word, ta_sd_blend, ta_sd_blit, ta_sd_xy_derive_rlc, ta_sd_xy_mark_full_dirty, ta_sd_xy_rebuild_from_child, ta_sd_xy_blit_glass, ta_sd_glass_paint_xys, ta_sd_xy_push_dirty, ta_sd_gc, ta_sd_shape.</li>
+<li><a href="code:spinme/host/shape/ta_shape_draw.c:1-983" target="code">spinme/host/shape/ta_shape_draw.c</a> <span class='meta'>[modified]</span> -- Implementation of that table, blending, and run-length drawing. Its comment notes that 1024 slots are too large for ESP32 DRAM BSS, so the table uses the heap. Defines: ensure_tab, ta_sd_reset, ta_sd_get, ta_sd_pack3, ta_sd_unpack3, ta_sd_rlc_n, ta_sd_rlc_max_ranges, px_words, ta_sd_alloc_bitmap_rlc, ta_sd_alloc_bitmap, ta_sd_free, ta_sd_rlc_clear_row, encode_pair, ta_sd_rlc_set_ranges, ta_sd_rlc_merge_to_n, ta_sd_xy_rlc, ta_sd_word, raw_rgb, clamp6, ta_sd_blend, ta_sd_blit, decode_rlc_row, count_transparent_in_spans, ta_sd_xy_sample_badness, ta_sd_badness_overflow, ta_sd_badness_slack, ta_sd_format_badness_report, ta_sd_xy_mark_full_dirty, ta_sd_xy_rebuild_from_child, ta_sd_xy_blit_glass, ta_sd_glass_paint_xys, ta_sd_xy_push_dirty, ta_sd_xy_derive_rlc, mark_reachable, ta_sd_gc.</li>
+</ul>
+<h3 id="catalog-product">Hand-written C for the shape kinds (14 files)</h3>
+<ul class="files">
+<li><a href="code:spinme/host/shape/ta_shape_l2r.h:1-87" target="code">spinme/host/shape/ta_shape_l2r.h</a> <span class='meta'>[modified]</span> -- Product L2R shape and the shapepack word layout used by hand-written drawing. Defines: ta_shapepack_encode, ta_count_shapepack_word_slots, ta_get_shapepack_word_index, ta_check_shapepack_word_empty, ta_shapepack_word_ends, ta_shape_l2r_compute_size, ta_shape_l2r.</li>
+<li><a href="code:spinme/host/shape/ta_shape_l2r.c:1-231" target="code">spinme/host/shape/ta_shape_l2r.c</a> <span class='meta'>[modified]</span> -- Product shapepack encoding and L2R layout. Defines: bits_per_idx, idxs_per_word, ta_shapepack_encode, ta_count_shapepack_word_slots, ta_get_shapepack_word_index, ta_check_shapepack_word_empty, shapepack_word_layout, ta_shapepack_word_ends, ta_shape_l2r_compute_size.</li>
+<li><a href="code:spinme/host/shape/ta_viewport.h:1-37" target="code">spinme/host/shape/ta_viewport.h</a> <span class='meta'>[modified]</span> -- Product viewport shape. Defines: ta_viewport_bake, ta_shape_viewport.</li>
+<li><a href="code:spinme/host/shape/ta_viewport.c:1-46" target="code">spinme/host/shape/ta_viewport.c</a> <span class='meta'>[modified]</span> -- Bakes a ViewportShape by copying the part of its child that lies inside the window, offset by ox and oy for scrolling. Defines: ta_viewport_bake.</li>
+<li><a href="code:spinme/host/shape/ta_shape_swap.h:1-55" target="code">spinme/host/shape/ta_shape_swap.h</a> <span class='meta'>[modified]</span> -- SwapShape: up to several same-size children, of which exactly one, selected by the active index, is displayed. Defines: ta_shape_swap_bind, ta_shape_swap_set_active, ta_shape_swap_active_idx, ta_shape_swap.</li>
+<li><a href="code:spinme/host/shape/ta_shape_swap.c:1-80" target="code">spinme/host/shape/ta_shape_swap.c</a> <span class='meta'>[modified]</span> -- Selects the active child. Defines: child_bitmap, ta_shape_swap_bind, ta_shape_swap_set_active, ta_shape_swap_active_idx.</li>
+<li><a href="code:spinme/host/shape/ta_shape_t2b.h:1-74" target="code">spinme/host/shape/ta_shape_t2b.h</a> <span class='meta'>[modified]</span> -- Product top-to-bottom stack. Defines: ta_t2b_isqrt, ta_t2b_child_ox, ta_shape_t2b_compute_size, ta_shape_t2b.</li>
+<li><a href="code:spinme/host/shape/ta_shape_t2b.c:1-132" target="code">spinme/host/shape/ta_shape_t2b.c</a> <span class='meta'>[modified]</span> -- Top-to-bottom layout, including placement along the circle. Defines: ta_t2b_isqrt, ta_t2b_child_ox, ta_shape_t2b_compute_size.</li>
+<li><a href="code:spinme/host/shape/ta_shape_recolor.h:1-52" target="code">spinme/host/shape/ta_shape_recolor.h</a> <span class='meta'>[modified]</span> -- Product recolor shape. Defines: ta_shape_recolor_bake, ta_shape_recolor.</li>
+<li><a href="code:spinme/host/shape/ta_shape_recolor.c:1-54" target="code">spinme/host/shape/ta_shape_recolor.c</a> <span class='meta'>[modified]</span> -- Bakes a RecolorShape by copying its child and replacing pixels whose RGB equals the source color, keeping alpha. Defines: ta_shape_recolor_bake.</li>
+<li><a href="code:spinme/host/shape/ta_text.h:1-52" target="code">spinme/host/shape/ta_text.h</a> <span class='meta'>[modified]</span> -- Builds an L2R text line from glyph bitmaps. Defines: ta_glyph_map_clear, ta_glyph_map_set, ta_text_build, ta_glyph_map.</li>
+<li><a href="code:spinme/host/shape/ta_text.c:1-103" target="code">spinme/host/shape/ta_text.c</a> <span class='meta'>[modified]</span> -- Builds an L2R text line from ASCII text, a glyph map, and kerning, producing packed child indexes. Defines: ta_glyph_map_clear, ta_glyph_map_set, ta_text_build.</li>
+<li><a href="code:spinme/host/shape/ta_glyph_bin.h:1-58" target="code">spinme/host/shape/ta_glyph_bin.h</a> <span class='meta'>[modified]</span> -- Loads glyphs.bin into pack66 glyphs. Defines: ta_glyph_bin_reset, ta_glyph_bin_load, ta_glyph_bin_fini, ta_base_from_rgba_file, ta_glyph_bin.</li>
+<li><a href="code:spinme/host/shape/ta_glyph_bin.c:1-275" target="code">spinme/host/shape/ta_glyph_bin.c</a> <span class='meta'>[modified]</span> -- Loads firmware glyphs.bin in the GLY1 format into pack66 glyph bitmaps and the character map used to build text. Defines: rd32, rd16, ta_glyph_bin_reset, ta_glyph_bin_fini, alloc_px, ta_glyph_bin_load, ta_base_from_rgba_file.</li>
+</ul>
+<h3 id="catalog-app">Application compositions built from the shape hierarchy (6 files)</h3>
+<ul class="files">
+<li><a href="code:spinme/shapes/app/__init__.py:1-25" target="code">spinme/shapes/app/__init__.py</a> <span class='meta'>[added]</span> -- Exports the application UI classes.</li>
+<li><a href="code:spinme/shapes/app/title.py:1-166" target="code">spinme/shapes/app/title.py</a> <span class='meta'>[added]</span> -- TitleCompose application object: title text, viewport, and recolor nesting. Defines: TitleRecolorNest, _empty_table, _glyph, body_fixture, TitleCompose.</li>
+<li><a href="code:spinme/shapes/app/follow.py:1-533" target="code">spinme/shapes/app/follow.py</a> <span class='meta'>[added]</span> -- FollowChrome application object: ten XYShape slots for the music screen, painted by folding over packed roots. Defines: _zeros, _empty_table, _glyph, _l2r_line, FollowMetrics, follow_is_high_z_dynamic, follow_accept_hit, follow_is_hole, body_fixture, FollowChrome.</li>
+<li><a href="code:spinme/shapes/app/emitters_c.py:1-337" target="code">spinme/shapes/app/emitters_c.py</a> <span class='meta'>[added]</span> -- C emitters for TitleCompose and FollowChrome. Defines: _nest_name, title_update_c, title_draw_c, install_title, _slot_xy_comment, follow_update_c, follow_draw_c, follow_paint_c, install_follow.</li>
+<li><a href="code:spinme/host/shape/ta_draw_glass.h:1-316" target="code">spinme/host/shape/ta_draw_glass.h</a> <span class='meta'>[modified]</span> -- Draw glass model. Product paint runs update, then generated draw_roots writes the XYShape roots. Defines: ta_glass_paint.</li>
+<li><a href="code:spinme/host/shape/ta_draw_glass.c:1-1380" target="code">spinme/host/shape/ta_draw_glass.c</a> <span class='meta'>[modified]</span> -- Publishes the follow slots as XYShape roots on static root 63, and ta_glass_paint calls generated draw_roots.</li>
+</ul>
+<h3 id="catalog-tests">Shape tests (12 files)</h3>
+<ul class="files">
+<li><a href="code:spinme/tests/shapes/py/test_shapes_low_level.py:1-387" target="code">spinme/tests/shapes/py/test_shapes_low_level.py</a> <span class='meta'>[added]</span> -- Python shape tests combined by subject. Defines: Pack66MirrorTests, packed_indexes, xy_root_indexes, ShapepackEndTests, XYRootTraceTests, _glyph_bin_gly1_bytes, GlyphMapTests, GlyphBinLoaderTests, test_transparent_hole, test_opaque_rgb, test_a2_weight_table, test_a2_from_u8_thresholds, test_bitmap_prefix_struct_pack, test_partial_word_ends_when_last_index_is_zero, test_full_word_continues_to_terminator, test_later_words_after_last_index_zero_are_not_read, test_zero_before_last_index_does_not_end, test_generated_c_walks_end_on_last_index, test_packed_list_on_static_root_reaches_high_xy, test_unreachable_xy_is_not_collected, test_xy_stored_at_static_root_is_collected, test_trace_follows_l2r_children_without_adding_content, test_root_index_must_be_below_64, test_set_get_ascii_range, test_clear, test_space_and_letter_are_bitmap_shapes, test_table_idxs_are_one_plus_ascii_minus_32, test_loaded_glyph_uses_bitmap_update_draw, test_a2_from_u8_matches_pack66, test_bad_magic_fails, test_short_file_fails, test_missing_path_fails, test_firmware_glyphs_bin_loads_as_bitmaps.</li>
+<li><a href="code:spinme/tests/shapes/py/test_shapes_classes.py:1-1445" target="code">spinme/tests/shapes/py/test_shapes_classes.py</a> <span class='meta'>[added]</span> -- Python shape tests combined by subject. Defines: BitMapShapeExemplarTests, _l2r_shape_Child, L2RShapeExemplarTests, ShapepackMirrorTests, _t2b_shape_Child, _t2b_shape_c_test_children, T2BShapeExemplarTests, T2BSizeOxMirrorTests, ViewportShapeExemplarTests, _swap_shape_Child, _swap_shape_c_test_children, SwapShapeExemplarTests, SwapBindMirrorTests, _recolor_shape_Child, _recolor_shape_c_test_child, RecolorShapeExemplarTests, RecolorBakeMirrorTests, _xy_shape_bitmap, ContentVsXYHierarchyTests, test_enum_value_is_c_tag, test_is_shape_subclass, test_python_update_draw_signatures, test_update_clears_dirty_static, test_draw_clears_dirty, test_struct_c_isomorphism, test_emitters_loaded_from_separate_file, test_update_c_emits_void_dirty_field, test_draw_c_void_clears_dirty, test_generated_c_matches_emitters, test_makefile_regen_depends_on_emitters, test_prefix_struct_pack, test_encode_3x10_roundtrip, test_encode_6x5_tag_bits, test_encode_4x7_and_5x6_roundtrip, test_encode_overflow_idx_and_cap, test_compute_size_matches_c_fixture, test_compute_size_missing_child_fails, test_justify_radius_circle_pack, test_isqrt, test_child_ox_no_radius, and 43 more.</li>
+<li><a href="code:spinme/tests/shapes/py/test_shapes_dispatch.py:1-1434" target="code">spinme/tests/shapes/py/test_shapes_dispatch.py</a> <span class='meta'>[added]</span> -- Python shape tests combined by subject. Defines: ShapeDispatchTests, DispatchPackingTests, glyph_idx, DispatchCallCountTests, EmitterLayerTests, _dirty_bitmap, DirtyQueryTests, _paint_bitmap, _paint_hits, _paint_screen, PaintAssemblyTests, test_viewport_is_registered, test_walk_is_sorted_by_enum_value, test_python_dispatch_update_matches_viewport_update, test_python_dispatch_draw_clears_dirty_no_timemillis, test_python_dispatch_unknown_tag_is_noop, test_python_dispatch_none_is_noop, test_emitters_loaded_from_separate_file, test_update_dispatch_c_wires_viewport_void_dirty_field, test_draw_dispatch_c_wires_viewport_no_timemillis, test_generated_dispatch_matches_emitters, test_c_library_wrappers_are_thin, test_c_library_basic_dispatch_compiles, test_makefile_regen_depends_on_dispatch, test_all_library_shapes_registered_in_enum_order, test_enum_value_packs_as_uint8_tag, test_idx_table_still_10bit, test_generated_switches_pack_every_tag_case, test_generated_file_matches_emitters_and_packs_all_seven, test_python_dispatch_update_draw_each_registered_shape, test_l2r_shapepack_still_packs_10bit_idxs, test_makefile_runs_packing_tests, test_update_once_per_text_field, test_draw_once_per_text_field, test_dirty_once_per_text_field, test_emitters_module_is_not_cython, test_every_registered_class_has_an_emitter_fixture, test_python_update_draw_are_void_dirty_field, test_emitters_loaded_from_emitters_c_not_class_body, test_update_c_draw_c_match_python_signatures_and_dirty_field, and 33 more.</li>
+<li><a href="code:spinme/tests/shapes/py/test_shapes_app.py:1-723" target="code">spinme/tests/shapes/py/test_shapes_app.py</a> <span class='meta'>[added]</span> -- Python shape tests combined by subject. Defines: _compose_glyph, _compose_title_table, _compose_meta_table, _compose_occupied, ComposeLayerTests, TitleComposeTests, FollowChromeTests, test_title_nest_uses_10bit_product_idxs, test_title_recolor_outside_child_graph, test_title_dispatch_update_only_viewport_dirties_on_scroll, test_title_same_now_is_quiet, test_title_dispatch_draw_clears_all_dirty, test_meta_t2b_under_swap_dispatch, test_compose_does_not_register_an_app_tag, test_not_a_library_shape_tag, test_product_idxs_are_10bit, test_python_update_draw_signatures, test_emitters_from_app_emitters_file, test_wire_outside_matches_product, test_wire_inside_matches_product, test_wire_off_matches_product, test_update_scrolls_viewport_and_clears_static_dirty, test_draw_clears_viewport_dirty, test_update_c_draw_c_void_and_bakes_idxs, test_generated_file_matches_emitters, test_makefile_regen_includes_app_title, test_ten_slots_match_product, test_holes_and_high_z_and_hits, test_place_matches_documented_example, test_product_place_zone_holes_and_circle, test_xy_roots_are_xyshape_over_content, test_title_outside_root_is_recolor, test_title_off_root_is_viewport, test_python_update_draw_paint_signatures, test_update_scrolls_title_viewport, test_paint_2b_xy_only_z_order, test_device_metrics_seeds_product_layout, test_update_c_draw_c_paint_c_void_and_bakes_idxs, test_makefile_regen_includes_app_follow.</li>
+<li><a href="code:spinme/tests/shapes/c/test_shape_draw.c:1-207" target="code">spinme/tests/shapes/c/test_shape_draw.c</a> <span class='meta'>[renamed]</span> -- Shape-draw reshape: refs, 0/25/50/100% a2, XY RLC, locked GC. Defines: rec_push, main. Renamed from <span class='path'>spinme/host/tests/local/test_shape_draw.c</span>.</li>
+<li><a href="code:spinme/tests/shapes/c/test_shape_l2r.c:1-82" target="code">spinme/tests/shapes/c/test_shape_l2r.c</a> <span class='meta'>[renamed]</span> -- Shapepack tag densities (6x5..3x10) and L2R width/height from children. Defines: main. Renamed from <span class='path'>spinme/host/tests/local/test_shape_l2r.c</span>.</li>
+<li><a href="code:spinme/tests/shapes/c/test_shape_recolor.c:1-90" target="code">spinme/tests/shapes/c/test_shape_recolor.c</a> <span class='meta'>[renamed]</span> -- Demo + test: RecolorShape (TA_SHAPE_TAG_RECOLOR). Wraps a child; remaps exact from RGB -&gt; to RGB; a2 unchanged. White (0x3f,0x3f,0x3f) a2=1 becomes red with a2=1; holes stay holes. Nesting with Viewport: test_compose_timed.c. Defines: main. Renamed from <span class='path'>spinme/host/tests/local/test_shape_recolor.c</span>.</li>
+<li><a href="code:spinme/tests/shapes/c/test_shape_swap.c:1-107" target="code">spinme/tests/shapes/c/test_shape_swap.c</a> <span class='meta'>[renamed]</span> -- Demo + test: SwapShape (TA_SHAPE_TAG_SWAP). Bind n BitMaps of identical w/h; swap.pixels aliases the active child. ta_shape_swap_set_active marks dirty and rebinds. phase1 binds; phase2 pushes the swap exterior (active pixels only). Defines: main. Renamed from <span class='path'>spinme/host/tests/local/test_shape_swap.c</span>.</li>
+<li><a href="code:spinme/tests/shapes/c/test_shape_t2b.c:1-100" target="code">spinme/tests/shapes/c/test_shape_t2b.c</a> <span class='meta'>[renamed]</span> -- ShapeT2B: top-to-bottom pack, H justify, optional circle-edge ox. Defines: main. Renamed from <span class='path'>spinme/host/tests/local/test_shape_t2b.c</span>.</li>
+<li><a href="code:spinme/tests/shapes/c/test_text.c:1-77" target="code">spinme/tests/shapes/c/test_text.c</a> <span class='meta'>[renamed]</span> -- Demo + test: text constructor (not a Shape tag). ta_text_build(ascii, glyph_map, kern) -&gt; ShapeL2R pack + kern stream. Size with ta_shape_l2r_compute_size; pixels filled later by phase1. Full scroll compose using this path: test_compose_timed.c. Defines: main. Renamed from <span class='path'>spinme/host/tests/local/test_text.c</span>.</li>
+<li><a href="code:spinme/tests/shapes/c/test_uilayout.c:1-84" target="code">spinme/tests/shapes/c/test_uilayout.c</a> <span class='meta'>[renamed]</span> -- UILayout 32-bit dirty/x/y/shape word; pack66 BitMap in the shape table. Defines: main. Renamed from <span class='path'>spinme/host/tests/local/test_uilayout.c</span>.</li>
+<li><a href="code:spinme/tests/shapes/c/test_viewport.c:1-86" target="code">spinme/tests/shapes/c/test_viewport.c</a> <span class='meta'>[renamed]</span> -- Demo + test: Viewport (TA_SHAPE_TAG_VIEWPORT). Window of size w*h over a child BitMap; bake copies child[ox..] into vp-&gt;pixels. Scrolling is ox/oy on the Viewport, not a moving UILayout. Title scroll with base crop + wrap: test_compose_timed.c (phase1 opts). Defines: main. Renamed from <span class='path'>spinme/host/tests/local/test_viewport.c</span>.</li>
+</ul>
+<h3 id="catalog-docs">Shape documentation (2 files)</h3>
+<ul class="files">
+<li><a href="code:spinme/docs/shapes-and-drawing.md:1-843" target="code">spinme/docs/shapes-and-drawing.md</a> <span class='meta'>[modified]</span> -- Drawing design: pixel format, packed indexes, shapes, and paint phases.</li>
+<li><a href="code:spinme/docs/shapes-and-drawing.pdf:1-474" target="code">spinme/docs/shapes-and-drawing.pdf</a> <span class='meta'>[outside PR diff]</span> -- PDF rendering of the drawing design document shapes-and-drawing.md.</li>
+</ul>
+<h3 id="catalog-symlinks">Firmware symlinks to shape sources (22 files)</h3>
+<ul class="files">
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/dispatch.gen.c:1-2542" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/dispatch.gen.c</a> <span class='meta'>[added]</span> -- Symlink to spinme/shapes/generated/dispatch.gen.c. The firmware build compiles the same source as that target. Target: Generated C for shape methods, update_all, draw_all, is_dirty, packed-list folds, and application paint. Defines: BitMapShape_update, BitMapShape_draw, BitMapShape_dirty, BitMapShape_paint_local, BitMapShape_paint_screen, BitMapShape_clear_dirty, L2RShape_update, L2RShape_draw, L2RShape_dirty, L2RShape_paint_local, L2RShape_paint_screen, L2RShape_clear_dirty, ViewportShape_update, ViewportShape_draw, ViewportShape_dirty, ViewportShape_paint_local, ViewportShape_paint_screen, ViewportShape_clear_dirty, SwapShape_update, SwapShape_draw, SwapShape_dirty, SwapShape_paint_local, SwapShape_paint_screen, SwapShape_clear_dirty, T2BShape_update, T2BShape_draw, T2BShape_dirty, T2BShape_paint_local, T2BShape_paint_screen, T2BShape_clear_dirty, RecolorShape_update, RecolorShape_draw, RecolorShape_dirty, RecolorShape_paint_local, RecolorShape_paint_screen, RecolorShape_clear_dirty, XYShape_update, XYShape_draw, XYShape_dirty, XYShape_paint_local, and 37 more.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_dispatch.c:1-518" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_dispatch.c</a> <span class='meta'>[added]</span> -- Symlink to spinme/shapes/lib/ta_shape_dispatch.c. The firmware build compiles the same source as that target. Target: C shape table, PSRAM allocation on the device, packed-list get, set, and foldL, and the trace that folds over XYShape roots. Defines: shape_table_storage, shape_table_set, shape_table_get, shape_table_clear, ta_shape_paint_local, ta_shape_paint_screen, ta_shape_clear_dirty, ta_shape_paint, ir_decode_pointerpacking, ir_word_ends_pack, shapepack_foldl, shapepack_get, ir_count_pack_indexes, shapepack_set, ir_set_static_root_list, ir_clear_static_root_lists, ir_visit_xy, ir_fold_visit_packed, ir_fold_xy_roots.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_dispatch.h:1-534" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_dispatch.h</a> <span class='meta'>[added]</span> -- Symlink to spinme/shapes/lib/ta_shape_dispatch.h. The firmware build compiles the same source as that target. Target: The single definition of every shape struct, the union Shape, and declarations for the table, packed lists, and dispatch. Defines: update_all, draw_all, is_dirty, Shape_paint_local_dispatch, Shape_paint_screen_dispatch, Shape_clear_dirty_dispatch, ContentShape_dirty_dispatch, ContentShape_paint_local_dispatch, ContentShape_paint_screen_dispatch, ContentShape_clear_dirty_dispatch, XYShape_dirty_dispatch, XYShape_paint_local_dispatch, XYShape_paint_screen_dispatch, XYShape_clear_dirty_dispatch, ir_content_reject_xy_tag, ir_tag_is_content, ir_content_assert_child_tag, ir_check_pack_dirty, ir_paint_pack_local, ir_clear_pack_dirty, shape_table_set, shape_table_get, shape_table_clear, shapepack_foldl, shapepack_get, shapepack_set, ir_set_static_root_list, ir_clear_static_root_lists, ir_fold_xy_roots, ta_shape_paint_local, ta_shape_paint_screen, ta_shape_clear_dirty, ta_shape_paint, Shape, BitMapShape_struct, L2RShape_struct, ViewportShape_struct, SwapShape_struct, T2BShape_struct, RecolorShape_struct, and 7 more.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/shape.c:1-642" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/shape.c</a> <span class='meta'>[added]</span> -- Symlink to spinme/shapes/generated/shape.c. The firmware build compiles the same generated source as that target.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/draw.c:1-360" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/draw.c</a> <span class='meta'>[added]</span> -- Symlink to spinme/shapes/generated/draw.c. The firmware build compiles the same generated source as that target.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/generated_draw.h:1-40" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/generated_draw.h</a> <span class='meta'>[added]</span> -- Symlink to spinme/shapes/generated/generated_draw.h. The firmware build includes the same generated header as that target.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_draw.c:1-983" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_draw.c</a> <span class='meta'>[outside PR diff]</span> -- Symlink to spinme/host/shape/ta_shape_draw.c. The firmware build compiles the same source as that target. Target: Implementation of that table, blending, and run-length drawing. Its comment notes that 1024 slots are too large for ESP32 DRAM BSS, so the table uses the heap. Defines: ensure_tab, ta_sd_reset, ta_sd_get, ta_sd_pack3, ta_sd_unpack3, ta_sd_rlc_n, ta_sd_rlc_max_ranges, px_words, ta_sd_alloc_bitmap_rlc, ta_sd_alloc_bitmap, ta_sd_free, ta_sd_rlc_clear_row, encode_pair, ta_sd_rlc_set_ranges, ta_sd_rlc_merge_to_n, ta_sd_xy_rlc, ta_sd_word, raw_rgb, clamp6, ta_sd_blend, ta_sd_blit, decode_rlc_row, count_transparent_in_spans, ta_sd_xy_sample_badness, ta_sd_badness_overflow, ta_sd_badness_slack, ta_sd_format_badness_report, ta_sd_xy_mark_full_dirty, ta_sd_xy_rebuild_from_child, ta_sd_xy_blit_glass, ta_sd_glass_paint_xys, ta_sd_xy_push_dirty, ta_sd_xy_derive_rlc, mark_reachable, ta_sd_gc.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_draw.h:1-296" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_draw.h</a> <span class='meta'>[outside PR diff]</span> -- Symlink to spinme/host/shape/ta_shape_draw.h. The firmware build compiles the same source as that target. Target: Older tagged-union shape table and the XY run-length drawing helpers used by mechanism tests. Defines: ta_sd_reset, ta_sd_get, ta_sd_pack3, ta_sd_unpack3, ta_sd_alloc_bitmap, ta_sd_alloc_bitmap_rlc, ta_sd_free, ta_sd_rlc_n, ta_sd_rlc_max_ranges, ta_sd_rlc_clear_row, ta_sd_rlc_set_ranges, ta_sd_rlc_merge_to_n, ta_sd_xy_rlc, ta_sd_xy_sample_badness, ta_sd_badness_overflow, ta_sd_badness_slack, ta_sd_format_badness_report, ta_sd_word, ta_sd_blend, ta_sd_blit, ta_sd_xy_derive_rlc, ta_sd_xy_mark_full_dirty, ta_sd_xy_rebuild_from_child, ta_sd_xy_blit_glass, ta_sd_glass_paint_xys, ta_sd_xy_push_dirty, ta_sd_gc, ta_sd_shape.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_l2r.c:1-231" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_l2r.c</a> <span class='meta'>[outside PR diff]</span> -- Symlink to spinme/host/shape/ta_shape_l2r.c. The firmware build compiles the same source as that target. Target: Product shapepack encoding and L2R layout. Defines: bits_per_idx, idxs_per_word, ta_shapepack_encode, ta_count_shapepack_word_slots, ta_get_shapepack_word_index, ta_check_shapepack_word_empty, shapepack_word_layout, ta_shapepack_word_ends, ta_shape_l2r_compute_size.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_l2r.h:1-87" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_l2r.h</a> <span class='meta'>[outside PR diff]</span> -- Symlink to spinme/host/shape/ta_shape_l2r.h. The firmware build compiles the same source as that target. Target: Product L2R shape and the shapepack word layout used by hand-written drawing. Defines: ta_shapepack_encode, ta_count_shapepack_word_slots, ta_get_shapepack_word_index, ta_check_shapepack_word_empty, ta_shapepack_word_ends, ta_shape_l2r_compute_size, ta_shape_l2r.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_recolor.c:1-54" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_recolor.c</a> <span class='meta'>[outside PR diff]</span> -- Symlink to spinme/host/shape/ta_shape_recolor.c. The firmware build compiles the same source as that target. Target: Bakes a RecolorShape by copying its child and replacing pixels whose RGB equals the source color, keeping alpha. Defines: ta_shape_recolor_bake.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_recolor.h:1-52" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_recolor.h</a> <span class='meta'>[outside PR diff]</span> -- Symlink to spinme/host/shape/ta_shape_recolor.h. The firmware build compiles the same source as that target. Target: Product recolor shape. Defines: ta_shape_recolor_bake, ta_shape_recolor.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_swap.c:1-80" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_swap.c</a> <span class='meta'>[outside PR diff]</span> -- Symlink to spinme/host/shape/ta_shape_swap.c. The firmware build compiles the same source as that target. Target: Selects the active child. Defines: child_bitmap, ta_shape_swap_bind, ta_shape_swap_set_active, ta_shape_swap_active_idx.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_swap.h:1-55" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_swap.h</a> <span class='meta'>[outside PR diff]</span> -- Symlink to spinme/host/shape/ta_shape_swap.h. The firmware build compiles the same source as that target. Target: SwapShape: up to several same-size children, of which exactly one, selected by the active index, is displayed. Defines: ta_shape_swap_bind, ta_shape_swap_set_active, ta_shape_swap_active_idx, ta_shape_swap.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_t2b.c:1-132" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_t2b.c</a> <span class='meta'>[outside PR diff]</span> -- Symlink to spinme/host/shape/ta_shape_t2b.c. The firmware build compiles the same source as that target. Target: Top-to-bottom layout, including placement along the circle. Defines: ta_t2b_isqrt, ta_t2b_child_ox, ta_shape_t2b_compute_size.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_t2b.h:1-74" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_shape_t2b.h</a> <span class='meta'>[outside PR diff]</span> -- Symlink to spinme/host/shape/ta_shape_t2b.h. The firmware build compiles the same source as that target. Target: Product top-to-bottom stack. Defines: ta_t2b_isqrt, ta_t2b_child_ox, ta_shape_t2b_compute_size, ta_shape_t2b.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_viewport.h:1-37" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_viewport.h</a> <span class='meta'>[outside PR diff]</span> -- Symlink to spinme/host/shape/ta_viewport.h. The firmware build compiles the same source as that target. Target: Product viewport shape. Defines: ta_viewport_bake, ta_shape_viewport.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_text.c:1-103" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_text.c</a> <span class='meta'>[outside PR diff]</span> -- Symlink to spinme/host/shape/ta_text.c. The firmware build compiles the same source as that target. Target: Builds an L2R text line from ASCII text, a glyph map, and kerning, producing packed child indexes. Defines: ta_glyph_map_clear, ta_glyph_map_set, ta_text_build.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_text.h:1-52" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_text.h</a> <span class='meta'>[outside PR diff]</span> -- Symlink to spinme/host/shape/ta_text.h. The firmware build compiles the same source as that target. Target: Builds an L2R text line from glyph bitmaps. Defines: ta_glyph_map_clear, ta_glyph_map_set, ta_text_build, ta_glyph_map.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_glyph_bin.h:1-58" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_glyph_bin.h</a> <span class='meta'>[outside PR diff]</span> -- Symlink to spinme/host/shape/ta_glyph_bin.h. The firmware build compiles the same source as that target. Target: Loads glyphs.bin into pack66 glyphs. Defines: ta_glyph_bin_reset, ta_glyph_bin_load, ta_glyph_bin_fini, ta_base_from_rgba_file, ta_glyph_bin.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_uilayout.c:1-204" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_uilayout.c</a> <span class='meta'>[outside PR diff]</span> -- Symlink to spinme/host/shape/ta_uilayout.c. The firmware build compiles the same source as that target. Target: Implementation of pack66 channel helpers and UILayout word packing. Defines: ta_pack66_a2_weight, ta_pack66_a2_from_weight, ta_pack66_a2_from_u8, ta_pack66_rgba, ta_unpack66, ta_uilo_make, ta_uilo_dirty, ta_uilo_x, ta_uilo_y, ta_uilo_shape, ta_uilo_set_dirty, ta_shape_table_reset, ta_shape_table_set, ta_shape_table_get.</li>
+<li><a href="code:spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_uilayout.h:1-155" target="code">spinme/firmware/waveshare-knob-touch-lcd-1.8/src/ta_host/ta_uilayout.h</a> <span class='meta'>[outside PR diff]</span> -- Symlink to spinme/host/shape/ta_uilayout.h. The firmware build compiles the same source as that target. Target: C definition of ta_pack66_t, alpha weights, the UILayout display-list word, and the bitmap shape used by product drawing. Defines: ta_pack66_a2_weight, ta_pack66_a2_from_weight, ta_pack66_a2_from_u8, ta_pack66_rgba, ta_unpack66, ta_uilo_make, ta_uilo_dirty, ta_uilo_x, ta_uilo_y, ta_uilo_shape, ta_uilo_set_dirty, ta_shape_table_reset, ta_shape_table_set, ta_shape_table_get, ta_shape_bitmap.</li>
+</ul>
+</body>
+</html>

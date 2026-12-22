@@ -47,13 +47,33 @@ typedef struct ta_shape_l2r {
 int ta_shapepack_encode(uint32_t *out, size_t out_cap, size_t *out_n,
                         const unsigned *idxs, size_t n, int tag);
 
-/* Decode one pack word; returns count of idxs written (0 if empty/end).
+/* Count the index positions stored in one packed word.
+ * The packed word stays packed; no index array is written.
  * Arguments:
- *   word: in, uint32_t word
- *   idxs: out, unsigned *idxs
- *   max: in, size_t max
- * Returns: size_t. */
-size_t ta_shapepack_decode_word(uint32_t word, unsigned *idxs, size_t max);
+ *   word: in, packed word; its top 2 bits choose the index width
+ * Returns: number of index positions in the word, 3, 4, 5, or 6. */
+unsigned ta_count_shapepack_word_slots(uint32_t word);
+
+/* Read one index position from one packed word.
+ * Arguments:
+ *   word: in, packed word
+ *   slot: in, position inside the word, starting at 0
+ * Returns: the shape index at that position, including 0. Returns 0 if
+ * slot is past the positions stored in the word. */
+unsigned ta_get_shapepack_word_index(uint32_t word, unsigned slot);
+
+/* Tell whether every index stored in one packed word is 0.
+ * Arguments:
+ *   word: in, packed word
+ * Returns: 1 if every index in the word is 0, otherwise 0. */
+int ta_check_shapepack_word_empty(uint32_t word);
+
+/* 1 if the last index stored in this word is 0, so the shape list ends here.
+ * Only the last index counts. Python twin: shapepack_word_ends.
+ * Arguments:
+ *   word: in, packed word
+ * Returns: 1 if the word ends the list, otherwise 0. */
+int ta_shapepack_word_ends(uint32_t word);
 
 /* Compute w/h from child bitmaps + kernings; sets l2r->w/h.
  * Arguments:

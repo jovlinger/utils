@@ -74,8 +74,7 @@ int ta_t2b_child_ox(const ta_shape_t2b_t *t2b, int ex, int abs_y, int child_w) {
  * Returns: int. */
 int ta_shape_t2b_compute_size(ta_shape_t2b_t *t2b) {
     size_t wi;
-    unsigned tmp[8];
-    int wmax = 0;
+        int wmax = 0;
     int hsum = 0;
     size_t item = 0;
 
@@ -84,22 +83,19 @@ int ta_shape_t2b_compute_size(ta_shape_t2b_t *t2b) {
     }
     wi = 0;
     for (;;) {
-        size_t got = ta_shapepack_decode_word(t2b->pack[wi], tmp, 8);
+        size_t got = ta_count_shapepack_word_slots(t2b->pack[wi]);
         size_t i;
 
-        if (got == 0) {
-            break;
-        }
         for (i = 0; i < got; i++) {
             ta_shape_bitmap_t *ch;
             int kern = 0;
             int cw;
             int chh;
 
-            if (tmp[i] == 0) {
+            if (ta_get_shapepack_word_index(t2b->pack[wi], (unsigned)i) == 0) {
                 continue;
             }
-            ch = ta_shape_table_get(tmp[i]);
+            ch = ta_shape_table_get(ta_get_shapepack_word_index(t2b->pack[wi], (unsigned)i));
             if (ch == NULL) {
                 return -1;
             }
@@ -123,6 +119,10 @@ int ta_shape_t2b_compute_size(ta_shape_t2b_t *t2b) {
             }
             hsum += kern;
             item++;
+        }
+        /* End when the last index in this word is 0. */
+        if (ta_shapepack_word_ends(t2b->pack[wi])) {
+            break;
         }
         wi++;
     }
