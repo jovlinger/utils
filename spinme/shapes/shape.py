@@ -64,7 +64,6 @@ which keeps XYShape out of content recursion.
 from __future__ import annotations
 from .c_docstrings import annotate_c_docstrings
 
-import re
 from dataclasses import field
 from pathlib import Path
 from typing import (
@@ -80,85 +79,85 @@ from typing import (
     Type,
 )
 
-# One file defines each struct. C includes this header, and the Python
-# classes below read the same definitions to create their fields.
+# One file defines each struct. C includes this header. Python gives the
+# same header text to cffi, and cffi reports the fields.
 STRUCT_HEADER: Path = Path(__file__).resolve().parent / "lib" / "ta_shape_dispatch.h"
 
-_TYPEDEF_RE = re.compile(
-    r"typedef\s+struct\s+(\w+)\s*\{(.*?)\}\s*\1\s*;",
-    re.DOTALL,
-)
-_FIELD_RE = re.compile(
-    r"^(?:const\s+)?[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)*?(?:\s+(\*+)|\s+)\s*"
-    r"([A-Za-z_]\w*)\s*(?:\[\s*(\d+)\s*\])?$"
-)
-
-
-class StructField:
-    """One field read from a typedef in STRUCT_HEADER."""
-
-    def __init__(self, name: str, pointer: bool, array_len: Optional[int]) -> None:
-        self.name: str = name
-        self.pointer: bool = pointer
-        self.array_len: Optional[int] = array_len
-
-
-def _header_text() -> str:
-    return STRUCT_HEADER.read_text(encoding="ascii")
+_SHAPE_FFI: Any = None
 
 
 def struct_snippet(struct_name: str) -> str:
-    """Return the comment and typedef of struct_name from STRUCT_HEADER."""
-    text: str = _header_text()
-    match: Optional[re.Match[str]]
-    for match in _TYPEDEF_RE.finditer(text):
-        if match.group(1) != struct_name:
-            continue
-        start: int = match.start()
-        before: str = text[:start].rstrip()
-        if before.endswith("*/"):
-            comment_start: int = before.rfind("/*")
-            # Keep the comment only when it sits directly above this typedef
-            # and describes this struct.
-            comment: str = before[comment_start:] if comment_start >= 0 else ""
-            # before ends with the closing */ of this comment, so exclude
-            # those two characters when checking for an earlier comment end.
-            if (
-                comment_start >= 0
-                and "*/" not in comment[2:-2]
-                and comment.startswith(f"/* {struct_name} ")
-            ):
-                start = comment_start
-        return text[start : match.end()] + "\n"
-    raise KeyError(f"{struct_name} is not defined in {STRUCT_HEADER}")
+    """Return the comment and typedef text of struct_name from STRUCT_HEADER.
+
+    This copies the comment and the typedef. It does not interpret the
+    fields. cffi reads the fields in struct_fields.
+    """
+    text: str = STRUCT_HEADER.read_text(encoding="ascii")
+    start: int = text.find(f"typedef struct {struct_name}")
+    if start < 0:
+        raise KeyError(f"{struct_name} is not defined in {STRUCT_HEADER}")
+    end_token: str = f"}} {struct_name};"
+    end: int = text.find(end_token, start)
+    if end < 0:
+        raise KeyError(f"{struct_name} is not defined in {STRUCT_HEADER}")
+    before: str = text[:start].rstrip()
+    comment_prefix: str = f"/* {struct_name} "
+    if before.endswith("*/"):
+        comment_start: int = before.rfind("/*")
+        comment: str = before[comment_start:] if comment_start >= 0 else ""
+        if comment_start >= 0 and comment.startswith(comment_prefix):
+            start = comment_start
+    return text[start : end + len(end_token)] + "\n"
 
 
-def struct_fields(struct_name: str) -> List[StructField]:
-    """Interpret the fields of struct_name from STRUCT_HEADER."""
-    snippet: str = struct_snippet(struct_name)
-    match: Optional[re.Match[str]] = _TYPEDEF_RE.search(snippet)
-    if match is None:
-        raise KeyError(struct_name)
-    body: str = re.sub(r"/\*.*?\*/", "", match.group(2), flags=re.DOTALL)
-    found: List[StructField] = []
-    decl: str
-    for decl in body.split(";"):
-        decl = " ".join(decl.split())
-        if not decl:
-            continue
-        field_match: Optional[re.Match[str]] = _FIELD_RE.match(decl)
-        if field_match is None:
-            raise ValueError(f"cannot read field {decl!r} in {struct_name}")
+def _shape_cdef() -> str:
+    """C declarations cffi can read from the shared shape header."""
+    text: str = STRUCT_HEADER.read_text(encoding="ascii")
+    start: int = text.find("typedef struct BitMapShape_struct")
+    if start < 0:
+        raise KeyError(f"shape structs are not defined in {STRUCT_HEADER}")
+    body: str = text[start:]
+    endif_at: int = body.rfind("#endif")
+    if endif_at >= 0:
+        body = body[:endif_at]
+    return (
+        "typedef unsigned char uint8_t;\n"
+        "typedef unsigned short uint16_t;\n"
+        "typedef short int16_t;\n"
+        "typedef unsigned int uint32_t;\n"
+        "typedef int int32_t;\n"
+        "typedef signed char int8_t;\n"
+        "typedef unsigned long size_t;\n"
+        "typedef uint32_t ta_pack66_t;\n"
+        "typedef union Shape Shape;\n"
+        + body
+    )
+
+
+def _shape_ffi() -> Any:
+    """Return the cffi parser loaded with the shared shape header."""
+    global _SHAPE_FFI
+    if _SHAPE_FFI is None:
+        from cffi import FFI
+
+        ffi: Any = FFI()
+        ffi.cdef(_shape_cdef())
+        _SHAPE_FFI = ffi
+    return _SHAPE_FFI
+
+
+def struct_fields(struct_name: str) -> List[Tuple[str, bool, Optional[int]]]:
+    """Return (name, pointer, array_len) for each field cffi reads."""
+    ctype: Any = _shape_ffi().typeof(struct_name)
+    found: List[Tuple[str, bool, Optional[int]]] = []
+    fname: str
+    fdecl: Any
+    for fname, fdecl in ctype.fields:
+        ftype: Any = fdecl.type
         array_len: Optional[int] = None
-        if field_match.group(3) is not None:
-            array_len = int(field_match.group(3))
-        found.append(
-            StructField(
-                field_match.group(2),
-                bool(field_match.group(1)),
-                array_len,
-            )
-        )
+        if ftype.kind == "array":
+            array_len = int(ftype.length)
+        found.append((str(fname), ftype.kind == "pointer", array_len))
     return found
 
 
@@ -166,13 +165,12 @@ def shared_struct(
     defaults: Optional[Mapping[str, Any]] = None,
     factories: Optional[Mapping[str, Callable[[], Any]]] = None,
 ) -> Callable[[Type[Any]], Type[Any]]:
-    """Give a Python class the fields of its struct in STRUCT_HEADER.
+    """Give a Python class the fields cffi reads from STRUCT_HEADER.
 
     Apply this decorator under @dataclass, so dataclass builds its
-    constructor from the fields read from the header. defaults and
-    factories set initial values; they do not add fields. Fields already
-    declared on the class that are absent from the struct stay as
-    Python-only attributes.
+    constructor from those fields. defaults and factories set initial
+    values; they do not add fields. Fields already declared on the class
+    that are absent from the struct stay as Python-only attributes.
     """
     default_values: Mapping[str, Any] = defaults or {}
     factory_values: Mapping[str, Callable[[], Any]] = factories or {}
@@ -180,42 +178,46 @@ def shared_struct(
     def decorate(cls: Type[Any]) -> Type[Any]:
         struct_name: str = cls.c_struct_name
         annotations: Dict[str, Any] = dict(getattr(cls, "__annotations__", {}))
-        parsed: List[StructField] = struct_fields(struct_name)
         ordered: Dict[str, Any] = {}
-        item: StructField
-        for item in parsed:
-            if item.array_len is not None or item.name == "table":
-                ordered[item.name] = "Any"
-                if item.name in factory_values:
-                    factory: Callable[[], Any] = factory_values[item.name]
-                    setattr(cls, item.name, field(default_factory=factory))
-                elif item.array_len is not None:
-                    length: int = item.array_len
+        item: Tuple[str, bool, Optional[int]]
+        for item in struct_fields(struct_name):
+            field_name: str = item[0]
+            pointer: bool = item[1]
+            array_len: Optional[int] = item[2]
+            if array_len is not None or field_name == "table":
+                ordered[field_name] = "Any"
+                if field_name in factory_values:
+                    factory: Callable[[], Any] = factory_values[field_name]
+                    setattr(cls, field_name, field(default_factory=factory))
+                elif array_len is not None:
+                    length: int = array_len
                     setattr(
                         cls,
-                        item.name,
+                        field_name,
                         field(default_factory=lambda length=length: [0] * length),
                     )
                 else:
-                    setattr(cls, item.name, field(default_factory=list))
-            elif item.pointer:
-                ordered[item.name] = "Any"
-                if item.name in factory_values:
+                    setattr(cls, field_name, field(default_factory=list))
+            elif pointer:
+                ordered[field_name] = "Any"
+                if field_name in factory_values:
                     setattr(
                         cls,
-                        item.name,
-                        field(default_factory=factory_values[item.name]),
+                        field_name,
+                        field(default_factory=factory_values[field_name]),
                     )
                 else:
-                    setattr(cls, item.name, default_values.get(item.name, None))
+                    setattr(
+                        cls, field_name, default_values.get(field_name, None)
+                    )
             else:
-                ordered[item.name] = "int"
-                if item.name in default_values:
-                    setattr(cls, item.name, default_values[item.name])
-                elif item.name == "tag" and hasattr(cls, "enum_value"):
-                    setattr(cls, item.name, int(cls.enum_value))
+                ordered[field_name] = "int"
+                if field_name in default_values:
+                    setattr(cls, field_name, default_values[field_name])
+                elif field_name == "tag" and hasattr(cls, "enum_value"):
+                    setattr(cls, field_name, int(cls.enum_value))
                 else:
-                    setattr(cls, item.name, 0)
+                    setattr(cls, field_name, 0)
         # Python-only attributes declared on the class follow the struct fields.
         name: str
         for name, annotation in annotations.items():
@@ -257,10 +259,11 @@ TA_KV_DEF_SCROLL_MS: int = 40
 TA_KV_DEF_SCROLL_STEP: int = 2
 TA_PHASE1_SCROLL_GAP: int = 24
 
-# The 10-bit shape table: 1024 entries, one shape object per used index.
-# The table is one module-level list named shapes.
-# C twins: shape_table_set stores one shape at one index, and
-# shape_table_get returns the shape at one index.
+# The 10-bit shape table: 1024 slots, one shape object per used index.
+# A 10-bit index names a slot, so this table is the slot store. It is not
+# a shapepack. Shapepacks store lists of these indexes.
+# C twins: shape_table_set, shape_table_get, shape_table_clear, and
+# shape_table_foldl.
 shapes: List[Optional["Shape"]] = [None] * TA_SHAPE_MAX
 
 
@@ -288,6 +291,22 @@ def shape_table_clear() -> None:
     i: int
     for i in range(int(TA_SHAPE_MAX)):
         shapes[i] = None
+
+
+def shape_table_foldl(
+    fun: Callable[[Any, Optional["Shape"]], Any], acc: Any
+) -> Any:
+    """Fold left over the shapes stored in the shape table.
+
+    fun(acc, shape) returns the next accumulator. Empty slots are skipped.
+    C twin: shape_table_foldl.
+    """
+    idx: int
+    for idx in range(int(TA_SHAPE_MAX)):
+        shape: Optional[Shape] = shape_table_get(idx)
+        if shape is not None:
+            acc = fun(acc, shape)
+    return acc
 
 
 # One global list of shape classes. The C generator reads it to write
@@ -355,20 +374,19 @@ class Shape:
 
     @classmethod
     def dispatch_paint_local(cls, shape: Optional["Shape"]) -> None:
-        """Choose paint_local for the one shape passed in.
+        """Call paint_local on the one shape passed in.
 
-        C twin: ContentShape_paint_local_dispatch, paint phase 2a.
+        C twin: a switch on the shape tag, then that class's paint_local.
+        Python calls the method on the shape object. ContentShape and
+        XYShapeBase ignore a shape that is not an instance of that base.
         Local pixmap bake only. Nothing is written to the screen.
         The shape stays dirty.
-        ContentShape checks content shape classes. XYShapeBase bakes the one child.
         """
         if shape is None:
             return
-        tag: int = int(shape.tag)
-        for leaf in registered_shape_classes(cls):
-            if tag == int(leaf.enum_value):
-                shape.paint_local()
-                return
+        if cls is not Shape and not isinstance(shape, cls):
+            return
+        shape.paint_local()
 
     @classmethod
     def dispatch_paint_screen(
@@ -376,29 +394,26 @@ class Shape:
         shape: Optional["Shape"],
         pushes: Optional[List[Tuple[int, int, int, int, int]]] = None,
     ) -> None:
-        """Choose paint_screen for the one shape passed in.
-        C twin: XYShape_paint_screen_dispatch, paint phase 2b.
+        """Call paint_screen on the one shape passed in.
 
-        Only the XYShape class is in the screen switch. Content tags do nothing.
+        C twin: a switch on the shape tag. Python calls the method on the
+        shape object. Only XYShape writes the screen. A content shape's
+        paint_screen does nothing.
         """
         if shape is None:
             return
-        tag: int = int(shape.tag)
-        for leaf in registered_shape_classes(cls):
-            if tag == int(leaf.enum_value):
-                shape.paint_screen(pushes if pushes is not None else [])
-                return
+        if cls is not Shape and not isinstance(shape, cls):
+            return
+        shape.paint_screen(pushes if pushes is not None else [])
 
     @classmethod
     def dispatch_clear_dirty(cls, shape: Optional["Shape"]) -> None:
-        """Clear dirty after paint 2b. Recurses like dirty()."""
+        """Call clear_dirty on the one shape passed in."""
         if shape is None:
             return
-        tag: int = int(shape.tag)
-        for leaf in registered_shape_classes(cls):
-            if tag == int(leaf.enum_value):
-                shape.clear_dirty()
-                return
+        if cls is not Shape and not isinstance(shape, cls):
+            return
+        shape.clear_dirty()
 
     def any_dirty(self) -> int:
         """Return 1 if this shape is dirty, otherwise 0.
@@ -588,11 +603,12 @@ def update_all(time_millis: int) -> None:
     1023 and calls update(time_millis) on the shape in each occupied
     slot. Each shape object's own update method runs.
     """
-    idx: int
-    for idx in range(int(TA_SHAPE_MAX)):
-        shape: Optional[Shape] = shape_table_get(idx)
+    def visit(acc: None, shape: Optional[Shape]) -> None:
         if shape is not None:
             shape.update(time_millis)
+        return acc
+
+    shape_table_foldl(visit, None)
 
 
 def draw_all() -> None:
@@ -602,11 +618,12 @@ def draw_all() -> None:
     C twin: draw_all. The loop visits table slots from index 0 through
     1023 and calls draw() on the shape in each occupied slot.
     """
-    idx: int
-    for idx in range(int(TA_SHAPE_MAX)):
-        shape: Optional[Shape] = shape_table_get(idx)
+    def visit(acc: None, shape: Optional[Shape]) -> None:
         if shape is not None:
             shape.draw()
+        return acc
+
+    shape_table_foldl(visit, None)
 
 
 def is_dirty(shape: Optional["Shape"]) -> int:
@@ -621,12 +638,12 @@ def is_dirty(shape: Optional["Shape"]) -> int:
     """
     if shape is None:
         return 0
-    tag: int = int(shape.tag)
-    leaf: Type[Shape]
-    for leaf in registered_shape_classes():
-        if tag == int(leaf.enum_value):
-            return int(shape.any_dirty())
-    return 0
+    # C returns 0 when the tag is not a known shape class. A Python shape
+    # object keeps its class when a test writes a different tag, so a tag
+    # that does not match the object's class is treated as unknown.
+    if int(shape.tag) != int(type(shape).enum_value):
+        return 0
+    return int(shape.any_dirty())
 
 
 def child_any_dirty(child: Optional["Shape"]) -> int:

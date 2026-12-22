@@ -93,6 +93,27 @@ void shape_table_clear(void)
     }
 }
 
+/* Fold left over the shapes stored in the shape table.
+ * Arguments:
+ *   fun: in, callback fun(acc, shape) returning the next accumulator
+ *   acc: inout, accumulator passed to the first call
+ * Returns: the accumulator after the last occupied slot. */
+void *shape_table_foldl(shapepack_fold_fn fun, void *acc)
+{
+    unsigned idx;
+
+    if (fun == 0) {
+        return acc;
+    }
+    for (idx = 0u; idx < IR_SLOT_MAX; idx++) {
+        Shape *shape = shape_table_get(idx);
+        if (shape != 0) {
+            acc = fun(acc, shape);
+        }
+    }
+    return acc;
+}
+
 /* Bake the local pixmap of one shape. Paint phase 2a leaves the shape dirty.
  * Arguments:
  *   self: in, shape to bake

@@ -181,6 +181,16 @@ void shape_table_clear(void);
 /* Fold callback: acc and one shape pointer produce the next acc. */
 typedef void *(*shapepack_fold_fn)(void *acc, Shape *shape);
 
+/* Fold left over the shapes stored in the shape table.
+ * fun is called once for each occupied slot, from index 0 through 1023.
+ * Empty slots are skipped. Returns the final accumulator.
+ * Python twin: shape_table_foldl.
+ * Arguments:
+ *   fun: in, callback fun(acc, shape) returning the next accumulator
+ *   acc: inout, void *acc
+ * Returns: void *. */
+void *shape_table_foldl(shapepack_fold_fn fun, void *acc);
+
 /* Fold left over a packed shape list, without unpacking it into an array.
  * fun is called once for each nonzero shape index, in list order.
  * Returns the final accumulator.
@@ -269,8 +279,7 @@ void ta_shape_paint(Shape *xy_root);
 
 /* Shape struct definitions.
  * This is the one definition of each struct. Generated C includes
- * this header, and the Python shape classes read the same text to
- * create their fields. */
+ * this header, and cffi reads the same text to create the Python fields. */
 #include <stddef.h>
 
 /* BitMapShape_struct -- 1:1 Python BitMapShape.

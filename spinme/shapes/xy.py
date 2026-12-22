@@ -137,6 +137,8 @@ def paint(
 
     2a stays dirty and never composites to glass. 2b is XYShape-only.
     ContentShape roots are rejected by construction (type is XYShape).
+    Callers that store roots as a shapepack visit them with
+    shapepack_foldl or fold_xy_roots, then paint each reached root.
     """
     out: List[PaintPush]
     if pushes is None:
