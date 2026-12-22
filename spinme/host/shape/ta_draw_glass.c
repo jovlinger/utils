@@ -1,7 +1,6 @@
 #include "ta_draw_glass.h"
 
 #include "ta_chrome_icons.h"
-#include "ta_draw_phase1.h"
 #include "ta_draw_update.h"
 #include "ta_hit_dispatch.h"
 #include "ta_shape_l2r.h"
@@ -9,11 +8,11 @@
 #include "ta_shape_swap.h"
 #include "ta_shape_t2b.h"
 #include "ta_runtime_cfg.h"
-#include "ta_stack_compose.h"
 #include "ta_viewport.h"
 #include "ta_wire.h"
 #include "ta_ws_ui.h"
-#include "ta_ir_glass.h"
+#include "generated_draw.h"
+#include "ta_shape_dispatch.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -90,6 +89,7 @@ typedef struct glass_state {
     ta_shape_bitmap_t empty_bm;
     ta_pack66_t empty_px;
     ta_follow_chrome_t chrome;
+    XYShape_struct xy_roots[TA_FOLLOW_N];
     ta_draw_scene_t scene;
     ta_draw_node_t nodes[TA_FOLLOW_N];
     uint8_t polled;
@@ -1104,40 +1104,53 @@ int ta_glass_add_page(unsigned shape_idx) {
     return (int)(g.swap.n - 1);
 }
 
-/*
- * Paint: bounding-rect push with already-composited pixels.
- * Update marks dirty; bake fills local bitmaps; paint does not use per-row
- * RLC (mark_full was a no-op band). Granular RLC remains in ta_shape_draw for
- * tests / todo:15ee6723 research -- not the follow glass path.
+/* Publish the follow slots as XYShape roots for generated draw_roots.
+ * XYShape indexes are 940..949, above the page bitmaps at 920 and 921.
+ * Arguments: none.
+ * Returns: nothing. */
+static void glass_publish_xy_roots(void) {
+    unsigned idxs[TA_FOLLOW_N];
+    size_t i;
 
- * Arguments:
- *   ex: in, int ex
- *   ey: in, int ey
- *   ew: in, int ew
- *   eh: in, int eh
- *   px: in, const ta_pack66_t *px
- *   stride_px: in, int stride_px
- * Returns: int. */
-static int glass_push_xy(int ex, int ey, int ew, int eh, const ta_pack66_t *px,
-                         int stride_px) {
-    if (px == NULL || ew <= 0 || eh <= 0) {
-        return -1;
+    for (i = 0; i < TA_FOLLOW_N; i++) {
+        ta_uilayout_t w = g.chrome.uilo[i];
+        unsigned content = ta_uilo_shape(w);
+        ta_shape_bitmap_t *hdr = ta_shape_table_get(content);
+        XYShape_struct *xy = &g.xy_roots[i];
+
+        xy->tag = 7u;
+        xy->x = (int16_t)ta_uilo_x(w);
+        xy->y = (int16_t)ta_uilo_y(w);
+        xy->child_idx = content;
+        xy->share_child_pixmap = 0;
+        if (hdr != NULL) {
+            xy->w = hdr->w;
+            xy->h = hdr->h;
+            xy->pixels = hdr->pixels;
+        }
+        xy->dirty = (ta_uilo_dirty(w) && hdr != NULL && hdr->dirty) ? 1 : 0;
+        idxs[i] = TA_GLASS_IDX_XY0 + (unsigned)i;
+        shape_table_set(idxs[i], (Shape *)xy);
     }
-    if (g.be == NULL || g.be->push_rect == NULL) {
-        return -1;
-    }
-    g.be->push_rect(ex, ey, ew, eh, px, stride_px);
-    return 0;
+    (void)ir_set_static_root_list(63u, idxs, TA_FOLLOW_N);
 }
 
-/* ta_glass_paint -- Ta glass paint.
+/* Clear the UILayout dirty bits after generated draw has painted.
  * Arguments: none.
- * Returns: int. */
+ * Returns: nothing. */
+static void glass_clear_uilo_dirty(void) {
+    size_t i;
+
+    for (i = 0; i < g.chrome.n; i++) {
+        g.chrome.uilo[i] = ta_uilo_set_dirty(g.chrome.uilo[i], 0);
+    }
+}
+
+/* ta_glass_paint -- Paint the glass through generated draw_roots.
+ * Arguments: none.
+ * Returns: number of rectangles written, or -1 on error. */
 int ta_glass_paint(void) {
-    ta_phase1_opts_t opts;
-    ta_phase2_push_t pushes[TA_FOLLOW_N * 2];
     int n;
-    int i;
 
     if (!g.installed) {
         return 0;
@@ -1145,150 +1158,17 @@ int ta_glass_paint(void) {
     if (!g.lit) {
         return 0; /* dark glass: keep dirty for the wake paint */
     }
-    /* Linked IR: ContentShape 2a + XYShape 2b + clear. Stub screen does
-     * not write the panel; phase1/phase2 still own product pixels.
-     * Host DRAW_CORE and firmware ta_host both static-link the same units. */
-    (void)ta_ir_glass_paint();
-    /* Non-zero SwapShape page: one full-panel child, not follow chrome. */
-    if (g.swap.active != 0) {
-        const ta_shape_bitmap_t *hdr;
-
-        if (ta_shape_swap_bind(&g.swap) != 0 || g.swap.pixels == NULL) {
-            g.st.errors++;
-            return -1;
-        }
-        hdr = ta_shape_table_get(ta_shape_swap_active_idx(&g.swap));
-        if (hdr == NULL || hdr->pixels == NULL) {
-            g.st.errors++;
-            return -1;
-        }
-        if (glass_push_xy(0, 0, (int)g.swap.w, (int)g.swap.h, hdr->pixels,
-                          (int)hdr->w) != 0) {
-            g.st.errors++;
-            return -1;
-        }
-        g.swap.dirty = 0;
-        g.st.pushes++;
-        g.st.paints++;
-        return 1;
-    }
-    memset(&opts, 0, sizeof(opts));
-    opts.base_shape_idx = TA_GLASS_IDX_BASE;
-    opts.base_x = ta_uilo_x(g.chrome.uilo[TA_FOLLOW_BASE]);
-    opts.base_y = ta_uilo_y(g.chrome.uilo[TA_FOLLOW_BASE]);
-    /* TITLE overlaps META on the transport band; transparent title paper +
-     * stack_compose keeps album/artist ink under soft title glyphs. */
-    opts.viewport_no_base = 1;
-    if (ta_draw_phase1(&g.scene, &opts) != 0) {
-        g.st.errors++;
-        return -1;
-    }
-    n = ta_draw_phase2(&g.scene, pushes, sizeof(pushes) / sizeof(pushes[0]));
+    glass_publish_xy_roots();
+    draw_set_output(g.be->push_rect, NULL, NULL);
+    draw_set_panel((int)g.cfg.panel_w, (int)g.cfg.panel_h, g.selecting_overlay,
+                   TA_GLASS_IDX_SWAP);
+    n = draw_roots();
     if (n < 0) {
         g.st.errors++;
         return -1;
     }
-    /* phase2 lists nearest first; the glass wants farthest first so a
-     * partially overlapping lower never overpaints a nearer rect. */
-    for (i = n - 1; i >= 0; i--) {
-        const ta_shape_bitmap_t *hdr = ta_shape_table_get(pushes[i].shape_idx);
-        int ex;
-        int ey;
-        int ew;
-        int eh;
-
-        if (hdr == NULL || hdr->pixels == NULL) {
-            continue;
-        }
-        ex = pushes[i].exterior.x;
-        ey = pushes[i].exterior.y;
-        ew = pushes[i].exterior.w;
-        eh = pushes[i].exterior.h;
-        /* Compose under soft/overlapping exteriors: base + every farther
-         * follow layer + this shape. TITLE sits on the transport band and
-         * overlaps META album/artist; a bare title push with base crop
-         * wiped that listing. Same for TRANSPORT/NAV hollow chrome. */
-        if ((pushes[i].shape_idx == TA_GLASS_IDX_TRANSPORT ||
-             pushes[i].shape_idx == TA_GLASS_IDX_NAV ||
-             pushes[i].shape_idx == TA_GLASS_IDX_TITLE_VP ||
-             pushes[i].shape_idx == TA_GLASS_IDX_TITLE_RC) &&
-            ew > 0 && eh > 0 &&
-            (size_t)ew * (size_t)eh <=
-                (size_t)g.cfg.panel_w * (size_t)g.cfg.panel_h) {
-            ta_pack66_t *composed;
-            size_t top_slot = TA_FOLLOW_TRANSPORT;
-            size_t slot;
-
-            composed = (ta_pack66_t *)malloc((size_t)ew * (size_t)eh *
-                                             sizeof(ta_pack66_t));
-            if (composed == NULL) {
-                g.st.errors++;
-                return -1;
-            }
-            for (slot = 0; slot < g.chrome.n; slot++) {
-                if (ta_uilo_shape(g.chrome.uilo[slot]) == pushes[i].shape_idx) {
-                    top_slot = slot;
-                    break;
-                }
-            }
-            if (ta_stack_compose_exterior(
-                    composed, (uint16_t)ew, (uint16_t)eh, ex, ey, &g.base,
-                    ta_uilo_x(g.chrome.uilo[TA_FOLLOW_BASE]),
-                    ta_uilo_y(g.chrome.uilo[TA_FOLLOW_BASE]), g.chrome.uilo,
-                    g.chrome.n, top_slot, hdr) == 0) {
-                if (glass_push_xy(ex, ey, ew, eh, composed, ew) != 0) {
-                    free(composed);
-                    g.st.errors++;
-                    return -1;
-                }
-                free(composed);
-                g.st.pushes++;
-                continue;
-            }
-            free(composed);
-        }
-        if (glass_push_xy(ex, ey, ew, eh, hdr->pixels, (int)hdr->w) != 0) {
-            g.st.errors++;
-            return -1;
-        }
-        g.st.pushes++;
-    }
-    if (g.selecting_overlay && g.cfg.panel_w >= 100 && g.cfg.panel_h >= 100) {
-        ta_pack66_t *ring =
-            (ta_pack66_t *)malloc(100u * 100u * sizeof(ta_pack66_t));
-        int cx = 50;
-        int cy = 50;
-        int x;
-        int y;
-        ta_pack66_t accent = ta_pack66_rgba(50, 40, 8, 3);
-
-        if (ring == NULL) {
-            g.st.errors++;
-            return -1;
-        }
-        ta_chrome_icon_clear(ring, 100);
-        for (y = 0; y < 100; y++) {
-            for (x = 0; x < 100; x++) {
-                int dx = x - cx;
-                int dy = y - cy;
-                int d2 = dx * dx + dy * dy;
-
-                if (d2 <= 50 * 50 && d2 >= 42 * 42) {
-                    ring[(size_t)y * 100u + (size_t)x] = accent;
-                }
-            }
-        }
-        if (glass_push_xy((int)g.cfg.panel_w / 2 - 50,
-                          (int)g.cfg.panel_h / 2 - 50, 100, 100, ring,
-                          100) != 0) {
-            free(ring);
-            g.st.errors++;
-            return -1;
-        }
-        free(ring);
-        g.st.pushes++;
-        n++;
-    }
+    glass_clear_uilo_dirty();
+    g.st.pushes += (unsigned)n;
     g.st.paints++;
     return n;
 }

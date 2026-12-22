@@ -5,14 +5,13 @@
  * Glue (device or host test) provides a backend seam (pixel alloc, exterior
  * push, backlight, wall clock) and a config (panel size, base pixels, glyph
  * map). Draw builds the chrome on DRAW_SET_SHAPE_STACK, keeps text / status
- * state, runs update -> phase1 -> phase2 and pushes whole exteriors
- * farthest-first. No panel-sized glass shadow: per-shape local pixmaps with
- * the base crop composited under each text line (PLAN Q1).
+ * state, runs update, then generated draw_roots writes the XYShape roots.
+ * No panel-sized glass shadow: per-shape local pixmaps, composed into each
+ * written rectangle.
  */
 #ifndef SPINME_TA_DRAW_GLASS_H
 #define SPINME_TA_DRAW_GLASS_H
 
-#include "ta_draw_phase2.h"
 #include "ta_event.h"
 #include "ta_follow_chrome.h"
 #include "ta_text.h"
@@ -41,7 +40,8 @@ enum {
     TA_GLASS_IDX_DEBUG = 911, /* 6 oclock debug control */
     TA_GLASS_IDX_META_T2B = 912, /* zone+artist+album T2B stack */
     TA_GLASS_IDX_EMPTY = 913,    /* 1x1 hole; unused follow slots */
-    TA_GLASS_IDX_TITLE_RC = 914  /* optional Recolor on the title graph */
+    TA_GLASS_IDX_TITLE_RC = 914, /* optional Recolor on the title graph */
+    TA_GLASS_IDX_XY0 = 940       /* XYShape roots 940..949 for the follow slots */
 };
 
 /* Title Recolor nest (product TITLE graph). */
@@ -220,7 +220,7 @@ int ta_glass_last_did_title(void);
  * Arguments: none.
  * Returns: int. */
 int ta_glass_last_did_clock(void);
-/* phase1 + phase2 + farthest-first pushes. Returns pushes or -1.
+/* Generated draw_roots writes the XYShape roots. Returns pushes or -1.
  * Arguments: none.
  * Returns: int. */
 int ta_glass_paint(void);

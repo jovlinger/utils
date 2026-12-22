@@ -22,6 +22,7 @@ from shapes.swap import SwapShape
 from shapes.t2b import T2BShape
 from shapes.shape import Shape
 from shapes.c_docstrings import annotate_c_docstrings, documented as documented_render
+from shapes.emit_draw_c import DRAW_C, DRAW_H, SHAPE_C
 from shapes.viewport import ViewportMotion, ViewportShape
 from shapes.xy import XYShape
 
@@ -140,11 +141,12 @@ def _preamble(shape_comment: str) -> list[str]:
         " * Update does not return bool. Draw has no time_millis.",
         " * Target paint: paint_local (2a) / paint_screen (2b XY only).",
         " * Linked into host DRAW_CORE and firmware ta_host (static).",
-        " * ir_shapes remains smoke; product pixels still phase1/phase2. */",
+        " * Product pixels come from generated shape.c and draw.c. */",
         "",
         "#include <stdint.h>",
         "#include <stddef.h>",
         "#include \"ta_shape_dispatch.h\"",
+        "#include \"generated_draw.h\"",
         "",
     ]
 
@@ -317,7 +319,7 @@ def render_dispatch() -> str:
         " * cleared at end of paint (2a stays dirty; 2b then clear_dirty).",
         " * Update does not return bool. Draw has no time_millis.",
         " * Linked into host DRAW_CORE and firmware ta_host (static).",
-        " * ir_shapes remains smoke; product pixels still phase1/phase2. */",
+        " * Product pixels come from generated shape.c and draw.c. */",
         "",
         "#include <stdint.h>",
         "#include <stddef.h>",
@@ -359,9 +361,22 @@ def _write_or_check(path: Path, text: str, check: bool) -> int:
         print(f"ok bit-identical {path}")
         return 0
     path.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_file() and path.read_text(encoding="ascii") == text:
+        print(f"unchanged {path}")
+        return 0
     path.write_text(text, encoding="ascii")
     print(f"wrote {path}")
     return 0
+
+
+def generated_outputs() -> list[tuple[Path, str]]:
+    """Generated files stored in version control, with their emitted text."""
+    return [
+        (_DEFAULT_COMBINED_OUT, render_combined()),
+        (_GENERATED_DIR / "shape.c", annotate_c_docstrings(SHAPE_C)),
+        (_GENERATED_DIR / "draw.c", annotate_c_docstrings(DRAW_C)),
+        (_GENERATED_DIR / "generated_draw.h", DRAW_H),
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -379,8 +394,15 @@ def main(argv: list[str] | None = None) -> int:
         help="exit 1 if output path would change (bit-identical check)",
     )
     args = ap.parse_args(argv)
-    out: Path = args.output if args.output is not None else _DEFAULT_COMBINED_OUT
-    return _write_or_check(out, render_combined(), args.check)
+    if args.output is not None:
+        return _write_or_check(args.output, render_combined(), args.check)
+    status: int = 0
+    path: Path
+    text: str
+    for path, text in generated_outputs():
+        if _write_or_check(path, text, args.check) != 0:
+            status = 1
+    return status
 
 
 if __name__ == "__main__":

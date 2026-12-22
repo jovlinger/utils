@@ -5,11 +5,12 @@
  * Update does not return bool. Draw has no time_millis.
  * Target paint: paint_local (2a) / paint_screen (2b XY only).
  * Linked into host DRAW_CORE and firmware ta_host (static).
- * ir_shapes remains smoke; product pixels still phase1/phase2. */
+ * Product pixels come from generated shape.c and draw.c. */
 
 #include <stdint.h>
 #include <stddef.h>
 #include "ta_shape_dispatch.h"
+#include "generated_draw.h"
 
 /* BitMapShape_struct is defined in ta_shape_dispatch.h. */
 /* BitMapShape_update -- 1:1 with Python BitMapShape.update.
@@ -111,7 +112,7 @@ void BitMapShape_paint_local(Shape *self)
     if (!BitMapShape_dirty(self)) {
         return;
     }
-    /* local pixmap bake; stay dirty */
+    shape_bake(self);
 }
 
 /* BitMapShape_paint_screen -- 1:1 with Python BitMapShape.paint_screen (content no-op).
@@ -153,11 +154,12 @@ void BitMapShape_clear_dirty(Shape *self)
  * Update does not return bool. Draw has no time_millis.
  * Target paint: paint_local (2a) / paint_screen (2b XY only).
  * Linked into host DRAW_CORE and firmware ta_host (static).
- * ir_shapes remains smoke; product pixels still phase1/phase2. */
+ * Product pixels come from generated shape.c and draw.c. */
 
 #include <stdint.h>
 #include <stddef.h>
 #include "ta_shape_dispatch.h"
+#include "generated_draw.h"
 
 /* L2RShape_struct is defined in ta_shape_dispatch.h. */
 /* L2RShape_update -- 1:1 with Python L2RShape.update.
@@ -265,7 +267,7 @@ void L2RShape_paint_local(Shape *self)
         return;
     }
     ir_paint_pack_local(p->pack);
-    /* local pixmap bake; stay dirty */
+    shape_bake(self);
 }
 
 /* L2RShape_paint_screen -- 1:1 with Python L2RShape.paint_screen (content no-op).
@@ -310,11 +312,12 @@ void L2RShape_clear_dirty(Shape *self)
  * Update does not return bool. Draw has no time_millis.
  * Target paint: paint_local (2a) / paint_screen (2b XY only).
  * Linked into host DRAW_CORE and firmware ta_host (static).
- * ir_shapes remains smoke; product pixels still phase1/phase2. */
+ * Product pixels come from generated shape.c and draw.c. */
 
 #include <stdint.h>
 #include <stddef.h>
 #include "ta_shape_dispatch.h"
+#include "generated_draw.h"
 
 /* ViewportShape_struct is defined in ta_shape_dispatch.h. */
 /* ViewportShape_update -- 1:1 with Python ViewportShape.update.
@@ -459,7 +462,7 @@ void ViewportShape_paint_local(Shape *self)
         return;
     }
     ContentShape_paint_local_dispatch(shape_table_get(s->child_idx));
-    /* local pixmap bake; stay dirty */
+    shape_bake(self);
 }
 
 /* ViewportShape_paint_screen -- 1:1 with Python ViewportShape.paint_screen (content no-op).
@@ -504,11 +507,12 @@ void ViewportShape_clear_dirty(Shape *self)
  * Update does not return bool. Draw has no time_millis.
  * Target paint: paint_local (2a) / paint_screen (2b XY only).
  * Linked into host DRAW_CORE and firmware ta_host (static).
- * ir_shapes remains smoke; product pixels still phase1/phase2. */
+ * Product pixels come from generated shape.c and draw.c. */
 
 #include <stdint.h>
 #include <stddef.h>
 #include "ta_shape_dispatch.h"
+#include "generated_draw.h"
 
 /* SwapShape_struct is defined in ta_shape_dispatch.h. */
 /* SwapShape_update -- 1:1 with Python SwapShape.update.
@@ -630,7 +634,7 @@ void SwapShape_paint_local(Shape *self)
     if (sw->n != 0u && sw->active < sw->n) {
         ContentShape_paint_local_dispatch(shape_table_get(sw->child_idx[sw->active]));
     }
-    /* local pixmap bake; stay dirty */
+    shape_bake(self);
 }
 
 /* SwapShape_paint_screen -- 1:1 with Python SwapShape.paint_screen (content no-op).
@@ -677,11 +681,12 @@ void SwapShape_clear_dirty(Shape *self)
  * Update does not return bool. Draw has no time_millis.
  * Target paint: paint_local (2a) / paint_screen (2b XY only).
  * Linked into host DRAW_CORE and firmware ta_host (static).
- * ir_shapes remains smoke; product pixels still phase1/phase2. */
+ * Product pixels come from generated shape.c and draw.c. */
 
 #include <stdint.h>
 #include <stddef.h>
 #include "ta_shape_dispatch.h"
+#include "generated_draw.h"
 
 /* T2BShape_struct is defined in ta_shape_dispatch.h. */
 /* T2BShape_update -- 1:1 with Python T2BShape.update.
@@ -788,7 +793,7 @@ void T2BShape_paint_local(Shape *self)
         return;
     }
     ir_paint_pack_local(p->pack);
-    /* local pixmap bake; stay dirty */
+    shape_bake(self);
 }
 
 /* T2BShape_paint_screen -- 1:1 with Python T2BShape.paint_screen (content no-op).
@@ -833,11 +838,12 @@ void T2BShape_clear_dirty(Shape *self)
  * Update does not return bool. Draw has no time_millis.
  * Target paint: paint_local (2a) / paint_screen (2b XY only).
  * Linked into host DRAW_CORE and firmware ta_host (static).
- * ir_shapes remains smoke; product pixels still phase1/phase2. */
+ * Product pixels come from generated shape.c and draw.c. */
 
 #include <stdint.h>
 #include <stddef.h>
 #include "ta_shape_dispatch.h"
+#include "generated_draw.h"
 
 /* RecolorShape_struct is defined in ta_shape_dispatch.h. */
 /* RecolorShape_update -- 1:1 with Python RecolorShape.update.
@@ -955,7 +961,7 @@ void RecolorShape_paint_local(Shape *self)
         return;
     }
     ContentShape_paint_local_dispatch(shape_table_get(s->child_idx));
-    /* local pixmap bake; stay dirty */
+    shape_bake(self);
 }
 
 /* RecolorShape_paint_screen -- 1:1 with Python RecolorShape.paint_screen (content no-op).
@@ -1000,11 +1006,12 @@ void RecolorShape_clear_dirty(Shape *self)
  * Update does not return bool. Draw has no time_millis.
  * Target paint: paint_local (2a) / paint_screen (2b XY only).
  * Linked into host DRAW_CORE and firmware ta_host (static).
- * ir_shapes remains smoke; product pixels still phase1/phase2. */
+ * Product pixels come from generated shape.c and draw.c. */
 
 #include <stdint.h>
 #include <stddef.h>
 #include "ta_shape_dispatch.h"
+#include "generated_draw.h"
 
 /* XYShape_struct is defined in ta_shape_dispatch.h. */
 /* XYShape_update -- 1:1 with Python XYShape.update.
@@ -1124,7 +1131,7 @@ void XYShape_paint_local(Shape *self)
         return;
     }
     ContentShape_paint_local_dispatch(shape_table_get(xy->child_idx));
-    /* XY has no local glass; child bake only. Stay dirty. */
+    shape_bake(self);
 }
 
 /* XYShape_paint_screen -- 1:1 with Python XYShape.paint_screen.
@@ -1150,7 +1157,7 @@ void XYShape_paint_screen(Shape *self)
     if (!XYShape_dirty(self)) {
         return;
     }
-    /* glass write stub: xy->x, xy->y, xy->w, xy->h */
+    (void)draw_xy(self);
 }
 
 /* XYShape_clear_dirty -- 1:1 with Python XYShape.clear_dirty.
@@ -1188,7 +1195,7 @@ void XYShape_clear_dirty(Shape *self)
  * cleared at end of paint (2a stays dirty; 2b then clear_dirty).
  * Update does not return bool. Draw has no time_millis.
  * Linked into host DRAW_CORE and firmware ta_host (static).
- * ir_shapes remains smoke; product pixels still phase1/phase2. */
+ * Product pixels come from generated shape.c and draw.c. */
 
 #include <stdint.h>
 #include <stddef.h>
@@ -2166,11 +2173,12 @@ void ir_clear_pack_dirty(const uint32_t *pack)
  * Update does not return bool. Draw has no time_millis.
  * Target paint: paint_local (2a) / paint_screen (2b XY only).
  * Linked into host DRAW_CORE and firmware ta_host (static).
- * ir_shapes remains smoke; product pixels still phase1/phase2. */
+ * Product pixels come from generated shape.c and draw.c. */
 
 #include <stdint.h>
 #include <stddef.h>
 #include "ta_shape_dispatch.h"
+#include "generated_draw.h"
 
 /* update_all -- Update all.
  * Arguments:
@@ -2291,11 +2299,12 @@ void TitleCompose_draw(TitleCompose_struct *self)
  * Update does not return bool. Draw has no time_millis.
  * Target paint: paint_local (2a) / paint_screen (2b XY only).
  * Linked into host DRAW_CORE and firmware ta_host (static).
- * ir_shapes remains smoke; product pixels still phase1/phase2. */
+ * Product pixels come from generated shape.c and draw.c. */
 
 #include <stdint.h>
 #include <stddef.h>
 #include "ta_shape_dispatch.h"
+#include "generated_draw.h"
 
 /* update_all -- Update all.
  * Arguments:

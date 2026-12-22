@@ -453,7 +453,7 @@ class Shape:
             f"    if (!{dirty_fn}(self)) {{\n"
             "        return;\n"
             "    }\n"
-            "    /* local pixmap bake; stay dirty */\n"
+            "    shape_bake(self);\n"
             "}\n")
         )
 

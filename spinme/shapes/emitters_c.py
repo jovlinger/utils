@@ -845,7 +845,7 @@ def _leaf_paint_local_c(self: Any) -> str:
         f"    if (!{dirty_fn}(self)) {{\n"
         "        return;\n"
         "    }\n"
-        "    /* local pixmap bake; stay dirty */\n"
+        "    shape_bake(self);\n"
         "}\n")
     )
 
@@ -858,11 +858,7 @@ def _one_child_paint_local_c(self: Any, *, kind: str) -> str:
     dirty_fn: str = str(self.c_dirty_name)
     enum: str = f"{name}_enum_value"
     var: str = "xy" if kind == "XY" else "s"
-    extra: str = (
-        "    /* XY has no local glass; child bake only. Stay dirty. */\n"
-        if kind == "XY"
-        else "    /* local pixmap bake; stay dirty */\n"
-    )
+    extra: str = "    shape_bake(self);\n"
     return (
         annotate_c_docstrings(f"/* {fn} -- 1:1 with Python {name}.paint_local.\n"
         f" * Paint 2a: {kind} recurse one ContentShape child. Stay dirty.\n"
@@ -919,7 +915,7 @@ def _pack_paint_local_c(self: Any, *, kind: str) -> str:
         "        return;\n"
         "    }\n"
         f"    ir_paint_pack_local({var}->pack);\n"
-        "    /* local pixmap bake; stay dirty */\n"
+        "    shape_bake(self);\n"
         "}\n")
     )
 
@@ -955,7 +951,7 @@ def _swap_paint_local_c(self: Any) -> str:
         "        ContentShape_paint_local_dispatch("
         "shape_table_get(sw->child_idx[sw->active]));\n"
         "    }\n"
-        "    /* local pixmap bake; stay dirty */\n"
+        "    shape_bake(self);\n"
         "}\n")
     )
 
@@ -976,7 +972,7 @@ def _content_paint_screen_c(self: Any) -> str:
 
 
 def _xy_paint_screen_c(self: Any) -> str:
-    """Paint 2b: XY glass write stub; stay dirty until clear."""
+    """Paint 2b: XY writes its rectangle through generated draw_xy."""
     name: str = type(self).__name__
     fn: str = str(self.c_paint_screen_name)
     st: str = str(self.c_struct_name)
@@ -1002,7 +998,7 @@ def _xy_paint_screen_c(self: Any) -> str:
         f"    if (!{dirty_fn}(self)) {{\n"
         "        return;\n"
         "    }\n"
-        "    /* glass write stub: xy->x, xy->y, xy->w, xy->h */\n"
+        "    (void)draw_xy(self);\n"
         "}\n")
     )
 

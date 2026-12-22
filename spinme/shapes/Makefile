@@ -4,11 +4,13 @@
 ROOT := $(abspath ..)
 PYTHON ?= python3
 
-GEN := generated/dispatch.gen.c
+GEN := generated/dispatch.gen.c generated/shape.c generated/draw.c generated/generated_draw.h
 
 GEN_DEPS := \
 	gen_c_methods.py \
 	emitters_c.py \
+	emit_draw_c.py \
+	c_docstrings.py \
 	viewport.py \
 	bitmap.py \
 	l2r.py \

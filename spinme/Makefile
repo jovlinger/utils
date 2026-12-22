@@ -23,10 +23,15 @@ BUILD_DIR := $(ROOT)/build
 .PHONY: shapes-c-methods
 
 # Emitted C from Python IR. Regen when emitter sources change.
-SHAPES_GEN := $(ROOT)/shapes/generated/dispatch.gen.c
+SHAPES_GEN := $(ROOT)/shapes/generated/dispatch.gen.c \
+	$(ROOT)/shapes/generated/shape.c \
+	$(ROOT)/shapes/generated/draw.c \
+	$(ROOT)/shapes/generated/generated_draw.h
 SHAPES_GEN_DEPS := \
 	$(ROOT)/shapes/gen_c_methods.py \
 	$(ROOT)/shapes/emitters_c.py \
+	$(ROOT)/shapes/emit_draw_c.py \
+	$(ROOT)/shapes/c_docstrings.py \
 	$(ROOT)/shapes/viewport.py \
 	$(ROOT)/shapes/bitmap.py \
 	$(ROOT)/shapes/l2r.py \
