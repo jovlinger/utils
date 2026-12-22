@@ -25,7 +25,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import ClassVar, List, Mapping, Optional, Protocol, Sequence
 
-from .constants import (
+from .shape import (
+    register_shape_class,
     TA_SD_SLOTS,
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_RECOLOR,
@@ -38,6 +39,8 @@ from .shape import (
     content_child_clear_dirty,
     content_child_paint_local,
     require_content_child,
+    shape_table_get,
+    shared_struct,
 )
 
 
@@ -48,6 +51,7 @@ class _PixmapChild(Protocol):
 
 
 @dataclass
+@shared_struct()
 class RecolorShape(ContentShape):
     """Python IR Recolor. C: RecolorShape_struct / ta_shape_recolor_t.
 
@@ -64,45 +68,8 @@ class RecolorShape(ContentShape):
     c_paint_screen_name: ClassVar[str] = "RecolorShape_paint_screen"
     c_clear_dirty_name: ClassVar[str] = "RecolorShape_clear_dirty"
 
-    tag: int = TA_SHAPE_TAG_RECOLOR
-    dirty: int = 0
-    w: int = 0
-    h: int = 0
-    pixels: Optional[List[int]] = field(default=None)
-    child_idx: int = 0  # 10-bit idx; C unsigned child_idx
-    from_r6: int = 0
-    from_g6: int = 0
-    from_b6: int = 0
-    to_r6: int = 0
-    to_g6: int = 0
-    to_b6: int = 0
+    # Fields come from RecolorShape_struct in lib/ta_shape_dispatch.h.
 
-    def struct_c(self) -> str:
-        """Emit RecolorShape_struct -- 1:1 with ta_shape_recolor_t."""
-        return (
-            "/* RecolorShape_struct -- 1:1 Python RecolorShape.\n"
-            " * Twins ta_shape_recolor_t (host/shape/ta_shape_recolor.h).\n"
-            f" * Table slot: 10-bit idx, TA_SHAPE_MAX={TA_SHAPE_MAX} "
-            f"TA_SD_SLOTS={TA_SD_SLOTS}.\n"
-            " */\n"
-            "typedef struct RecolorShape_struct {\n"
-            "    /* TA_SHAPE_TAG_RECOLOR = 6; Class.enum_value */\n"
-            "    uint8_t tag;\n"
-            "    uint8_t dirty;\n"
-            "    uint16_t w;\n"
-            "    uint16_t h;\n"
-            "    /* bake target; table-owned */\n"
-            "    ta_pack66_t *pixels;\n"
-            "    /* 10-bit ContentShape idx; XY rejected */\n"
-            "    unsigned child_idx;\n"
-            "    uint8_t from_r6;\n"
-            "    uint8_t from_g6;\n"
-            "    uint8_t from_b6;\n"
-            "    uint8_t to_r6;\n"
-            "    uint8_t to_g6;\n"
-            "    uint8_t to_b6;\n"
-            "} RecolorShape_struct;\n"
-        )
 
     def check_content_child(self, table: Mapping[int, object]) -> None:
         """Type-check child_idx. Raises TypeError if the child is XYShape."""
@@ -177,7 +144,7 @@ class RecolorShape(ContentShape):
         if not int(self.any_dirty()):
             return
         content_child_paint_local(self.child_idx)
-        child = Shape.slot_at(self.child_idx)
+        child = shape_table_get(self.child_idx)
         if (
             self.pixels is not None
             and child is not None
@@ -194,4 +161,4 @@ class RecolorShape(ContentShape):
 from .emitters_c import install_recolor  # noqa: E402
 
 install_recolor(RecolorShape)
-ContentShape.register(RecolorShape)
+register_shape_class(RecolorShape)

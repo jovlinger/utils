@@ -38,19 +38,43 @@ enum {
   FOLLOW_COUNT = 9
 };
 
+/* follow_glass_build -- Follow glass build.
+ * Arguments:
+ *   z: inout, uimk2_zlist *z
+ *   curr: inout, uint8_t *curr
+ *   next: inout, uint8_t *next
+ *   ring: inout, uimk2_ring *ring
+ *   ping: in, uimk2_zlist_ping_fn ping
+ *   ctx: inout, void *ctx
+ * Returns: bool. */
 bool follow_glass_build(uimk2_zlist *z, uint8_t *curr, uint8_t *next,
                         uimk2_ring *ring, uimk2_zlist_ping_fn ping, void *ctx);
 
-/* Copy artist, album, and title. Null becomes empty. Raster paints them. */
+/* Copy artist, album, and title. Null becomes empty. Raster paints them.
+ * Arguments:
+ *   artist: in, const char *artist
+ *   album: in, const char *album
+ *   title: in, const char *title
+ * Returns: nothing. */
 void follow_glass_set_track(const char *artist, const char *album,
                             const char *title);
 
 /* Rewrite the button, the polled digits, and the desired overlay.
- * desired_on is false when the overlay should match the polled digits. */
+ * desired_on is false when the overlay should match the polled digits.
+ * Arguments:
+ *   polled: in, int polled
+ *   desired: in, int desired
+ *   playing: in, bool playing
+ *   desired_on: in, bool desired_on
+ * Returns: nothing. */
 void follow_glass_raster(int polled, int desired, bool playing, bool desired_on);
 
-/* FOLLOW_BASE.px -- sole panel pixmap. Null before build. */
+/* FOLLOW_BASE.px -- sole panel pixmap. Null before build.
+ * Arguments: none.
+ * Returns: uint8_t *. */
 uint8_t *follow_glass_bg_rgba(void);
 
-/* After writing FOLLOW_BASE.px, mark that shape dirty for the next URD. */
+/* After writing FOLLOW_BASE.px, mark that shape dirty for the next URD.
+ * Arguments: none.
+ * Returns: nothing. */
 void follow_glass_bg_mark_dirty(void);

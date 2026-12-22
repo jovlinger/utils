@@ -27,7 +27,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import ClassVar, Mapping, Optional
 
-from .constants import (
+from .shape import (
+    register_shape_class,
     TA_SD_SLOTS,
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_VIEWPORT,
@@ -39,6 +40,7 @@ from .shape import (
     content_child_clear_dirty,
     content_child_paint_local,
     require_content_child,
+    shared_struct,
 )
 
 
@@ -55,6 +57,12 @@ class ViewportMotion:
 
 
 @dataclass
+@shared_struct(
+    defaults={
+        "motion": ViewportMotion.LEFT2RIGHT,
+        "millisperpix": 140,
+    }
+)
 class ViewportShape(ContentShape):
     """Python IR Viewport. C: ViewportShape_struct.
 
@@ -73,48 +81,9 @@ class ViewportShape(ContentShape):
     c_paint_screen_name: ClassVar[str] = "ViewportShape_paint_screen"
     c_clear_dirty_name: ClassVar[str] = "ViewportShape_clear_dirty"
 
-    # -- ta_shape_viewport_t prefix (packing spirit) --
-    tag: int = TA_SHAPE_TAG_VIEWPORT
-    dirty: int = 0
-    w: int = 0  # window width; C uint16_t w
-    h: int = 0  # C uint16_t h
-    pixels: Optional[object] = None  # C: ta_pack66_t *; table-owned, not PyObject
-    child_idx: int = 0  # 10-bit idx; C unsigned child_idx
-    ox: int = 0  # C int16_t ox
-    oy: int = 0  # C int16_t oy
-    # -- IR extras (product analog: ta_ws_update_ctx scroll_ms / step) --
-    motion: int = ViewportMotion.LEFT2RIGHT
-    millisperpix: int = 140
+    # Fields come from ViewportShape_struct in lib/ta_shape_dispatch.h.
+    # motion defaults to LEFT2RIGHT and millisperpix defaults to 140.
 
-    def struct_c(self) -> str:
-        """Emit ViewportShape_struct -- 1:1 with this class."""
-        return (
-            "/* ViewportShape_struct -- 1:1 Python ViewportShape.\n"
-            " * Prefix twins ta_shape_viewport_t (host/shape/ta_viewport.h).\n"
-            " * IR extras motion/millisperpix map product title scroll on\n"
-            " * ta_ws_update_ctx (scroll_ms, scroll_step_px, now_ms).\n"
-            f" * Table slot: 10-bit idx, TA_SHAPE_MAX={TA_SHAPE_MAX} "
-            f"TA_SD_SLOTS={TA_SD_SLOTS}.\n"
-            " */\n"
-            "typedef struct ViewportShape_struct {\n"
-            "    /* TA_SHAPE_TAG_VIEWPORT = 3; Class.enum_value */\n"
-            "    uint8_t tag;\n"
-            "    uint8_t dirty;\n"
-            "    /* window width */\n"
-            "    uint16_t w;\n"
-            "    uint16_t h;\n"
-            "    /* window bake target; table-owned */\n"
-            "    ta_pack66_t *pixels;\n"
-            "    /* 10-bit ContentShape idx; TA_SD_REF_BITS */\n"
-            "    unsigned child_idx;\n"
-            "    int16_t ox;\n"
-            "    int16_t oy;\n"
-            "    /* IR; LEFT2RIGHT = product title ox */\n"
-            "    uint8_t motion;\n"
-            "    /* IR; product analog scroll_ms/scroll_step_px */\n"
-            "    uint32_t millisperpix;\n"
-            "} ViewportShape_struct;\n"
-        )
 
     def check_content_child(self, table: Mapping[int, object]) -> None:
         """Type-check child_idx. Raises TypeError if the child is XYShape."""
@@ -174,4 +143,4 @@ class ViewportShape(ContentShape):
 from .emitters_c import install_viewport  # noqa: E402
 
 install_viewport(ViewportShape)
-ContentShape.register(ViewportShape)
+register_shape_class(ViewportShape)

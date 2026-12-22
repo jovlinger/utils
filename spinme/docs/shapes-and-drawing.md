@@ -448,7 +448,7 @@ def bake_l2r(
         blit_bitmap(l2r.pixels, l2r.w, l2r.h, 0, 0, under)
     ox = 0
     item = 0
-    for child_idx in shapepack_unpack(l2r.pack):  # stops at idx 0
+    shapepack_foldl(l2r.pack, visit_child, None)  # packed list stays packed; stops when the last index in the word is 0
         ch = shape_table[child_idx]
         assert isinstance(ch, ShapeBitMap)
         blit_bitmap(l2r.pixels, l2r.w, l2r.h, ox, 0, ch)
@@ -689,8 +689,8 @@ SPINME_UI_UPDATE_GOLDEN=1 ./build/test_screenshots
 
 # UI demos: Python runner + C test_driver (stdin cmds, stdout PNG paths)
 make build/test_driver
-.venv/bin/pytest -q tests/ui
-REGEN_XY_TIMED=1 .venv/bin/pytest -q tests/ui/test_xy_timed_redraw.py
+.venv/bin/pytest -q -c pytest.ini ../tests/ui/py
+REGEN_XY_TIMED=1 .venv/bin/pytest -q -c pytest.ini ../tests/ui/py/test_xy_timed_redraw.py
 
 ```
 
@@ -700,13 +700,14 @@ paints 360 glass into `build/ui_actual/`, and compares RGB to goldens
 
 ### Host unit tests (shape / glass)
 
-C units: `spinme/host/tests/local/`. UI demos: `spinme/host/tests/ui/`
-(pytest driving `build/test_driver`). Full suite: `(cd spinme/host && make test)`.
-Inventory: [`../host/tests/README.md`](../host/tests/README.md).
+C units: `spinme/tests/<subject>/c/`. UI demos: `spinme/tests/ui/py/`
+(pytest driving `build/test_driver`). Python shape tests: `spinme/tests/shapes/py/`.
+Full suite: `(cd spinme && make test)`.
+Inventory: [`../tests/README.md`](../tests/README.md).
 
 All pixel demos use product `ta_glass_paint` only. Start with
-`tests/ui/test_compose_timed.py` (title Recolor nests + scroll), then
-`tests/ui/test_xy_timed_redraw.py` (timed digit/letter goldens), then
+`tests/ui/py/test_compose_timed.py` (title Recolor nests + scroll), then
+`tests/ui/py/test_xy_timed_redraw.py` (timed digit/letter goldens), then
 focused C constructors (`test_text`, `test_viewport`, `test_shape_swap`,
 `test_shape_recolor`).
 
@@ -719,8 +720,8 @@ focused C constructors (`test_text`, `test_viewport`, `test_shape_swap`,
 | `test_shape_draw.c` | SD tagged union + XY RLC glass helpers |
 | `test_text.c` | Demo: `ta_text_build` ASCII+glyph map -> ShapeL2R pack+kern stream |
 | `test_viewport.c` | Demo: Viewport ox scroll bakes child window; under-image buffer stays intact |
-| `tests/ui/test_compose_timed.py` | Demo: test_driver + pytest; title Recolor OUTSIDE(red)/INSIDE(blue) + clock ox |
-| `tests/ui/test_title_clock_update.py` | Demo: clock ms => title dirty vs quiet (no repaint) |
+| `tests/ui/py/test_compose_timed.py` | Demo: test_driver + pytest; title Recolor OUTSIDE(red)/INSIDE(blue) + clock ox |
+| `tests/ui/py/test_title_clock_update.py` | Demo: clock ms => title dirty vs quiet (no repaint) |
 | `test_disi_glyphs_full.c` | Demo: follow glass meta T2B; album `s` top ink matches bottom within RGB tol |
 | `test_follow_chrome.c` | Follow chrome: ten UILayout slots, paint-once vs high-z title/clock |
 | `test_draw_update.c` | update marks defs/dirty and shadow-propagates without rewriting pixels |
@@ -733,7 +734,7 @@ focused C constructors (`test_text`, `test_viewport`, `test_shape_swap`,
 | `test_wire.c` | fn_enum wire: nav select and swap step without function pointers on shapes |
 | `test_artwork.c` | Calm Q8 upscale to pack66, skip default art, oneshot album change |
 | `test_screenshots.c` | Pixel-perfect glass UI vs PNG goldens |
-| `tests/ui/test_xy_timed_redraw.py` | Demo: test_driver + pytest; album 0-9 + title a-j vs `screenshots/xy_timed/` |
+| `tests/ui/py/test_xy_timed_redraw.py` | Demo: test_driver + pytest; album 0-9 + title a-j vs `screenshots/xy_timed/` |
 
 ## Future directions (PLAN)
 

@@ -9,16 +9,20 @@ Python update(self, time_millis) / draw(self) / any_dirty() /
 paint_local() / paint_screen() / clear_dirty() own behavior.
 C emitters live in emitters_c.py and are loaded onto classes as update_c /
 draw_c / dirty_c / paint_local_c / paint_screen_c / clear_dirty_c.
-ContentShape vs XYShape registries emit split update/draw/dirty/paint
-dispatch switches; C library wrappers are
-shapes/lib/ta_shape_dispatch.c (ta_shape_update / ta_shape_draw /
-ta_shape_dirty / ta_shape_paint). ir_content_reject_xy_tag rejects
+Every shape class is recorded in one global list, shape_classes.
+The generator writes one switch case per shape class from that list.
+update_all and draw_all call update and draw once on each shape stored
+in the shape table. is_dirty(shape) reports whether that shape, or a
+child it contains, is dirty.
+C library:
+shapes/lib/ta_shape_dispatch.c (shape_table_set / shape_table_get /
+shapepack_foldl / ta_shape_paint). ir_content_reject_xy_tag rejects
 XY-in-L2R in generated C. Target paint: 2a local bake, 2b XY screen,
-then clear dirty (shapes.paint.paint).
+then clear dirty (shapes.xy.paint).
 """
 
 from .bitmap import BitMapShape
-from .constants import (
+from .shape import (
     TA_SD_SLOTS,
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_BITMAP,
@@ -33,11 +37,22 @@ from .constants import (
 from .glyph_bin import GlyphBin, GlyphMap
 from .l2r import L2RShape
 from .recolor import RecolorShape
-from .shape import ContentShape, Shape, XYShapeBase, require_content_child
+from .shape import (
+    ContentShape,
+    Shape,
+    XYShapeBase,
+    draw_all,
+    is_dirty,
+    require_content_child,
+    shape_table_clear,
+    shape_table_get,
+    shape_table_set,
+    update_all,
+)
 from .swap import SwapShape
 from .t2b import T2BShape
 from .viewport import ViewportMotion, ViewportShape
-from .paint import paint, paint_one
+from .xy import paint, paint_one
 from .xy import XYShape
 
 __all__ = [
@@ -66,5 +81,11 @@ __all__ = [
     "XYShapeBase",
     "paint",
     "paint_one",
+    "draw_all",
+    "is_dirty",
     "require_content_child",
+    "shape_table_clear",
+    "shape_table_get",
+    "shape_table_set",
+    "update_all",
 ]

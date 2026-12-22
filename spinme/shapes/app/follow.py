@@ -14,20 +14,30 @@ Name mangling (1:1 with product glass, not a library tag):
 
 Application layer: 10 follow slots as XYShape (paint 2b) wrapping
 ContentShape children (bake 2a). TITLE nest is TitleCompose. ZONE is
-META T2B; ARTIST/ALBUM are empty holes. Not registered on Shape.
+META T2B; ARTIST/ALBUM are empty holes. FollowChrome is application UI,
+so it has no shape tag and no case in the generated shape switches.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import ClassVar, List, Optional, Tuple
+from typing import Any, ClassVar, List, Optional, Tuple
 
 from ..bitmap import BitMapShape
-from ..constants import TA_SHAPE_MAX
+from ..shape import TA_SHAPE_MAX
 from ..l2r import TA_PACK_TAG_3x10, L2RShape, shapepack_encode
+from ..mem import TA_XY_ROOT_LIST_IDX, static_root_list_set, fold_xy_roots
 from ..pack66 import pack66_rgba
-from ..paint import PaintPush, paint
-from ..shape import ContentShape, Shape, require_content_child
+from ..xy import PaintPush
+from ..shape import XYShapeBase
+from ..shape import (
+    ContentShape,
+    Shape,
+    require_content_child,
+    shape_table_set,
+    shared_struct,
+    struct_snippet,
+)
 from ..t2b import TA_T2B_JUSTIFY_LEFT, T2BShape
 from ..xy import XYShape
 from .title import (
@@ -222,26 +232,18 @@ def body_fixture() -> "FollowChrome":
 
 
 @dataclass
-class FollowChrome:
-    """App UI: 10 follow slots as XYShape over ContentShape + TITLE nest."""
-
-    c_struct_name: ClassVar[str] = "FollowChrome_struct"
-    c_update_name: ClassVar[str] = "FollowChrome_update"
-    c_draw_name: ClassVar[str] = "FollowChrome_draw"
-    c_paint_name: ClassVar[str] = "FollowChrome_paint"
-
-    nest: int = TitleRecolorNest.OFF
-    n: int = TA_FOLLOW_N
-    l2r_idx: int = TA_GLASS_IDX_TITLE_L2R
-    vp_idx: int = TA_GLASS_IDX_TITLE_VP
-    rc_idx: int = TA_GLASS_IDX_TITLE_RC
-    xy_idx: List[int] = field(
-        default_factory=lambda: [
+@shared_struct(
+    defaults={
+        "n": TA_FOLLOW_N,
+        "l2r_idx": TA_GLASS_IDX_TITLE_L2R,
+        "vp_idx": TA_GLASS_IDX_TITLE_VP,
+        "rc_idx": TA_GLASS_IDX_TITLE_RC,
+    },
+    factories={
+        "xy_idx": lambda: [
             TA_GLASS_IDX_FOLLOW_XY0 + i for i in range(TA_FOLLOW_N)
-        ]
-    )
-    content_idx: List[int] = field(
-        default_factory=lambda: [
+        ],
+        "content_idx": lambda: [
             TA_GLASS_IDX_BASE,
             TA_GLASS_IDX_META_T2B,
             TA_GLASS_IDX_EMPTY,
@@ -252,65 +254,39 @@ class FollowChrome:
             TA_GLASS_IDX_CLOCK,
             TA_GLASS_IDX_NAV,
             TA_GLASS_IDX_DEBUG,
-        ]
-    )
-    x: List[int] = field(default_factory=lambda: [p[0] for p in _K_XY])
-    y: List[int] = field(default_factory=lambda: [p[1] for p in _K_XY])
-    w: List[int] = field(default_factory=_zeros)
-    h: List[int] = field(default_factory=_zeros)
-    accept_hit: List[int] = field(
-        default_factory=lambda: [follow_accept_hit(i) for i in range(TA_FOLLOW_N)]
-    )
-    high_z: List[int] = field(
-        default_factory=lambda: [
+        ],
+        "x": lambda: [p[0] for p in _K_XY],
+        "y": lambda: [p[1] for p in _K_XY],
+        "w": _zeros,
+        "h": _zeros,
+        "accept_hit": lambda: [follow_accept_hit(i) for i in range(TA_FOLLOW_N)],
+        "high_z": lambda: [
             follow_is_high_z_dynamic(i) for i in range(TA_FOLLOW_N)
-        ]
-    )
-    title: TitleCompose = field(default_factory=TitleCompose)
-    table: List[Optional[Shape]] = field(default_factory=_empty_table)
+        ],
+        "table": _empty_table,
+    },
+)
+class FollowChrome:
+    """App UI: 10 follow slots as XYShape over ContentShape + TITLE nest."""
 
+    c_struct_name: ClassVar[str] = "FollowChrome_struct"
+    c_update_name: ClassVar[str] = "FollowChrome_update"
+    c_draw_name: ClassVar[str] = "FollowChrome_draw"
+    c_paint_name: ClassVar[str] = "FollowChrome_paint"
+
+    # Fields come from FollowChrome_struct in lib/ta_shape_dispatch.h.
+    # title is Python-only application state and is not a field of that struct.
+    title: TitleCompose = field(default_factory=TitleCompose)
+
+    def struct_c(self) -> str:
+        """Return FollowChrome_struct from lib/ta_shape_dispatch.h."""
+        return struct_snippet(self.c_struct_name)
     def title_root_idx(self) -> int:
         """Product title_wire_graph root: Recolor when OUTSIDE else Viewport."""
         if int(self.nest) == TitleRecolorNest.OUTSIDE:
             return int(self.rc_idx)
         return int(self.vp_idx)
 
-    def struct_c(self) -> str:
-        """Emit FollowChrome_struct -- app compose, not a library tag."""
-        return (
-            "/* FollowChrome_struct -- 1:1 Python FollowChrome.\n"
-            " * App UI (layer 3). Product analog: ta_follow_chrome + TITLE nest.\n"
-            " * Each slot is an XYShape (paint 2b) over a ContentShape child.\n"
-            f" * Slot idxs are 10-bit (TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
-            " */\n"
-            "typedef struct FollowChrome_struct {\n"
-            "    /* TA_GLASS_TITLE_RC_OFF/OUTSIDE/INSIDE */\n"
-            "    uint8_t nest;\n"
-            "    /* TA_FOLLOW_N = 10 */\n"
-            "    uint8_t n;\n"
-            "    /* TA_GLASS_IDX_TITLE_L2R = 905 */\n"
-            "    unsigned l2r_idx;\n"
-            "    /* TA_GLASS_IDX_TITLE_VP = 904 */\n"
-            "    unsigned vp_idx;\n"
-            "    /* TA_GLASS_IDX_TITLE_RC = 914 */\n"
-            "    unsigned rc_idx;\n"
-            "    /* TA_GLASS_IDX_FOLLOW_XY0 + slot; paint 2b roots */\n"
-            "    unsigned xy_idx[10];\n"
-            "    /* TA_GLASS_IDX_* ContentShape children */\n"
-            "    unsigned content_idx[10];\n"
-            "    /* panel origin per slot; z-order = index */\n"
-            "    int16_t x[10];\n"
-            "    int16_t y[10];\n"
-            "    uint16_t w[10];\n"
-            "    uint16_t h[10];\n"
-            "    /* 1 = hit target (TRANSPORT/VOLUME/NAV/DEBUG) */\n"
-            "    uint8_t accept_hit[10];\n"
-            "    /* 1 = TITLE or CLOCK */\n"
-            "    uint8_t high_z[10];\n"
-            "    /* Shape_struct *[TA_SHAPE_MAX] */\n"
-            "    void **table;\n"
-            "} FollowChrome_struct;\n"
-        )
 
     def install_xy(self) -> None:
         """Bind one XYShape per slot over the ContentShape child."""
@@ -455,12 +431,21 @@ class FollowChrome:
         self._sync_xy()
 
     def bind_table(self) -> None:
-        """Publish table slots into the 10-bit IR Shape table."""
+        """Publish table slots into the 10-bit IR Shape table.
+
+        Also stores the 10 XYShape indexes as a shapepack on static root
+        TA_XY_ROOT_LIST_IDX (63), so fold_xy_roots reaches them by
+        tracing from static roots with idx < 64.
+        """
         i: int
         sh: Optional[Shape]
         for i, sh in enumerate(self.table):
             if sh is not None:
-                Shape.bind_slot(i, sh)
+                shape_table_set(i, sh)
+        static_root_list_set(
+            TA_XY_ROOT_LIST_IDX,
+            [int(self.xy_idx[i]) for i in range(int(self.n))],
+        )
 
     def wire(self) -> None:
         """TITLE nest + XY child_idx / x,y from place arrays."""
@@ -472,35 +457,66 @@ class FollowChrome:
         self.title.wire()
         self._sync_xy()
 
-    def xy_roots(self) -> List[XYShape]:
-        """Paint 2b roots in z-order (low index = farthest)."""
-        out: List[XYShape] = []
-        i: int
-        for i in range(int(self.n)):
-            xy_obj: Optional[Shape] = self.table[int(self.xy_idx[i])]
-            if isinstance(xy_obj, XYShape):
-                out.append(xy_obj)
-        return out
+    def fold_xy(self, fun: Any, acc: Any) -> Any:
+        """Fold left over the XYShape roots in z-order (low index = farthest).
+
+        The roots come from fold_xy_roots: a recursive trace from the
+        static roots whose table index is below 64. Static root 63 stores
+        this chrome's XYShape indexes as a shapepack. The trace is not a
+        scan of every table slot for the XYShape tag. fun(acc, xy_shape)
+        is called once for each reached XYShape. The packed root list is
+        not copied into a list of XYShape objects.
+        C twin: FollowChrome_fold_xy, used by FollowChrome_paint.
+        """
+        self.bind_table()
+        return fold_xy_roots(fun, acc)
 
     def update(self, time_millis: int) -> None:
-        """Wire nest/place, update TITLE compose, then each XY root."""
+        """Wire nest/place, then update each shape in the shape table.
+
+        TitleCompose.update calls update_all, which updates
+        every shape in the table, including the XYShape roots.
+        """
         self.wire()
+        self.bind_table()
         self.title.update(time_millis)
-        xy: XYShape
-        for xy in self.xy_roots():
-            Shape.dispatch_update(xy, time_millis)
 
     def draw(self) -> None:
-        """Dispatch_draw TITLE then XY roots. No time_millis."""
+        """Draw each shape in the shape table. No time_millis.
+
+        TitleCompose.draw calls draw_all, which draws every
+        shape in the table, including the XYShape roots.
+        """
         self.title.draw()
-        xy: XYShape
-        for xy in self.xy_roots():
-            Shape.dispatch_draw(xy)
 
     def paint(self, pushes: Optional[List[PaintPush]] = None) -> List[PaintPush]:
-        """Target paint: 2a local bake, 2b XY screen in z-order, clear dirty."""
+        """Target paint: 2a local bake, 2b XY screen in z-order, clear dirty.
+
+        Each phase folds over the packed XYShape root list. The roots are
+        not copied into a list of XYShape objects.
+        """
         self.wire()
-        return paint(self.xy_roots(), pushes)
+        out: List[PaintPush] = [] if pushes is None else pushes
+
+        def bake(acc: List[PaintPush], xy_obj: Optional[object]) -> List[PaintPush]:
+            if isinstance(xy_obj, XYShape):
+                XYShapeBase.dispatch_paint_local(xy_obj)
+            return acc
+
+        def screen(acc: List[PaintPush], xy_obj: Optional[object]) -> List[PaintPush]:
+            if isinstance(xy_obj, XYShape):
+                XYShapeBase.dispatch_paint_screen(xy_obj, acc)
+            return acc
+
+        def clear(acc: List[PaintPush], xy_obj: Optional[object]) -> List[PaintPush]:
+            if isinstance(xy_obj, XYShape):
+                XYShapeBase.dispatch_clear_dirty(xy_obj)
+            return acc
+
+        self.fold_xy(bake, out)
+        self.fold_xy(screen, out)
+        self.fold_xy(clear, out)
+        return out
 
     def update_c(self) -> str:
         raise NotImplementedError("emitters_c.install_follow binds update_c")

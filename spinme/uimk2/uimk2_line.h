@@ -24,11 +24,18 @@
 #include "uimk2_glyphs.h"
 
 /* The table entry for cp, or the entry for '?' when cp is missing. NULL
- * only when the table has no '?' either. */
+ * only when the table has no '?' either.
+ * Arguments:
+ *   cp: in, uint32_t cp
+ * Returns: const uimk2_glyph_entry *. */
 const uimk2_glyph_entry *uimk2_glyph_find(uint32_t cp);
 
 /* A Glyph header for cp reading the flash alpha; 0 when the table is full
- * or the codepoint and '?' are both missing. */
+ * or the codepoint and '?' are both missing.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   cp: in, uint32_t cp
+ * Returns: uint16_t. */
 uint16_t uimk2_glyph_new(uimk2_bmtab *t, uint32_t cp);
 
 typedef struct {
@@ -46,7 +53,16 @@ typedef struct {
  * IdxList, the paper, and the store come from one arena alloc. The cache's
  * parent is 0 (the caller places it) and its whole box is marked dirty.
  * Returns false when the arena or the table is full; no headers are kept
- * then, and the arena is unchanged. */
+ * then, and the arena is unchanged.
+ * Arguments:
+ *   t: inout, uimk2_bmtab *t
+ *   a: inout, uimk2_arena *a
+ *   line: inout, uimk2_line *line
+ *   utf8: in, const char *utf8
+ *   hsep: in, uint16_t hsep
+ *   comb: in, uint8_t comb
+ *   paper: in, const uint8_t paper[4]
+ * Returns: bool. */
 bool uimk2_line_build(uimk2_bmtab *t, uimk2_arena *a, uimk2_line *line,
                       const char *utf8, uint16_t hsep, uint8_t comb,
                       const uint8_t paper[4]);

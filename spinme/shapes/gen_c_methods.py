@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate shapes/generated/*_methods.gen.c from Python IR emitters.
+"""Generate shapes/generated/dispatch.gen.c from Python IR emitters.
 
 Stdlib-only (no project venv). Make depends on emitters_c.py to regen.
 """
@@ -21,20 +21,15 @@ from shapes.recolor import RecolorShape
 from shapes.swap import SwapShape
 from shapes.t2b import T2BShape
 from shapes.shape import Shape
+from shapes.c_docstrings import annotate_c_docstrings, documented as documented_render
+from shapes.emit_draw_c import DRAW_C, DRAW_H, SHAPE_C
 from shapes.viewport import ViewportMotion, ViewportShape
 from shapes.xy import XYShape
 
 _GENERATED_DIR: Path = Path(__file__).resolve().parent / "generated"
-_DEFAULT_VIEWPORT_OUT: Path = _GENERATED_DIR / "viewport_methods.gen.c"
-_DEFAULT_BITMAP_OUT: Path = _GENERATED_DIR / "bitmap_methods.gen.c"
-_DEFAULT_L2R_OUT: Path = _GENERATED_DIR / "l2r_methods.gen.c"
-_DEFAULT_RECOLOR_OUT: Path = _GENERATED_DIR / "recolor_methods.gen.c"
-_DEFAULT_SWAP_OUT: Path = _GENERATED_DIR / "swap_methods.gen.c"
-_DEFAULT_T2B_OUT: Path = _GENERATED_DIR / "t2b_methods.gen.c"
-_DEFAULT_DISPATCH_OUT: Path = _GENERATED_DIR / "dispatch.gen.c"
-_DEFAULT_XY_OUT: Path = _GENERATED_DIR / "xy_methods.gen.c"
-_DEFAULT_TITLE_OUT: Path = _GENERATED_DIR / "app_title_methods.gen.c"
-_DEFAULT_FOLLOW_OUT: Path = _GENERATED_DIR / "app_follow_methods.gen.c"
+# One generated C file holds the per-class methods, the dispatch
+# switches, and the application methods.
+_DEFAULT_COMBINED_OUT: Path = _GENERATED_DIR / "dispatch.gen.c"
 
 
 def bitmap_body_fixture() -> BitMapShape:
@@ -93,7 +88,7 @@ def recolor_body_fixture() -> RecolorShape:
 
 def swap_body_fixture() -> SwapShape:
     """C test_shape_swap analog: n=2, active=0, child idxs 1 and 2, 2x2."""
-    from shapes.constants import TA_SWAP_MAX
+    from shapes.shape import TA_SWAP_MAX
 
     idxs: List[int] = [0] * TA_SWAP_MAX
     idxs[0] = 1
@@ -146,12 +141,12 @@ def _preamble(shape_comment: str) -> list[str]:
         " * Update does not return bool. Draw has no time_millis.",
         " * Target paint: paint_local (2a) / paint_screen (2b XY only).",
         " * Linked into host DRAW_CORE and firmware ta_host (static).",
-        " * ir_shapes remains smoke; product pixels still phase1/phase2. */",
+        " * Product pixels come from generated shape.c and draw.c. */",
         "",
         "#include <stdint.h>",
         "#include <stddef.h>",
-        "#include \"ir_pack66.h\"",
         "#include \"ta_shape_dispatch.h\"",
+        "#include \"generated_draw.h\"",
         "",
     ]
 
@@ -159,7 +154,7 @@ def _preamble(shape_comment: str) -> list[str]:
 def _append_methods(parts: list[str], inst: object) -> None:
     parts.extend(
         [
-            inst.struct_c().rstrip(),  # type: ignore[attr-defined]
+            f"/* {type(inst).c_struct_name} is defined in ta_shape_dispatch.h. */"  # type: ignore[attr-defined]
             "",
             inst.update_c().rstrip(),  # type: ignore[attr-defined]
             "",
@@ -177,6 +172,7 @@ def _append_methods(parts: list[str], inst: object) -> None:
     )
 
 
+@documented_render
 def render_viewport_methods() -> str:
     vp: ViewportShape = body_fixture()
     parts: list[str] = _preamble(
@@ -186,6 +182,7 @@ def render_viewport_methods() -> str:
     return "\n".join(parts)
 
 
+@documented_render
 def render_bitmap_methods() -> str:
     bm: BitMapShape = bitmap_body_fixture()
     parts: list[str] = _preamble(
@@ -195,6 +192,7 @@ def render_bitmap_methods() -> str:
     return "\n".join(parts)
 
 
+@documented_render
 def render_l2r_methods() -> str:
     l2r: L2RShape = l2r_body_fixture()
     parts: list[str] = _preamble(
@@ -204,6 +202,7 @@ def render_l2r_methods() -> str:
     return "\n".join(parts)
 
 
+@documented_render
 def render_recolor_methods() -> str:
     rc: RecolorShape = recolor_body_fixture()
     parts: list[str] = _preamble(
@@ -213,6 +212,7 @@ def render_recolor_methods() -> str:
     return "\n".join(parts)
 
 
+@documented_render
 def render_swap_methods() -> str:
     sw: SwapShape = swap_body_fixture()
     parts: list[str] = _preamble(
@@ -222,6 +222,7 @@ def render_swap_methods() -> str:
     return "\n".join(parts)
 
 
+@documented_render
 def render_t2b_methods() -> str:
     t2b: T2BShape = t2b_body_fixture()
     parts: list[str] = _preamble(
@@ -231,6 +232,7 @@ def render_t2b_methods() -> str:
     return "\n".join(parts)
 
 
+@documented_render
 def render_xy_methods() -> str:
     xy: XYShape = xy_body_fixture()
     parts: list[str] = _preamble(
@@ -245,6 +247,7 @@ def render_methods() -> str:
     return render_viewport_methods()
 
 
+@documented_render
 def render_title_compose() -> str:
     """App TITLE nest: 1:1 with Python TitleCompose.update / draw."""
     from shapes.app.title import TitleCompose, body_fixture
@@ -255,10 +258,11 @@ def render_title_compose() -> str:
     )
     parts.extend(
         [
-            "void Shape_update_dispatch(void *self, uint32_t time_millis);",
-            "void Shape_draw_dispatch(void *self);",
+            "void update_all(uint32_t time_millis);",
+            "void draw_all(void);",
+            "void shape_table_set(unsigned idx, Shape *shape);",
             "",
-            app.struct_c().rstrip(),
+            f"/* {type(app).c_struct_name} is defined in ta_shape_dispatch.h. */",
             "",
             app.update_c().rstrip(),
             "",
@@ -269,6 +273,7 @@ def render_title_compose() -> str:
     return "\n".join(parts)
 
 
+@documented_render
 def render_follow_chrome() -> str:
     """App follow chrome: 1:1 with Python FollowChrome.update / draw / paint."""
     from shapes.app.follow import FollowChrome, body_fixture
@@ -279,13 +284,14 @@ def render_follow_chrome() -> str:
     )
     parts.extend(
         [
-            "void Shape_update_dispatch(void *self, uint32_t time_millis);",
-            "void Shape_draw_dispatch(void *self);",
-            "void XYShape_paint_local_dispatch(void *self);",
-            "void XYShape_paint_screen_dispatch(void *self);",
-            "void XYShape_clear_dirty_dispatch(void *self);",
+            "void update_all(uint32_t time_millis);",
+            "void draw_all(void);",
+            "void shape_table_set(unsigned idx, Shape *shape);",
+            "void XYShape_paint_local_dispatch(Shape *self);",
+            "void XYShape_paint_screen_dispatch(Shape *self);",
+            "void XYShape_clear_dirty_dispatch(Shape *self);",
             "",
-            app.struct_c().rstrip(),
+            f"/* {type(app).c_struct_name} is defined in ta_shape_dispatch.h. */",
             "",
             app.update_c().rstrip(),
             "",
@@ -298,32 +304,49 @@ def render_follow_chrome() -> str:
     return "\n".join(parts)
 
 
+@documented_render
 def render_dispatch() -> str:
     """Shape hierarchy walk: update/draw switch dispatch compilation unit."""
     parts: list[str] = [
         "/* Generated by shapes/gen_c_methods.py -- do not edit by hand. */",
-        "/* Shape dispatch: 1:1 with Python Shape.dispatch_update / dispatch_draw / dispatch_dirty / paint. */",
-        "/* Walk of Shape.walk_registered() (ContentShape + XYShape union). */",
+        "/* Shape dispatch: 1:1 with Python update_all / draw_all / is_dirty / paint. */",
+        "/* One switch case per shape class from the one global list shape_classes. */",
         "/* Split: ContentShape_*_dispatch (bake 2a), XYShape_*_dispatch (paint 2b). */",
-        "/* dirty: ContentShape.walk_for_dirty vs XYShape.walk_for_dirty; assembled dirty(). */",
+        "/* dirty: registered_shape_classes(ContentShape) vs registered_shape_classes(XYShapeBase); assembled dirty(). */",
         "/* paint: paint_local (2a stay dirty), paint_screen (2b XY only), clear_dirty. */",
         "/* ir_content_reject_xy_tag: XY cannot nest in L2R/Viewport/T2B/Recolor/Swap. */",
         "/* Dirty is a shape field: cleared on update entry, set if changed,",
         " * cleared at end of paint (2a stays dirty; 2b then clear_dirty).",
         " * Update does not return bool. Draw has no time_millis.",
         " * Linked into host DRAW_CORE and firmware ta_host (static).",
-        " * ir_shapes remains smoke; product pixels still phase1/phase2. */",
+        " * Product pixels come from generated shape.c and draw.c. */",
         "",
         "#include <stdint.h>",
         "#include <stddef.h>",
         "#include <assert.h>",
-        "#include \"ir_pack66.h\"",
         "#include \"ta_shape_dispatch.h\"",
         "",
         Shape.emit_dispatch_c().rstrip(),
         "",
     ]
     return "\n".join(parts)
+
+
+def render_combined() -> str:
+    """All generated shape, dispatch, and application C in one file."""
+    sections: list[str] = [
+        render_bitmap_methods(),
+        render_l2r_methods(),
+        render_viewport_methods(),
+        render_swap_methods(),
+        render_t2b_methods(),
+        render_recolor_methods(),
+        render_xy_methods(),
+        render_dispatch(),
+        render_title_compose(),
+        render_follow_chrome(),
+    ]
+    return annotate_c_docstrings("\n".join(section.rstrip() + "\n" for section in sections))
 
 
 def _write_or_check(path: Path, text: str, check: bool) -> int:
@@ -338,9 +361,22 @@ def _write_or_check(path: Path, text: str, check: bool) -> int:
         print(f"ok bit-identical {path}")
         return 0
     path.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_file() and path.read_text(encoding="ascii") == text:
+        print(f"unchanged {path}")
+        return 0
     path.write_text(text, encoding="ascii")
     print(f"wrote {path}")
     return 0
+
+
+def generated_outputs() -> list[tuple[Path, str]]:
+    """Generated files stored in version control, with their emitted text."""
+    return [
+        (_DEFAULT_COMBINED_OUT, render_combined()),
+        (_GENERATED_DIR / "shape.c", annotate_c_docstrings(SHAPE_C)),
+        (_GENERATED_DIR / "draw.c", annotate_c_docstrings(DRAW_C)),
+        (_GENERATED_DIR / "generated_draw.h", DRAW_H),
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -350,7 +386,7 @@ def main(argv: list[str] | None = None) -> int:
         "--output",
         type=Path,
         default=None,
-        help="single output path (default: regen all shape method files)",
+        help="output path for the combined generated C file",
     )
     ap.add_argument(
         "--check",
@@ -359,62 +395,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
     if args.output is not None:
-        name = args.output.name
-        if name.startswith("bitmap"):
-            text = render_bitmap_methods()
-        elif name.startswith("l2r"):
-            text = render_l2r_methods()
-        elif name.startswith("recolor"):
-            text = render_recolor_methods()
-        elif name.startswith("swap"):
-            text = render_swap_methods()
-        elif name.startswith("t2b"):
-            text = render_t2b_methods()
-        elif name.startswith("dispatch"):
-            text = render_dispatch()
-        elif name.startswith("xy"):
-            text = render_xy_methods()
-        elif name.startswith("app_title"):
-            text = render_title_compose()
-        elif name.startswith("app_follow"):
-            text = render_follow_chrome()
-        else:
-            text = render_viewport_methods()
-        return _write_or_check(args.output, text, args.check)
-    rc = _write_or_check(
-        _DEFAULT_VIEWPORT_OUT, render_viewport_methods(), args.check
-    )
-    if rc != 0:
-        return rc
-    rc = _write_or_check(
-        _DEFAULT_BITMAP_OUT, render_bitmap_methods(), args.check
-    )
-    if rc != 0:
-        return rc
-    rc = _write_or_check(_DEFAULT_L2R_OUT, render_l2r_methods(), args.check)
-    if rc != 0:
-        return rc
-    rc = _write_or_check(
-        _DEFAULT_RECOLOR_OUT, render_recolor_methods(), args.check
-    )
-    if rc != 0:
-        return rc
-    rc = _write_or_check(_DEFAULT_SWAP_OUT, render_swap_methods(), args.check)
-    if rc != 0:
-        return rc
-    rc = _write_or_check(_DEFAULT_T2B_OUT, render_t2b_methods(), args.check)
-    if rc != 0:
-        return rc
-    rc = _write_or_check(_DEFAULT_DISPATCH_OUT, render_dispatch(), args.check)
-    if rc != 0:
-        return rc
-    rc = _write_or_check(_DEFAULT_XY_OUT, render_xy_methods(), args.check)
-    if rc != 0:
-        return rc
-    rc = _write_or_check(_DEFAULT_TITLE_OUT, render_title_compose(), args.check)
-    if rc != 0:
-        return rc
-    return _write_or_check(_DEFAULT_FOLLOW_OUT, render_follow_chrome(), args.check)
+        return _write_or_check(args.output, render_combined(), args.check)
+    status: int = 0
+    path: Path
+    text: str
+    for path, text in generated_outputs():
+        if _write_or_check(path, text, args.check) != 0:
+            status = 1
+    return status
 
 
 if __name__ == "__main__":

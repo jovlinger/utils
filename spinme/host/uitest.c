@@ -61,16 +61,32 @@ static char g_artwork[PATH_MAX_UITEST];
 static unsigned g_volume = 42;
 static unsigned g_playing = 1;
 
+/* fake_alloc -- Fake alloc.
+ * Arguments:
+ *   count: in, size_t count
+ * Returns: ta_pack66_t *. */
 static ta_pack66_t *fake_alloc(size_t count) {
     return (ta_pack66_t *)calloc(count, sizeof(ta_pack66_t));
 }
 
-/* Device panel: exterior pushes only; never wipe the whole glass. */
+/* Device panel: exterior pushes only; never wipe the whole glass.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   px: in, const ta_pack66_t *px
+ *   stride_px: in, int stride_px
+ * Returns: nothing. */
 static void fake_push(int x, int y, int w, int h, const ta_pack66_t *px,
                       int stride_px) {
     ta_pack66_blit_fb(g_fb, PANEL, PANEL, x, y, w, h, px, stride_px);
 }
 
+/* fake_clock -- Fake clock.
+ * Arguments:
+ *   out: out, char out[9]
+ * Returns: int. */
 static int fake_clock(char out[9]) {
     unsigned s = g_sim_ms / 1000u;
 
@@ -79,6 +95,9 @@ static int fake_clock(char out[9]) {
     return 0;
 }
 
+/* fake_now_ms -- Fake now ms.
+ * Arguments: none.
+ * Returns: uint64_t. */
 static uint64_t fake_now_ms(void) {
     return (uint64_t)g_sim_ms;
 }
@@ -86,6 +105,11 @@ static uint64_t fake_now_ms(void) {
 static const ta_glass_backend_t k_be = {fake_alloc, fake_push, NULL, fake_clock,
                                         fake_now_ms};
 
+/* ends_with_ci -- Ends with ci.
+ * Arguments:
+ *   path: in, const char *path
+ *   suf: in, const char *suf
+ * Returns: int. */
 static int ends_with_ci(const char *path, const char *suf) {
     size_t n;
     size_t m;
@@ -115,6 +139,10 @@ static int ends_with_ci(const char *path, const char *suf) {
     return 1;
 }
 
+/* trim_inplace -- Trim inplace.
+ * Arguments:
+ *   s: inout, char *s
+ * Returns: nothing. */
 static void trim_inplace(char *s) {
     char *e;
     char *p = s;
@@ -133,6 +161,10 @@ static void trim_inplace(char *s) {
     }
 }
 
+/* mkdir_p -- Mkdir p.
+ * Arguments:
+ *   path: in, const char *path
+ * Returns: int. */
 static int mkdir_p(const char *path) {
     char tmp[PATH_MAX_UITEST];
     size_t len;
@@ -162,6 +194,12 @@ static int mkdir_p(const char *path) {
     return 0;
 }
 
+/* dirname_of -- Dirname of.
+ * Arguments:
+ *   path: in, const char *path
+ *   out: out, char *out
+ *   out_cap: in, size_t out_cap
+ * Returns: nothing. */
 static void dirname_of(const char *path, char *out, size_t out_cap) {
     const char *slash;
     size_t n;
@@ -190,6 +228,13 @@ static void dirname_of(const char *path, char *out, size_t out_cap) {
     out[n] = '\0';
 }
 
+/* resolve_path -- Resolve path.
+ * Arguments:
+ *   spec_dir: in, const char *spec_dir
+ *   in: in, const char *in
+ *   out: out, char *out
+ *   out_cap: in, size_t out_cap
+ * Returns: nothing. */
 static void resolve_path(const char *spec_dir, const char *in, char *out,
                          size_t out_cap) {
     if (in == NULL || in[0] == '\0') {
@@ -203,6 +248,10 @@ static void resolve_path(const char *spec_dir, const char *in, char *out,
     snprintf(out, out_cap, "%s/%s", spec_dir, in);
 }
 
+/* pack_rgba_to_base -- Pack rgba to base.
+ * Arguments:
+ *   rgba: in, const uint8_t *rgba
+ * Returns: int. */
 static int pack_rgba_to_base(const uint8_t *rgba) {
     size_t k;
 
@@ -216,6 +265,10 @@ static int pack_rgba_to_base(const uint8_t *rgba) {
     return 0;
 }
 
+/* load_artwork_png -- Load artwork png.
+ * Arguments:
+ *   path: in, const char *path
+ * Returns: int. */
 static int load_artwork_png(const char *path) {
     uint16_t w = 0;
     uint16_t h = 0;
@@ -276,6 +329,10 @@ static int load_artwork_png(const char *path) {
     return rc;
 }
 
+/* load_artwork -- Load artwork.
+ * Arguments:
+ *   path: in, const char *path
+ * Returns: int. */
 static int load_artwork(const char *path) {
     if (path == NULL || path[0] == '\0') {
         return -1;
@@ -294,6 +351,10 @@ static int load_artwork(const char *path) {
     return -1;
 }
 
+/* parse_spec -- Parse spec.
+ * Arguments:
+ *   path: in, const char *path
+ * Returns: int. */
 static int parse_spec(const char *path) {
     FILE *fp;
     char line[PATH_MAX_UITEST + 64];
@@ -372,6 +433,10 @@ static int parse_spec(const char *path) {
     return 0;
 }
 
+/* usage -- Usage.
+ * Arguments:
+ *   argv0: in, const char *argv0
+ * Returns: nothing. */
 static void usage(const char *argv0) {
     fprintf(stderr,
             "Usage: %s --spec FILE [--from-ms N] [--to-ms N] [--every-ms N]\n"
@@ -383,6 +448,11 @@ static void usage(const char *argv0) {
             argv0);
 }
 
+/* write_frame -- Write frame.
+ * Arguments:
+ *   out_dir: in, const char *out_dir
+ *   ms: in, unsigned ms
+ * Returns: int. */
 static int write_frame(const char *out_dir, unsigned ms) {
     char path[PATH_MAX_UITEST];
 
@@ -396,18 +466,30 @@ static int write_frame(const char *out_dir, unsigned ms) {
     return 0;
 }
 
-/* Mirror Draw handlers: scroll_step then paint; update then paint. */
+/* Mirror Draw handlers: scroll_step then paint; update then paint.
+ * Arguments: none.
+ * Returns: nothing. */
 static void apply_scroll(void) {
     if (ta_glass_scroll_step() > 0) {
         (void)ta_glass_paint();
     }
 }
 
+/* apply_update -- Apply update.
+ * Arguments: none.
+ * Returns: nothing. */
 static void apply_update(void) {
     (void)ta_glass_update();
     (void)ta_glass_paint();
 }
 
+/* run -- Run.
+ * Arguments:
+ *   out_dir: in, const char *out_dir
+ *   from_ms: in, unsigned from_ms
+ *   to_ms: in, unsigned to_ms
+ *   every_ms: in, unsigned every_ms
+ * Returns: int. */
 static int run(const char *out_dir, unsigned from_ms, unsigned to_ms,
                unsigned every_ms) {
     unsigned next_scroll;
@@ -467,6 +549,11 @@ static int run(const char *out_dir, unsigned from_ms, unsigned to_ms,
     return 0;
 }
 
+/* main -- Main.
+ * Arguments:
+ *   argc: in, int argc
+ *   argv: inout, char **argv
+ * Returns: int. */
 int main(int argc, char **argv) {
     const char *spec = NULL;
     const char *out_dir = "/tmp/spinme-uitest";

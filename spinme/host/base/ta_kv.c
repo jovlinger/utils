@@ -12,6 +12,10 @@
 static uint8_t g_img[TA_KV_IMAGE_CAP];
 static size_t g_hw;
 
+/* key_ok -- Key ok.
+ * Arguments:
+ *   key: in, const char *key
+ * Returns: int. */
 static int key_ok(const char *key) {
     size_t n;
 
@@ -22,11 +26,20 @@ static int key_ok(const char *key) {
     return n > 0 && n < TA_KV_KEY_MAX;
 }
 
+/* rd32 -- Rd32.
+ * Arguments:
+ *   off: in, size_t off
+ * Returns: uint32_t. */
 static uint32_t rd32(size_t off) {
     return (uint32_t)g_img[off] | ((uint32_t)g_img[off + 1] << 8) |
            ((uint32_t)g_img[off + 2] << 16) | ((uint32_t)g_img[off + 3] << 24);
 }
 
+/* wr32 -- Wr32.
+ * Arguments:
+ *   off: in, size_t off
+ *   v: in, uint32_t v
+ * Returns: nothing. */
 static void wr32(size_t off, uint32_t v) {
     g_img[off] = (uint8_t)(v & 0xffu);
     g_img[off + 1] = (uint8_t)((v >> 8) & 0xffu);
@@ -34,18 +47,39 @@ static void wr32(size_t off, uint32_t v) {
     g_img[off + 3] = (uint8_t)((v >> 24) & 0xffu);
 }
 
+/* entry_size -- Entry size.
+ * Arguments:
+ *   key_len: in, uint32_t key_len
+ *   val_len: in, uint32_t val_len
+ * Returns: size_t. */
 static size_t entry_size(uint32_t key_len, uint32_t val_len) {
     return (size_t)TA_KV_REC_PREFIX_SIZE + (size_t)key_len + (size_t)val_len;
 }
 
+/* key_off -- Key off.
+ * Arguments:
+ *   off: in, size_t off
+ * Returns: size_t. */
 static size_t key_off(size_t off) {
     return off + TA_KV_REC_PREFIX_SIZE;
 }
 
+/* value_off -- Value off.
+ * Arguments:
+ *   off: in, size_t off
+ *   key_len: in, uint32_t key_len
+ * Returns: size_t. */
 static size_t value_off(size_t off, uint32_t key_len) {
     return off + TA_KV_REC_PREFIX_SIZE + (size_t)key_len;
 }
 
+/* key_cmp -- Key cmp.
+ * Arguments:
+ *   a: in, const uint8_t *a
+ *   alen: in, size_t alen
+ *   b: in, const char *b
+ *   blen: in, size_t blen
+ * Returns: int. */
 static int key_cmp(const uint8_t *a, size_t alen, const char *b, size_t blen) {
     size_t n;
     int c;
@@ -64,6 +98,12 @@ static int key_cmp(const uint8_t *a, size_t alen, const char *b, size_t blen) {
     return 0;
 }
 
+/* rec_key_eq -- Rec key eq.
+ * Arguments:
+ *   off: in, size_t off
+ *   key: in, const char *key
+ *   klen: in, size_t klen
+ * Returns: int. */
 static int rec_key_eq(size_t off, const char *key, size_t klen) {
     uint32_t packed;
     uint32_t rk;
@@ -76,6 +116,13 @@ static int rec_key_eq(size_t off, const char *key, size_t klen) {
     return memcmp(g_img + key_off(off), key, klen) == 0;
 }
 
+/* find_live -- Find live.
+ * Arguments:
+ *   key: in, const char *key
+ *   klen: in, size_t klen
+ *   off: inout, size_t *off
+ *   prev_next_off: inout, size_t *prev_next_off
+ * Returns: int. */
 static int find_live(const char *key, size_t klen, size_t *off,
                      size_t *prev_next_off) {
     size_t prev;
@@ -98,6 +145,11 @@ static int find_live(const char *key, size_t klen, size_t *off,
     return 0;
 }
 
+/* unlink_at -- Unlink at.
+ * Arguments:
+ *   off: in, size_t off
+ *   prev_next_off: in, size_t prev_next_off
+ * Returns: nothing. */
 static void unlink_at(size_t off, size_t prev_next_off) {
     uint32_t nxt;
 
@@ -105,6 +157,12 @@ static void unlink_at(size_t off, size_t prev_next_off) {
     wr32(prev_next_off, nxt);
 }
 
+/* first_fit -- First fit.
+ * Arguments:
+ *   skip_off: in, size_t skip_off
+ *   need: in, size_t need
+ *   off_out: out, size_t *off_out
+ * Returns: int. */
 static int first_fit(size_t skip_off, size_t need, size_t *off_out) {
     size_t offs[TA_KV_SLOTS];
     size_t ends[TA_KV_SLOTS];
@@ -170,7 +228,12 @@ static int first_fit(size_t skip_off, size_t need, size_t *off_out) {
     return 0;
 }
 
-/* Insert allocated record at off into the sorted live chain. */
+/* Insert allocated record at off into the sorted live chain.
+ * Arguments:
+ *   off: in, size_t off
+ *   key: in, const char *key
+ *   klen: in, size_t klen
+ * Returns: nothing. */
 static void link_sorted(size_t off, const char *key, size_t klen) {
     size_t prev_next;
     uint32_t cur;
@@ -197,10 +260,23 @@ static void link_sorted(size_t off, const char *key, size_t klen) {
     wr32(prev_next, (uint32_t)off);
 }
 
+/* type_ok -- Type ok.
+ * Arguments:
+ *   type: in, uint32_t type
+ * Returns: int. */
 static int type_ok(uint32_t type) {
     return type <= TA_KV_VTYPE_BITMAP;
 }
 
+/* write_entry -- Write entry.
+ * Arguments:
+ *   off: in, size_t off
+ *   key: in, const char *key
+ *   klen: in, size_t klen
+ *   type: in, uint32_t type
+ *   val: in, const void *val
+ *   vlen: in, size_t vlen
+ * Returns: ta_kv_status_t. */
 static ta_kv_status_t write_entry(size_t off, const char *key, size_t klen,
                                   uint32_t type, const void *val, size_t vlen) {
     uint32_t packed;
@@ -221,6 +297,13 @@ static ta_kv_status_t write_entry(size_t off, const char *key, size_t klen,
     return TA_KV_OK;
 }
 
+/* ta_kv_put_typed -- Ta kv put typed.
+ * Arguments:
+ *   key: in, const char *key
+ *   type: in, uint32_t type
+ *   val: in, const void *val
+ *   vlen: in, size_t vlen
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_put_typed(const char *key, uint32_t type, const void *val,
                                size_t vlen) {
     size_t off;
@@ -281,11 +364,18 @@ ta_kv_status_t ta_kv_put_typed(const char *key, uint32_t type, const void *val,
     return TA_KV_OK;
 }
 
+/* ta_kv_reset -- Ta kv reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_kv_reset(void) {
     memset(g_img, 0, sizeof(g_img));
     g_hw = TA_KV_IMAGE_HEAD_SIZE;
 }
 
+/* ta_kv_image -- Ta kv image.
+ * Arguments:
+ *   out_len: out, size_t *out_len
+ * Returns: const uint8_t *. */
 const uint8_t *ta_kv_image(size_t *out_len) {
     if (out_len != NULL) {
         *out_len = g_hw;
@@ -293,6 +383,10 @@ const uint8_t *ta_kv_image(size_t *out_len) {
     return g_img;
 }
 
+/* image_chain_ok -- Image chain ok.
+ * Arguments:
+ *   len: in, size_t len
+ * Returns: int. */
 static int image_chain_ok(size_t len) {
     uint32_t cur;
     unsigned guard;
@@ -345,6 +439,11 @@ static int image_chain_ok(size_t len) {
     return 1;
 }
 
+/* ta_kv_load_image -- Ta kv load image.
+ * Arguments:
+ *   src: in, const uint8_t *src
+ *   len: in, size_t len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_load_image(const uint8_t *src, size_t len) {
     if (src == NULL) {
         return TA_KV_BAD_ARG;
@@ -362,6 +461,9 @@ ta_kv_status_t ta_kv_load_image(const uint8_t *src, size_t len) {
     return TA_KV_OK;
 }
 
+/* ta_kv_install_factory -- Ta kv install factory.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_kv_install_factory(void) {
     static const char *const names[] = {"Draw", "Net"};
     static const char draw_blob[] = "draw-v1";
@@ -374,6 +476,11 @@ void ta_kv_install_factory(void) {
     ta_runtime_cfg_put_factory();
 }
 
+/* ta_kv_set_roster -- Ta kv set roster.
+ * Arguments:
+ *   names: in, const char *const *names
+ *   n: in, size_t n
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_set_roster(const char *const *names, size_t n) {
     char buf[TA_KV_VAL_MAX];
     size_t used;
@@ -400,6 +507,9 @@ ta_kv_status_t ta_kv_set_roster(const char *const *names, size_t n) {
     return ta_kv_put_string(TA_KV_KEY_ACTORS, buf, used);
 }
 
+/* ta_kv_roster_count -- Ta kv roster count.
+ * Arguments: none.
+ * Returns: size_t. */
 size_t ta_kv_roster_count(void) {
     char buf[TA_KV_VAL_MAX];
     size_t len;
@@ -424,6 +534,13 @@ size_t ta_kv_roster_count(void) {
     return n;
 }
 
+/* ta_kv_roster_at -- Ta kv roster at.
+ * Arguments:
+ *   index: in, size_t index
+ *   dst: inout, char *dst
+ *   dst_cap: in, size_t dst_cap
+ *   out_len: out, size_t *out_len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_roster_at(size_t index, char *dst, size_t dst_cap,
                                size_t *out_len) {
     char buf[TA_KV_VAL_MAX];
@@ -468,6 +585,10 @@ ta_kv_status_t ta_kv_roster_at(size_t index, char *dst, size_t dst_cap,
     return TA_KV_MISSING;
 }
 
+/* ta_kv_has -- Ta kv has.
+ * Arguments:
+ *   key: in, const char *key
+ * Returns: int. */
 int ta_kv_has(const char *key) {
     size_t off;
     size_t prev;
@@ -480,6 +601,12 @@ int ta_kv_has(const char *key) {
     return find_live(key, klen, &off, &prev) ? 1 : 0;
 }
 
+/* peek_entry -- Peek entry.
+ * Arguments:
+ *   key: in, const char *key
+ *   off_out: out, size_t *off_out
+ *   packed_out: out, uint32_t *packed_out
+ * Returns: ta_kv_status_t. */
 static ta_kv_status_t peek_entry(const char *key, size_t *off_out,
                                  uint32_t *packed_out) {
     size_t off;
@@ -502,6 +629,11 @@ static ta_kv_status_t peek_entry(const char *key, size_t *off_out,
     return TA_KV_OK;
 }
 
+/* ta_kv_get_len -- Ta kv get len.
+ * Arguments:
+ *   key: in, const char *key
+ *   out_len: out, size_t *out_len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_get_len(const char *key, size_t *out_len) {
     uint32_t packed;
     ta_kv_status_t st;
@@ -517,6 +649,13 @@ ta_kv_status_t ta_kv_get_len(const char *key, size_t *out_len) {
     return TA_KV_OK;
 }
 
+/* ta_kv_get -- Ta kv get.
+ * Arguments:
+ *   key: in, const char *key
+ *   dst: inout, void *dst
+ *   dst_cap: in, size_t dst_cap
+ *   out_len: out, size_t *out_len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_get(const char *key, void *dst, size_t dst_cap,
                          size_t *out_len) {
     size_t off;
@@ -547,6 +686,11 @@ ta_kv_status_t ta_kv_get(const char *key, void *dst, size_t dst_cap,
     return TA_KV_OK;
 }
 
+/* ta_kv_get_type -- Ta kv get type.
+ * Arguments:
+ *   key: in, const char *key
+ *   out_type: out, uint32_t *out_type
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_get_type(const char *key, uint32_t *out_type) {
     uint32_t packed;
     ta_kv_status_t st;
@@ -562,18 +706,41 @@ ta_kv_status_t ta_kv_get_type(const char *key, uint32_t *out_type) {
     return TA_KV_OK;
 }
 
+/* ta_kv_put -- Ta kv put.
+ * Arguments:
+ *   key: in, const char *key
+ *   src: in, const void *src
+ *   len: in, size_t len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_put(const char *key, const void *src, size_t len) {
     return ta_kv_put_blob(key, src, len);
 }
 
+/* ta_kv_put_blob -- Ta kv put blob.
+ * Arguments:
+ *   key: in, const char *key
+ *   src: in, const void *src
+ *   len: in, size_t len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_put_blob(const char *key, const void *src, size_t len) {
     return ta_kv_put_typed(key, TA_KV_VTYPE_BLOB, src, len);
 }
 
+/* ta_kv_put_string -- Ta kv put string.
+ * Arguments:
+ *   key: in, const char *key
+ *   s: in, const char *s
+ *   len: in, size_t len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_put_string(const char *key, const char *s, size_t len) {
     return ta_kv_put_typed(key, TA_KV_VTYPE_STR, s, len);
 }
 
+/* ta_kv_put_bool -- Ta kv put bool.
+ * Arguments:
+ *   key: in, const char *key
+ *   value: in, int value
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_put_bool(const char *key, int value) {
     uint8_t b;
 
@@ -581,6 +748,11 @@ ta_kv_status_t ta_kv_put_bool(const char *key, int value) {
     return ta_kv_put_typed(key, TA_KV_VTYPE_BOOL, &b, 1);
 }
 
+/* ta_kv_get_bool -- Ta kv get bool.
+ * Arguments:
+ *   key: in, const char *key
+ *   out_value: out, int *out_value
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_get_bool(const char *key, int *out_value) {
     size_t off;
     uint32_t packed;
@@ -603,6 +775,11 @@ ta_kv_status_t ta_kv_get_bool(const char *key, int *out_value) {
     return TA_KV_OK;
 }
 
+/* ta_kv_put_i32 -- Ta kv put i32.
+ * Arguments:
+ *   key: in, const char *key
+ *   value: in, int32_t value
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_put_i32(const char *key, int32_t value) {
     uint8_t buf[4];
 
@@ -613,6 +790,11 @@ ta_kv_status_t ta_kv_put_i32(const char *key, int32_t value) {
     return ta_kv_put_typed(key, TA_KV_VTYPE_INT, buf, 4);
 }
 
+/* ta_kv_get_i32 -- Ta kv get i32.
+ * Arguments:
+ *   key: in, const char *key
+ *   out_value: out, int32_t *out_value
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_get_i32(const char *key, int32_t *out_value) {
     size_t off;
     uint32_t packed;
@@ -636,14 +818,28 @@ ta_kv_status_t ta_kv_get_i32(const char *key, int32_t *out_value) {
     return TA_KV_OK;
 }
 
+/* ta_kv_put_smallint -- Ta kv put smallint.
+ * Arguments:
+ *   key: in, const char *key
+ *   value: in, int32_t value
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_put_smallint(const char *key, int32_t value) {
     return ta_kv_put_i32(key, value);
 }
 
+/* ta_kv_get_smallint -- Ta kv get smallint.
+ * Arguments:
+ *   key: in, const char *key
+ *   out_value: out, int32_t *out_value
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_get_smallint(const char *key, int32_t *out_value) {
     return ta_kv_get_i32(key, out_value);
 }
 
+/* ta_kv_delete -- Ta kv delete.
+ * Arguments:
+ *   key: in, const char *key
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_delete(const char *key) {
     size_t off;
     size_t prev;
@@ -660,6 +856,9 @@ ta_kv_status_t ta_kv_delete(const char *key) {
     return TA_KV_OK;
 }
 
+/* ta_kv_count -- Ta kv count.
+ * Arguments: none.
+ * Returns: size_t. */
 size_t ta_kv_count(void) {
     size_t n;
     uint32_t cur;
@@ -673,6 +872,11 @@ size_t ta_kv_count(void) {
     return n;
 }
 
+/* live_at -- Live at.
+ * Arguments:
+ *   index: in, size_t index
+ *   off_out: out, size_t *off_out
+ * Returns: int. */
 static int live_at(size_t index, size_t *off_out) {
     size_t n;
     uint32_t cur;
@@ -690,6 +894,13 @@ static int live_at(size_t index, size_t *off_out) {
     return 0;
 }
 
+/* ta_kv_key_at -- Ta kv key at.
+ * Arguments:
+ *   index: in, size_t index
+ *   dst: inout, char *dst
+ *   dst_cap: in, size_t dst_cap
+ *   out_len: out, size_t *out_len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_key_at(size_t index, char *dst, size_t dst_cap,
                             size_t *out_len) {
     size_t off;
@@ -713,6 +924,13 @@ ta_kv_status_t ta_kv_key_at(size_t index, char *dst, size_t dst_cap,
     return TA_KV_OK;
 }
 
+/* ta_kv_val_at -- Ta kv val at.
+ * Arguments:
+ *   index: in, size_t index
+ *   dst: inout, void *dst
+ *   dst_cap: in, size_t dst_cap
+ *   out_len: out, size_t *out_len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_kv_val_at(size_t index, void *dst, size_t dst_cap,
                             size_t *out_len) {
     size_t off;
@@ -742,11 +960,21 @@ ta_kv_status_t ta_kv_val_at(size_t index, void *dst, size_t dst_cap,
     return TA_KV_OK;
 }
 
+/* ta_config_get_controller -- Ta config get controller.
+ * Arguments:
+ *   dst: inout, char *dst
+ *   dst_cap: in, size_t dst_cap
+ *   out_len: out, size_t *out_len
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_config_get_controller(char *dst, size_t dst_cap,
                                         size_t *out_len) {
     return ta_kv_get(TA_KV_KEY_CONTROLLER, dst, dst_cap, out_len);
 }
 
+/* ta_config_put_controller -- Ta config put controller.
+ * Arguments:
+ *   name: in, const char *name
+ * Returns: ta_kv_status_t. */
 ta_kv_status_t ta_config_put_controller(const char *name) {
     size_t n;
 

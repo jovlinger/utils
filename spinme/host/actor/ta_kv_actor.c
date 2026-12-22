@@ -9,6 +9,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* offer_http_text -- Offer http text.
+ * Arguments:
+ *   req: in, const ta_event_envelope_t *req
+ *   status: in, unsigned status
+ *   text: in, const char *text
+ * Returns: int. */
 static int offer_http_text(const ta_event_envelope_t *req, unsigned status,
                            const char *text) {
     ta_event_envelope_t reply;
@@ -39,6 +45,10 @@ static int offer_http_text(const ta_event_envelope_t *req, unsigned status,
     return 0;
 }
 
+/* handle_get -- Handle get.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int handle_get(const ta_event_envelope_t *env) {
     uint8_t buf[TA_KV_VAL_MAX];
     size_t len;
@@ -71,6 +81,10 @@ static int handle_get(const ta_event_envelope_t *env) {
     return offer_http_text(env, 200u, out);
 }
 
+/* handle_set -- Handle set.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int handle_set(const ta_event_envelope_t *env) {
     const ta_kv_set_t *body;
     uint32_t ty;
@@ -111,6 +125,10 @@ static int handle_set(const ta_event_envelope_t *env) {
     return offer_http_text(env, 200u, "ok");
 }
 
+/* handle_list -- Handle list.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int handle_list(const ta_event_envelope_t *env) {
     char body[TA_NET_HTTP_REPLY_MAX * 4];
     size_t o;
@@ -144,6 +162,10 @@ static int handle_list(const ta_event_envelope_t *env) {
     return offer_http_text(env, 200u, body);
 }
 
+/* handle_delete -- Handle delete.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int handle_delete(const ta_event_envelope_t *env) {
     ta_kv_status_t st;
 
@@ -157,10 +179,17 @@ static int handle_delete(const ta_event_envelope_t *env) {
     return offer_http_text(env, 200u, "ok");
 }
 
+/* ta_kvconfig_reset -- Ta kvconfig reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_kvconfig_reset(void) {
     /* Image lifetime is owned by ta_kv_*; actor has no extra state. */
 }
 
+/* ta_kvconfig_enqueue -- Ta kvconfig enqueue.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_kvconfig_enqueue(const ta_event_envelope_t *env) {
     if (env == NULL) {
         return -1;
@@ -187,10 +216,19 @@ int ta_kvconfig_enqueue(const ta_event_envelope_t *env) {
     return -1;
 }
 
+/* ta_kvconfig_start -- Ta kvconfig start.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_kvconfig_start(void) {
     (void)ta_registry_register(TA_KVCONFIG_NAME, ta_kvconfig_enqueue);
 }
 
+/* ta_kv_actor_set -- Ta kv actor set.
+ * Arguments:
+ *   key: in, const char *key
+ *   src: in, const void *src
+ *   n: in, size_t n
+ * Returns: int. */
 int ta_kv_actor_set(const char *key, const void *src, size_t n) {
     if (ta_kv_put(key, src, n) != TA_KV_OK) {
         return -1;
@@ -198,6 +236,11 @@ int ta_kv_actor_set(const char *key, const void *src, size_t n) {
     return 0;
 }
 
+/* ta_kv_actor_get -- Ta kv actor get.
+ * Arguments:
+ *   reply_to: in, const char *reply_to
+ *   key: in, const char *key
+ * Returns: int. */
 int ta_kv_actor_get(const char *reply_to, const char *key) {
     uint8_t buf[TA_ALL_INFORM_MAX];
     size_t len;

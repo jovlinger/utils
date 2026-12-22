@@ -57,26 +57,62 @@ typedef struct ta_draw_stats {
     unsigned isr_drops;
 } ta_draw_stats_t;
 
+/* ta_draw_reset -- Ta draw reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_draw_reset(void);
+/* ta_draw_start -- Ta draw start.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_draw_start(void);
-/* Registry enqueue: queue push when bound, else synchronous dispatch. */
+/* Registry enqueue: queue push when bound, else synchronous dispatch.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_draw_enqueue(const ta_event_envelope_t *env);
-/* Dispatch one event on the Draw task (also used by enqueue when unbound). */
+/* Dispatch one event on the Draw task (also used by enqueue when unbound).
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_draw_handle(const ta_event_envelope_t *env);
+/* ta_draw_stats -- Ta draw stats.
+ * Arguments: none.
+ * Returns: const ta_draw_stats_t *. */
 const ta_draw_stats_t *ta_draw_stats(void);
 
-/* Bind Draw's MP/SC queue (device: the Draw task consumes it). NULL unbinds. */
+/* Bind Draw's MP/SC queue (device: the Draw task consumes it). NULL unbinds.
+ * Arguments:
+ *   q: inout, ta_queue_t *q
+ * Returns: nothing. */
 void ta_draw_bind_queue(ta_queue_t *q);
 /*
  * Draw task turn: drain ISR mails into the queue (or handle them directly
  * when unbound), then peek -> handle -> pop until empty. Returns handled.
- */
+
+ * Arguments:
+ *   mails: in, ta_isr_mail_t *const *mails
+ *   n_mails: in, size_t n_mails
+ * Returns: size_t. */
 size_t ta_draw_pump(ta_isr_mail_t *const *mails, size_t n_mails);
 
-/* Producer helper: post ascii as SET_TEXT chunks to Draw. */
+/* Producer helper: post ascii as SET_TEXT chunks to Draw.
+ * Arguments:
+ *   field: in, uint8_t field
+ *   ascii: in, const char *ascii
+ *   session: in, ta_session_id_t session
+ *   src: in, const char *src
+ * Returns: int. */
 int ta_draw_post_text(uint8_t field, const char *ascii, ta_session_id_t session,
                       const char *src);
-/* Producer helper: post DRAW_UPDATE status (0xFF = keep). */
+/* Producer helper: post DRAW_UPDATE status (0xFF = keep).
+ * Arguments:
+ *   polled: in, uint8_t polled
+ *   desired: in, uint8_t desired
+ *   playing: in, uint8_t playing
+ *   playing_polled: in, uint8_t playing_polled
+ *   session: in, ta_session_id_t session
+ *   src: in, const char *src
+ * Returns: int. */
 int ta_draw_post_status(uint8_t polled, uint8_t desired, uint8_t playing,
                         uint8_t playing_polled, ta_session_id_t session,
                         const char *src);

@@ -63,10 +63,23 @@ static char g_out_dir[PATH_MAX_G] = "build/test_driver";
 static char g_fw[PATH_MAX_G] = FW_DEFAULT;
 static char g_artwork[PATH_MAX_G];
 
+/* fake_alloc -- Fake alloc.
+ * Arguments:
+ *   count: in, size_t count
+ * Returns: ta_pack66_t *. */
 static ta_pack66_t *fake_alloc(size_t count) {
     return (ta_pack66_t *)calloc(count, sizeof(ta_pack66_t));
 }
 
+/* fake_push -- Fake push.
+ * Arguments:
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   px: in, const ta_pack66_t *px
+ *   stride_px: in, int stride_px
+ * Returns: nothing. */
 static void fake_push(int x, int y, int w, int h, const ta_pack66_t *px,
                       int stride_px) {
     ta_pack66_blit_fb(g_fb, PANEL, PANEL, x, y, w, h, px, stride_px);
@@ -76,6 +89,10 @@ static void fake_push(int x, int y, int w, int h, const ta_pack66_t *px,
 static const ta_glass_backend_t k_be = {fake_alloc, fake_push, NULL, NULL,
                                         NULL};
 
+/* trim_inplace -- Trim inplace.
+ * Arguments:
+ *   s: inout, char *s
+ * Returns: nothing. */
 static void trim_inplace(char *s) {
     char *e;
     char *p = s;
@@ -94,6 +111,10 @@ static void trim_inplace(char *s) {
     }
 }
 
+/* mkdir_p -- Mkdir p.
+ * Arguments:
+ *   path: in, const char *path
+ * Returns: int. */
 static int mkdir_p(const char *path) {
     char tmp[PATH_MAX_G];
     size_t len;
@@ -123,6 +144,12 @@ static int mkdir_p(const char *path) {
     return 0;
 }
 
+/* abs_path -- Abs path.
+ * Arguments:
+ *   in: in, const char *in
+ *   out: out, char *out
+ *   out_cap: in, size_t out_cap
+ * Returns: int. */
 static int abs_path(const char *in, char *out, size_t out_cap) {
     char cwd[PATH_MAX_G];
 
@@ -140,6 +167,12 @@ static int abs_path(const char *in, char *out, size_t out_cap) {
     return 0;
 }
 
+/* resolve_snap_path -- Resolve snap path.
+ * Arguments:
+ *   arg: in, const char *arg
+ *   out: out, char *out
+ *   out_cap: in, size_t out_cap
+ * Returns: int. */
 static int resolve_snap_path(const char *arg, char *out, size_t out_cap) {
     char joined[PATH_MAX_G];
 
@@ -154,6 +187,10 @@ static int resolve_snap_path(const char *arg, char *out, size_t out_cap) {
     return abs_path(joined, out, out_cap);
 }
 
+/* band_has_strong_channel -- Band has strong channel.
+ * Arguments:
+ *   which: in, int which
+ * Returns: int. */
 static int band_has_strong_channel(int which) {
     int y;
     int x;
@@ -180,6 +217,11 @@ static int band_has_strong_channel(int which) {
     return 0;
 }
 
+/* parse_field -- Parse field.
+ * Arguments:
+ *   name: in, const char *name
+ *   out: out, uint8_t *out
+ * Returns: int. */
 static int parse_field(const char *name, uint8_t *out) {
     if (strcmp(name, "ZONE") == 0) {
         *out = TA_DRAW_TEXT_ZONE;
@@ -200,6 +242,9 @@ static int parse_field(const char *name, uint8_t *out) {
     return -1;
 }
 
+/* boot -- Boot.
+ * Arguments: none.
+ * Returns: int. */
 static int boot(void) {
     char glyphs[PATH_MAX_G];
     char base_path[PATH_MAX_G];
@@ -265,6 +310,10 @@ static int boot(void) {
     return 0;
 }
 
+/* cmd_set -- Cmd set.
+ * Arguments:
+ *   rest: inout, char *rest
+ * Returns: int. */
 static int cmd_set(char *rest) {
     char field[32];
     uint8_t id;
@@ -290,6 +339,10 @@ static int cmd_set(char *rest) {
     return 0;
 }
 
+/* cmd_status -- Cmd status.
+ * Arguments:
+ *   rest: inout, char *rest
+ * Returns: int. */
 static int cmd_status(char *rest) {
     unsigned vol;
     unsigned desired;
@@ -306,6 +359,10 @@ static int cmd_status(char *rest) {
     return 0;
 }
 
+/* cmd_recolor -- Cmd recolor.
+ * Arguments:
+ *   rest: inout, char *rest
+ * Returns: int. */
 static int cmd_recolor(char *rest) {
     char nest_s[32];
     unsigned fr, fg, fb, tr, tg, tb;
@@ -347,6 +404,10 @@ static int cmd_recolor(char *rest) {
     return 0;
 }
 
+/* cmd_snap -- Cmd snap.
+ * Arguments:
+ *   rest: inout, char *rest
+ * Returns: int. */
 static int cmd_snap(char *rest) {
     char abs[PATH_MAX_G];
     char dir[PATH_MAX_G];
@@ -380,6 +441,10 @@ static int cmd_snap(char *rest) {
     return 0;
 }
 
+/* handle_line -- Handle line.
+ * Arguments:
+ *   line: inout, char *line
+ * Returns: int. */
 static int handle_line(char *line) {
     char *cmd;
     char *rest;
@@ -469,6 +534,10 @@ static int handle_line(char *line) {
     return -1;
 }
 
+/* usage -- Usage.
+ * Arguments:
+ *   argv0: in, const char *argv0
+ * Returns: nothing. */
 static void usage(const char *argv0) {
     fprintf(stderr,
             "Usage: %s [--out DIR] [--fw DIR] [--scale N] [--artwork PATH]\n"
@@ -476,6 +545,11 @@ static void usage(const char *argv0) {
             argv0);
 }
 
+/* main -- Main.
+ * Arguments:
+ *   argc: in, int argc
+ *   argv: inout, char **argv
+ * Returns: int. */
 int main(int argc, char **argv) {
     char line[LINE_MAX_G];
     int i;

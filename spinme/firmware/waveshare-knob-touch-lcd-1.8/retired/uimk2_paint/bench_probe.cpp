@@ -25,6 +25,10 @@ static uimk2_zlist gBenchZ;
 static uimk2_ring gBenchRing;
 static int gPings;
 
+/* isqrt_u64 -- Isqrt u64.
+ * Arguments:
+ *   n: in, uint64_t n
+ * Returns: uint64_t. */
 static uint64_t isqrt_u64(uint64_t n) {
   uint64_t x;
   uint64_t y;
@@ -40,6 +44,11 @@ static uint64_t isqrt_u64(uint64_t n) {
   return x;
 }
 
+/* set_text -- Set text.
+ * Arguments:
+ *   s: inout, uimk2_shape *s
+ *   text: in, const char *text
+ * Returns: nothing. */
 static void set_text(uimk2_shape *s, const char *text) {
   size_t n = strlen(text);
   if (n >= (size_t)UIMK2_ZLIST_TEXT) {
@@ -49,6 +58,18 @@ static void set_text(uimk2_shape *s, const char *text) {
   memcpy(s->text, text, n);
 }
 
+/* box -- Box.
+ * Arguments:
+ *   sel: in, uint8_t sel
+ *   x: in, int x
+ *   y: in, int y
+ *   w: in, int w
+ *   h: in, int h
+ *   r: in, int r
+ *   g: in, int g
+ *   b: in, int b
+ *   a: in, int a
+ * Returns: uimk2_shape_desc. */
 static uimk2_shape_desc box(uint8_t sel, int x, int y, int w, int h, int r,
                             int g, int b, int a) {
   uimk2_shape_desc d;
@@ -65,11 +86,20 @@ static uimk2_shape_desc box(uint8_t sel, int x, int y, int w, int h, int r,
   return d;
 }
 
+/* on_ping -- On ping.
+ * Arguments:
+ *   ctx: inout, void *ctx
+ * Returns: nothing. */
 static void on_ping(void *ctx) {
   int *n = static_cast<int *>(ctx);
   (*n)++;
 }
 
+/* build_short -- Build short.
+ * Arguments:
+ *   curr: inout, uint8_t *curr
+ *   next: inout, uint8_t *next
+ * Returns: bool. */
 static bool build_short(uint8_t *curr, uint8_t *next) {
   uimk2_shape_desc d[4];
   memset(d, 0, sizeof d);
@@ -93,6 +123,11 @@ static bool build_short(uint8_t *curr, uint8_t *next) {
   return true;
 }
 
+/* reset_frame -- Reset frame.
+ * Arguments:
+ *   curr: inout, uint8_t *curr
+ *   next: inout, uint8_t *next
+ * Returns: nothing. */
 static void reset_frame(uint8_t *curr, uint8_t *next) {
   const size_t bytes = (size_t)UIMK2_FRAME_BYTES;
   gBenchZ.curr = curr;
@@ -108,6 +143,9 @@ static void reset_frame(uint8_t *curr, uint8_t *next) {
   gBenchZ.shape[kTitle].oy = 0;
 }
 
+/* wait_serial -- Wait serial.
+ * Arguments: none.
+ * Returns: nothing. */
 static void wait_serial(void) {
   const uint32_t start = millis();
   while (!Serial && (millis() - start) < 3000u) {
@@ -115,7 +153,10 @@ static void wait_serial(void) {
   }
 }
 
-/* mean_fp and stdev are in 0.01 us. Samples are whole microseconds. */
+/* mean_fp and stdev are in 0.01 us. Samples are whole microseconds.
+ * Arguments:
+ *   samples: in, const int64_t *samples
+ * Returns: nothing. */
 static void print_bench(const int64_t *samples) {
   int64_t sum = 0;
   int64_t min_us = samples[0];
@@ -163,6 +204,11 @@ static void print_bench(const int64_t *samples) {
   Serial.flush();
 }
 
+/* bench_probe_short_title -- Bench probe short title.
+ * Arguments:
+ *   curr: inout, uint8_t *curr
+ *   next: inout, uint8_t *next
+ * Returns: bool. */
 bool bench_probe_short_title(uint8_t *curr, uint8_t *next) {
   int64_t samples[kBenchN];
   int i;
@@ -205,6 +251,10 @@ bool bench_probe_short_title(uint8_t *curr, uint8_t *next) {
   return true;
 }
 
+/* fill_blit_dense -- Fill blit dense.
+ * Arguments:
+ *   src: inout, uint8_t *src
+ * Returns: nothing. */
 static void fill_blit_dense(uint8_t *src) {
   const uint32_t n = (uint32_t)PANEL_W * (uint32_t)PANEL_H;
   uint32_t i;
@@ -216,6 +266,10 @@ static void fill_blit_dense(uint8_t *src) {
   }
 }
 
+/* fill_blit_sparse -- Fill blit sparse.
+ * Arguments:
+ *   src: inout, uint8_t *src
+ * Returns: nothing. */
 static void fill_blit_sparse(uint8_t *src) {
   const uint32_t w = (uint32_t)PANEL_W;
   const uint32_t h = (uint32_t)PANEL_H;
@@ -235,6 +289,11 @@ static void fill_blit_sparse(uint8_t *src) {
   }
 }
 
+/* pack_blit_rows -- Pack blit rows.
+ * Arguments:
+ *   dst: inout, uint32_t *dst
+ *   rgba: in, const uint8_t *rgba
+ * Returns: nothing. */
 static void pack_blit_rows(uint32_t *dst, const uint8_t *rgba) {
   uint32_t y;
   for (y = 0; y < (uint32_t)PANEL_H; ++y) {
@@ -244,6 +303,13 @@ static void pack_blit_rows(uint32_t *dst, const uint8_t *rgba) {
   }
 }
 
+/* print_blit_named -- Print blit named.
+ * Arguments:
+ *   tag: in, const char *tag
+ *   tw: in, uint32_t tw
+ *   correct: in, int correct
+ *   samples: in, const int64_t *samples
+ * Returns: nothing. */
 static void print_blit_named(const char *tag, uint32_t tw, int correct,
                              const int64_t *samples) {
   int64_t sum = 0;
@@ -296,6 +362,11 @@ static void print_blit_named(const char *tag, uint32_t tw, int correct,
   Serial.flush();
 }
 
+/* bench_probe_blit -- Bench probe blit.
+ * Arguments:
+ *   curr: inout, uint8_t *curr
+ *   next: inout, uint8_t *next
+ * Returns: bool. */
 bool bench_probe_blit(uint8_t *curr, uint8_t *next) {
   int64_t samples[kBenchN];
   const uint32_t tw = TILE_W;

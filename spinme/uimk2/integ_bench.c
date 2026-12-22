@@ -18,6 +18,11 @@
 static volatile uint32_t bench_sink;
 static FILE *report;
 
+/* emit -- Emit.
+ * Arguments:
+ *   fmt: in, const char *fmt
+ *   ...: in, variadic arguments
+ * Returns: nothing. */
 static void emit(const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
@@ -30,6 +35,9 @@ static void emit(const char *fmt, ...) {
     }
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     double samples[BENCH_N];
     bench_stats st;

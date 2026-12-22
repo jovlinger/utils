@@ -15,6 +15,10 @@
 #define NPIX (W * H)
 #define BYTES (NPIX * 4u)
 
+/* fill_rgba_dense -- Fill rgba dense.
+ * Arguments:
+ *   src: inout, uint8_t *src
+ * Returns: nothing. */
 static void fill_rgba_dense(uint8_t *src) {
     uint32_t i;
     for (i = 0; i < NPIX; i++) {
@@ -25,7 +29,10 @@ static void fill_rgba_dense(uint8_t *src) {
     }
 }
 
-/* Mostly transparent rows with short opaque ink runs -- glyph-like. */
+/* Mostly transparent rows with short opaque ink runs -- glyph-like.
+ * Arguments:
+ *   src: inout, uint8_t *src
+ * Returns: nothing. */
 static void fill_rgba_sparse(uint8_t *src) {
     uint32_t y;
     uint32_t x;
@@ -44,6 +51,11 @@ static void fill_rgba_sparse(uint8_t *src) {
     }
 }
 
+/* pack_rows -- Pack rows.
+ * Arguments:
+ *   dst: inout, uint32_t *dst
+ *   rgba: in, const uint8_t *rgba
+ * Returns: nothing. */
 static void pack_rows(uint32_t *dst, const uint8_t *rgba) {
     uint32_t y;
     for (y = 0; y < H; y++) {
@@ -51,6 +63,13 @@ static void pack_rows(uint32_t *dst, const uint8_t *rgba) {
     }
 }
 
+/* emit -- Emit.
+ * Arguments:
+ *   tag: in, const char *tag
+ *   tw: in, uint32_t tw
+ *   correct: in, int correct
+ *   us: in, const double *us
+ * Returns: nothing. */
 static void emit(const char *tag, uint32_t tw, int correct, const double *us) {
     bench_stats st;
     stats_of(us, BENCH_N, &st);
@@ -61,6 +80,11 @@ static void emit(const char *tag, uint32_t tw, int correct, const double *us) {
            st.max_us);
 }
 
+/* check_clear66 -- Check clear66.
+ * Arguments:
+ *   dst: in, const uint32_t *dst
+ *   src: in, const uint32_t *src
+ * Returns: int. */
 static int check_clear66(const uint32_t *dst, const uint32_t *src) {
     uint32_t y;
     for (y = 0; y < H; y++) {
@@ -90,6 +114,14 @@ static int check_clear66(const uint32_t *dst, const uint32_t *src) {
     return 1;
 }
 
+/* time_8888 -- Time 8888.
+ * Arguments:
+ *   dst8: inout, uint8_t *dst8
+ *   src8: in, const uint8_t *src8
+ *   tw: in, uint32_t tw
+ *   us: inout, double *us
+ *   sink: inout, volatile uint32_t *sink
+ * Returns: nothing. */
 static void time_8888(uint8_t *dst8, const uint8_t *src8, uint32_t tw,
                       double *us, volatile uint32_t *sink) {
     int i;
@@ -110,6 +142,14 @@ static void time_8888(uint8_t *dst8, const uint8_t *src8, uint32_t tw,
     }
 }
 
+/* time_66_clear -- Time 66 clear.
+ * Arguments:
+ *   dst66: inout, uint32_t *dst66
+ *   src66: in, const uint32_t *src66
+ *   tw: in, uint32_t tw
+ *   us: inout, double *us
+ *   sink: inout, volatile uint32_t *sink
+ * Returns: nothing. */
 static void time_66_clear(uint32_t *dst66, const uint32_t *src66, uint32_t tw,
                           double *us, volatile uint32_t *sink) {
     int i;
@@ -130,6 +170,9 @@ static void time_66_clear(uint32_t *dst66, const uint32_t *src66, uint32_t tw,
     }
 }
 
+/* main -- Main.
+ * Arguments: none.
+ * Returns: int. */
 int main(void) {
     uint8_t *src8;
     uint8_t *dst8;

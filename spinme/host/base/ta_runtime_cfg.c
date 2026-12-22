@@ -9,10 +9,19 @@
 static ta_runtime_cfg_t g_cfg;
 static int g_loaded;
 
+/* put_str -- Put str.
+ * Arguments:
+ *   key: in, const char *key
+ *   val: in, const char *val
+ * Returns: nothing. */
 static void put_str(const char *key, const char *val) {
     (void)ta_kv_put(key, val, strlen(val));
 }
 
+/* copy_default -- Copy default.
+ * Arguments:
+ *   c: inout, ta_runtime_cfg_t *c
+ * Returns: nothing. */
 static void copy_default(ta_runtime_cfg_t *c) {
     memset(c, 0, sizeof(*c));
     strncpy(c->mpd_host, TA_KV_DEF_MPD_HOST, sizeof(c->mpd_host) - 1u);
@@ -23,6 +32,13 @@ static void copy_default(ta_runtime_cfg_t *c) {
     c->scroll_ms = (unsigned)atoi(TA_KV_DEF_SCROLL_MS);
 }
 
+/* get_str -- Get str.
+ * Arguments:
+ *   key: in, const char *key
+ *   dst: inout, char *dst
+ *   cap: in, size_t cap
+ *   def: in, const char *def
+ * Returns: nothing. */
 static void get_str(const char *key, char *dst, size_t cap, const char *def) {
     size_t len = 0;
 
@@ -35,6 +51,13 @@ static void get_str(const char *key, char *dst, size_t cap, const char *def) {
     dst[cap - 1u] = '\0';
 }
 
+/* get_u -- Get u.
+ * Arguments:
+ *   key: in, const char *key
+ *   def: in, const char *def
+ *   min_v: in, unsigned min_v
+ *   max_v: in, unsigned max_v
+ * Returns: unsigned. */
 static unsigned get_u(const char *key, const char *def, unsigned min_v,
                       unsigned max_v) {
     char buf[32];
@@ -57,6 +80,9 @@ static unsigned get_u(const char *key, const char *def, unsigned min_v,
     return v;
 }
 
+/* ta_runtime_cfg_put_factory -- Ta runtime cfg put factory.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_runtime_cfg_put_factory(void) {
     put_str(TA_KV_KEY_MPD_HOST, TA_KV_DEF_MPD_HOST);
     put_str(TA_KV_KEY_NTP_HOST, TA_KV_DEF_NTP_HOST);
@@ -70,6 +96,10 @@ void ta_runtime_cfg_put_factory(void) {
     put_str(TA_KV_KEY_CONTROLLER, "MPD");
 }
 
+/* ta_runtime_cfg_load -- Ta runtime cfg load.
+ * Arguments:
+ *   out: out, ta_runtime_cfg_t *out
+ * Returns: int. */
 int ta_runtime_cfg_load(ta_runtime_cfg_t *out) {
     ta_runtime_cfg_t tmp;
 
@@ -94,6 +124,9 @@ int ta_runtime_cfg_load(ta_runtime_cfg_t *out) {
     return 0;
 }
 
+/* ta_runtime_cfg -- Ta runtime cfg.
+ * Arguments: none.
+ * Returns: const ta_runtime_cfg_t *. */
 const ta_runtime_cfg_t *ta_runtime_cfg(void) {
     if (!g_loaded) {
         (void)ta_runtime_cfg_load(NULL);

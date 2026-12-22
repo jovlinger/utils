@@ -21,11 +21,37 @@ extern "C" {
 #define TA_CHROME_A2_OPAQUE 3
 
 /* Clear to transparent, then stroke/fill. All operate on w*w buffers.
- * body_a2 is the pack66 a2 for solid coverage (fringe stays softer). */
+ * body_a2 is the pack66 a2 for solid coverage (fringe stays softer).
+ * Arguments:
+ *   px: inout, ta_pack66_t *px
+ *   w: in, uint16_t w
+ * Returns: nothing. */
 void ta_chrome_icon_clear(ta_pack66_t *px, uint16_t w);
+/* ta_chrome_icon_play_outline -- Ta chrome icon play outline.
+ * Arguments:
+ *   px: inout, ta_pack66_t *px
+ *   w: in, uint16_t w
+ *   body_a2: in, uint8_t body_a2
+ * Returns: nothing. */
 void ta_chrome_icon_play_outline(ta_pack66_t *px, uint16_t w, uint8_t body_a2);
+/* ta_chrome_icon_pause_outline -- Ta chrome icon pause outline.
+ * Arguments:
+ *   px: inout, ta_pack66_t *px
+ *   w: in, uint16_t w
+ *   body_a2: in, uint8_t body_a2
+ * Returns: nothing. */
 void ta_chrome_icon_pause_outline(ta_pack66_t *px, uint16_t w, uint8_t body_a2);
+/* ta_chrome_icon_up_solid -- Ta chrome icon up solid.
+ * Arguments:
+ *   px: inout, ta_pack66_t *px
+ *   w: in, uint16_t w
+ * Returns: nothing. */
 void ta_chrome_icon_up_solid(ta_pack66_t *px, uint16_t w);
+/* ta_chrome_icon_down_solid -- Ta chrome icon down solid.
+ * Arguments:
+ *   px: inout, ta_pack66_t *px
+ *   w: in, uint16_t w
+ * Returns: nothing. */
 void ta_chrome_icon_down_solid(ta_pack66_t *px, uint16_t w);
 
 #ifdef __cplusplus

@@ -35,12 +35,38 @@ typedef uint32_t ta_pack66_t;
  */
 #define TA_PACK66_A2_WEIGHT_MAX 4u
 
+/* ta_pack66_a2_weight -- Ta pack66 a2 weight.
+ * Arguments:
+ *   a2: in, uint8_t a2
+ * Returns: unsigned. */
 unsigned ta_pack66_a2_weight(uint8_t a2);
+/* ta_pack66_a2_from_weight -- Ta pack66 a2 from weight.
+ * Arguments:
+ *   w4: in, unsigned w4
+ * Returns: uint8_t. */
 uint8_t ta_pack66_a2_from_weight(unsigned w4);
-/* Quantize 8-bit coverage (0..255) to a2 0/1/2/3 at 0/25/50/100%. */
+/* Quantize 8-bit coverage (0..255) to a2 0/1/2/3 at 0/25/50/100%.
+ * Arguments:
+ *   alpha8: in, uint8_t alpha8
+ * Returns: uint8_t. */
 uint8_t ta_pack66_a2_from_u8(uint8_t alpha8);
 
+/* ta_pack66_rgba -- Ta pack66 rgba.
+ * Arguments:
+ *   r6: in, uint8_t r6
+ *   g6: in, uint8_t g6
+ *   b6: in, uint8_t b6
+ *   a2: in, uint8_t a2
+ * Returns: ta_pack66_t. */
 ta_pack66_t ta_pack66_rgba(uint8_t r6, uint8_t g6, uint8_t b6, uint8_t a2);
+/* ta_unpack66 -- Ta unpack66.
+ * Arguments:
+ *   px: in, ta_pack66_t px
+ *   r6: inout, uint8_t *r6
+ *   g6: inout, uint8_t *g6
+ *   b6: inout, uint8_t *b6
+ *   a2: inout, uint8_t *a2
+ * Returns: nothing. */
 void ta_unpack66(ta_pack66_t px, uint8_t *r6, uint8_t *g6, uint8_t *b6,
                  uint8_t *a2);
 
@@ -60,11 +86,39 @@ typedef uint32_t ta_uilayout_t;
 #define TA_UILO_SHAPE_SHIFT 22
 #define TA_UILO_FIELD_MASK 0x3ffu
 
+/* ta_uilo_make -- Ta uilo make.
+ * Arguments:
+ *   dirty: in, int dirty
+ *   x: in, int x
+ *   y: in, int y
+ *   shape: in, unsigned shape
+ * Returns: ta_uilayout_t. */
 ta_uilayout_t ta_uilo_make(int dirty, int x, int y, unsigned shape);
+/* ta_uilo_dirty -- Ta uilo dirty.
+ * Arguments:
+ *   w: in, ta_uilayout_t w
+ * Returns: int. */
 int ta_uilo_dirty(ta_uilayout_t w);
+/* ta_uilo_x -- Ta uilo x.
+ * Arguments:
+ *   w: in, ta_uilayout_t w
+ * Returns: int. */
 int ta_uilo_x(ta_uilayout_t w);
+/* ta_uilo_y -- Ta uilo y.
+ * Arguments:
+ *   w: in, ta_uilayout_t w
+ * Returns: int. */
 int ta_uilo_y(ta_uilayout_t w);
+/* ta_uilo_shape -- Ta uilo shape.
+ * Arguments:
+ *   w: in, ta_uilayout_t w
+ * Returns: unsigned. */
 unsigned ta_uilo_shape(ta_uilayout_t w);
+/* ta_uilo_set_dirty -- Ta uilo set dirty.
+ * Arguments:
+ *   w: in, ta_uilayout_t w
+ *   dirty: in, int dirty
+ * Returns: ta_uilayout_t. */
 ta_uilayout_t ta_uilo_set_dirty(ta_uilayout_t w, int dirty);
 
 enum {
@@ -79,8 +133,20 @@ typedef struct ta_shape_bitmap {
     ta_pack66_t *pixels; /* w*h pack66; owned by caller/table */
 } ta_shape_bitmap_t;
 
+/* ta_shape_table_reset -- Ta shape table reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_shape_table_reset(void);
+/* ta_shape_table_set -- Ta shape table set.
+ * Arguments:
+ *   idx: in, unsigned idx
+ *   shape: inout, ta_shape_bitmap_t *shape
+ * Returns: int. */
 int ta_shape_table_set(unsigned idx, ta_shape_bitmap_t *shape);
+/* ta_shape_table_get -- Ta shape table get.
+ * Arguments:
+ *   idx: in, unsigned idx
+ * Returns: ta_shape_bitmap_t *. */
 ta_shape_bitmap_t *ta_shape_table_get(unsigned idx);
 
 #ifdef __cplusplus

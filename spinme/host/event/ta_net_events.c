@@ -23,6 +23,9 @@ static ta_session_id_t g_set_session;
 static char g_art_reply[TA_NAME_MAX];
 static ta_session_id_t g_art_session;
 
+/* ta_net_reset -- Ta net reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_net_reset(void) {
     memset(&g_stats, 0, sizeof(g_stats));
     g_backend = NULL;
@@ -31,14 +34,28 @@ void ta_net_reset(void) {
     g_art_reply[0] = '\0';
 }
 
+/* ta_net_set_backend -- Ta net set backend.
+ * Arguments:
+ *   backend: in, const ta_net_backend_t *backend
+ * Returns: nothing. */
 void ta_net_set_backend(const ta_net_backend_t *backend) {
     g_backend = backend;
 }
 
+/* ta_net_stats -- Ta net stats.
+ * Arguments: none.
+ * Returns: const ta_net_stats_t *. */
 const ta_net_stats_t *ta_net_stats(void) {
     return &g_stats;
 }
 
+/* remember -- Remember.
+ * Arguments:
+ *   dst: inout, char *dst
+ *   sess: inout, ta_session_id_t *sess
+ *   reply_to: in, const char *reply_to
+ *   session: in, ta_session_id_t session
+ * Returns: nothing. */
 static void remember(char *dst, ta_session_id_t *sess, const char *reply_to,
                      ta_session_id_t session) {
     if (reply_to != NULL && reply_to[0] != '\0') {
@@ -49,6 +66,13 @@ static void remember(char *dst, ta_session_id_t *sess, const char *reply_to,
     *sess = session;
 }
 
+/* post_done -- Post done.
+ * Arguments:
+ *   reply_to: in, const char *reply_to
+ *   session: in, ta_session_id_t session
+ *   done_type: in, ta_event_type_t done_type
+ *   status: in, const ta_coord_inform_playerstate_t *status
+ * Returns: nothing. */
 static void post_done(const char *reply_to, ta_session_id_t session,
                       ta_event_type_t done_type,
                       const ta_coord_inform_playerstate_t *status) {
@@ -77,6 +101,12 @@ static void post_done(const char *reply_to, ta_session_id_t session,
     }
 }
 
+/* maybe_reply_immediate -- Maybe reply immediate.
+ * Arguments:
+ *   reply_to: in, const char *reply_to
+ *   session: in, ta_session_id_t session
+ *   done: in, ta_event_type_t done
+ * Returns: nothing. */
 static void maybe_reply_immediate(const char *reply_to, ta_session_id_t session,
                                   ta_event_type_t done) {
     post_done(reply_to, session, done, NULL);
@@ -84,7 +114,13 @@ static void maybe_reply_immediate(const char *reply_to, ta_session_id_t session,
 
 /* Take the pending slot, clear it, then post: the DONE handler may issue a
  * new request of the same class synchronously (MPD coalesced volume), and
- * that new reply_to must survive this completion. */
+ * that new reply_to must survive this completion.
+ * Arguments:
+ *   reply: inout, char *reply
+ *   session: inout, ta_session_id_t *session
+ *   done_type: in, ta_event_type_t done_type
+ *   status: in, const ta_coord_inform_playerstate_t *status
+ * Returns: nothing. */
 static void complete_slot(char *reply, ta_session_id_t *session,
                           ta_event_type_t done_type,
                           const ta_coord_inform_playerstate_t *status) {
@@ -96,6 +132,12 @@ static void complete_slot(char *reply, ta_session_id_t *session,
     post_done(to, sess, done_type, status);
 }
 
+/* ta_net_backend_complete_ex -- Ta net backend complete ex.
+ * Arguments:
+ *   kind: in, int kind
+ *   payload: in, const uint8_t *payload
+ *   len: in, size_t len
+ * Returns: nothing. */
 void ta_net_backend_complete_ex(int kind, const uint8_t *payload, size_t len) {
     ta_coord_inform_playerstate_t status;
     const ta_coord_inform_playerstate_t *st = NULL;
@@ -125,10 +167,18 @@ void ta_net_backend_complete_ex(int kind, const uint8_t *payload, size_t len) {
     }
 }
 
+/* ta_net_backend_complete -- Ta net backend complete.
+ * Arguments:
+ *   kind: in, int kind
+ * Returns: nothing. */
 void ta_net_backend_complete(int kind) {
     ta_net_backend_complete_ex(kind, NULL, 0);
 }
 
+/* ta_net_handle -- Ta net handle.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_net_handle(const ta_event_envelope_t *env) {
     if (env == NULL) {
         return -1;
@@ -263,10 +313,17 @@ int ta_net_handle(const ta_event_envelope_t *env) {
     }
 }
 
+/* ta_net_enqueue -- Ta net enqueue.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_net_enqueue(const ta_event_envelope_t *env) {
     return ta_net_handle(env);
 }
 
+/* ta_net_start -- Ta net start.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_net_start(void) {
     (void)ta_registry_register(TA_NET_NAME, ta_net_enqueue);
 }

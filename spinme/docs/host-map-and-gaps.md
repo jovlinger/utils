@@ -1,11 +1,12 @@
 # Host file map and as-built gaps
 
-Library sources live under four subdirs. Tests:
+Library sources live under four subdirs. Tests live under `spinme/tests/`, by subject:
 
 | Path | Role |
 |------|------|
-| `tests/local/` | PC unit + goldens + layout demos (`test_compose_timed`: Viewport scroll + SwapShapes; `test_xy_timed_redraw`: digits 0-9 / letters a-j, bit-identical PNG vs `screenshots/xy_timed/`; `test_screenshots`: pixel RGB) |
-| `tests/ondevice/` | Post-flash/OTA: `POST /event/test/testrun` (alias `run_test`); `get_debug` |
+| `../tests/<subject>/c/` | PC unit + goldens + layout demos (`test_compose_timed`: Viewport scroll + SwapShapes; `test_xy_timed_redraw`: digits 0-9 / letters a-j, bit-identical PNG vs `screenshots/xy_timed/`; `test_screenshots`: pixel RGB) |
+| `../tests/ui/py/` | Python UI demos via `build/test_driver` |
+| `../tests/ondevice/` | Post-flash/OTA: `POST /event/test/testrun` (alias `run_test`); `get_debug` |
 
 Firmware `src/ta_host/` keeps flat symlink names into the library trees.
 

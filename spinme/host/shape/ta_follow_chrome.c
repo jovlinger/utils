@@ -18,6 +18,11 @@ static const int k_xy[TA_FOLLOW_N][2] = {
     {165, 300}, /* debug 6 oclock */
 };
 
+/* ta_follow_chrome_build -- Ta follow chrome build.
+ * Arguments:
+ *   out: out, ta_follow_chrome_t *out
+ *   shape_idx: in, const unsigned shape_idx[TA_FOLLOW_N]
+ * Returns: int. */
 int ta_follow_chrome_build(ta_follow_chrome_t *out,
                            const unsigned shape_idx[TA_FOLLOW_N]) {
     size_t i;
@@ -46,10 +51,21 @@ int ta_follow_chrome_build(ta_follow_chrome_t *out,
     return 0;
 }
 
+/* move_to -- Move to.
+ * Arguments:
+ *   w: in, ta_uilayout_t w
+ *   x: in, int x
+ *   y: in, int y
+ * Returns: ta_uilayout_t. */
 static ta_uilayout_t move_to(ta_uilayout_t w, int x, int y) {
     return ta_uilo_make(ta_uilo_dirty(w), x, y, ta_uilo_shape(w));
 }
 
+/* ta_follow_chrome_place -- Ta follow chrome place.
+ * Arguments:
+ *   chrome: inout, ta_follow_chrome_t *chrome
+ *   m: in, const ta_follow_metrics_t *m
+ * Returns: int. */
 int ta_follow_chrome_place(ta_follow_chrome_t *chrome,
                            const ta_follow_metrics_t *m) {
     int y;
@@ -123,6 +139,10 @@ int ta_follow_chrome_place(ta_follow_chrome_t *chrome,
     return 0;
 }
 
+/* ta_follow_is_high_z_dynamic -- Ta follow is high z dynamic.
+ * Arguments:
+ *   slot: in, unsigned slot
+ * Returns: int. */
 int ta_follow_is_high_z_dynamic(unsigned slot) {
     return slot == TA_FOLLOW_CLOCK || slot == TA_FOLLOW_TITLE;
 }

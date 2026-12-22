@@ -24,21 +24,27 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import ClassVar, List, Mapping, Optional, Protocol
 
-from .constants import (
+from .shape import (
+    register_shape_class,
     TA_SD_SLOTS,
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_BITMAP,
     TA_SHAPE_TAG_L2R,
     TA_SHAPE_TAG_T2B,
 )
-from .l2r import TA_SHAPEPACK_END, shapepack_decode_word
+from .shapepack import (
+    TA_SHAPEPACK_END,
+    shapepack_foldl,
+    shapepack_get,
+    shapepack_word_ends,
+    shapepack_word_slots,
+)
 from .shape import (
     ContentShape,
     Shape,
-    content_child_any_dirty,
-    content_child_clear_dirty,
-    content_child_paint_local,
+    child_any_dirty,
     require_content_child,
+    shared_struct,
 )
 
 # Horizontal placement of each child within the T2B exterior.
@@ -68,10 +74,12 @@ def t2b_isqrt(n: int) -> int:
 
 
 @dataclass
+@shared_struct(defaults={"justify": TA_T2B_JUSTIFY_LEFT})
 class T2BShape(ContentShape):
     """Python IR top-to-bottom stack. C: T2BShape_struct / ta_shape_t2b_t.
 
-    pack is zero-terminated shapepack words; kernings is signed int8 per
+    pack is a shapepack of child shape indexes, ending in the word whose
+    last index is 0; kernings is signed int8 per
     unpacked item. Slot identity is a 10-bit idx into TA_SHAPE_MAX /
     TA_SD_SLOTS, not a PyObject.
     """
@@ -85,72 +93,20 @@ class T2BShape(ContentShape):
     c_paint_screen_name: ClassVar[str] = "T2BShape_paint_screen"
     c_clear_dirty_name: ClassVar[str] = "T2BShape_clear_dirty"
 
-    tag: int = TA_SHAPE_TAG_T2B
-    dirty: int = 0
-    w: int = 0
-    h: int = 0
-    pixels: Optional[List[int]] = field(default=None)
-    pack: Optional[List[int]] = field(default=None)
-    kernings: Optional[List[int]] = field(default=None)
-    n_items: int = 0
-    justify: int = TA_T2B_JUSTIFY_LEFT
-    radius: int = 0
-    circle_cx: int = 0
-    circle_cy: int = 0
+    # Fields come from T2BShape_struct in lib/ta_shape_dispatch.h.
 
-    def struct_c(self) -> str:
-        """Emit T2BShape_struct -- 1:1 with ta_shape_t2b_t."""
-        return (
-            "/* T2BShape_struct -- 1:1 Python T2BShape.\n"
-            " * Twins ta_shape_t2b_t (host/shape/ta_shape_t2b.h).\n"
-            f" * Table slot: 10-bit idx, TA_SHAPE_MAX={TA_SHAPE_MAX} "
-            f"TA_SD_SLOTS={TA_SD_SLOTS}.\n"
-            " */\n"
-            "typedef struct T2BShape_struct {\n"
-            "    /* TA_SHAPE_TAG_T2B = 5; Class.enum_value */\n"
-            "    uint8_t tag;\n"
-            "    uint8_t dirty;\n"
-            "    uint16_t w;\n"
-            "    uint16_t h;\n"
-            "    /* bake target; may be NULL */\n"
-            "    ta_pack66_t *pixels;\n"
-            "    /* ContentShape idxs; XY rejected */\n"
-            "    const uint32_t *pack;\n"
-            "    /* signed vertical gap after item */\n"
-            "    const int8_t *kernings;\n"
-            "    size_t n_items;\n"
-            "    /* TA_T2B_JUSTIFY_* */\n"
-            "    uint8_t justify;\n"
-            "    /* 0 = off; circle-edge LEFT/RIGHT */\n"
-            "    uint16_t radius;\n"
-            "    int16_t circle_cx;\n"
-            "    int16_t circle_cy;\n"
-            "} T2BShape_struct;\n"
-        )
-
-    def packed_idxs(self) -> List[int]:
-        """Unpacked child idxs from pack (excludes terminator zeros)."""
-        out: List[int] = []
-        if self.pack is None:
-            return out
-        wi: int
-        for wi in range(len(self.pack)):
-            got: List[int] = shapepack_decode_word(self.pack[wi], 8)
-            if len(got) == 0:
-                break
-            v: int
-            for v in got:
-                if v != TA_SHAPEPACK_END:
-                    out.append(v)
-        return out
 
     def check_content_children(self, table: Mapping[int, object]) -> None:
         """Type-check packed idxs. Raises TypeError if any child is XYShape."""
-        idx: int
-        for idx in self.packed_idxs():
+        pos: int = 0
+        while True:
+            idx: int = shapepack_get(self.pack, pos)
+            if idx == 0:
+                break
             ch: Optional[object] = table.get(idx)
             if isinstance(ch, Shape):
                 require_content_child(ch, "T2B")
+            pos += 1
 
     def child_ox(self, ex: int, abs_y: int, child_w: int) -> int:
         """1:1 ta_t2b_child_ox. Child origin x relative to exterior at (ex,ey)."""
@@ -185,15 +141,11 @@ class T2BShape(ContentShape):
         wmax: int = 0
         hsum: int = 0
         item: int = 0
-        wi: int = 0
-        while True:
-            if wi >= len(self.pack):
-                return -1
-            got: List[int] = shapepack_decode_word(self.pack[wi], 8)
-            if len(got) == 0:
-                break
+        ended: int = 0
+        wi: int
+        for wi in range(len(self.pack)):
             v: int
-            for v in got:
+            for v in shapepack_word_slots(self.pack[wi]):
                 if v == TA_SHAPEPACK_END:
                     continue
                 ch: Optional[_TaggedSizedChild] = table.get(v)
@@ -214,7 +166,11 @@ class T2BShape(ContentShape):
                     kern = int(self.kernings[item])
                 hsum += kern
                 item += 1
-            wi += 1
+            if shapepack_word_ends(self.pack[wi]):
+                ended = 1
+                break
+        if not ended:
+            return -1
         self.w = 0 if wmax < 0 else wmax
         self.h = 0 if hsum < 0 else hsum
         return 0
@@ -232,29 +188,36 @@ class T2BShape(ContentShape):
         """Own dirty bit or recursive any on packed ContentShape children."""
         if int(self.dirty):
             return 1
-        idx: int
-        for idx in self.packed_idxs():
-            if content_child_any_dirty(idx):
+        def visit(acc: int, child: Optional[Shape]) -> int:
+            if acc:
                 return 1
-        return 0
+            return child_any_dirty(child)
+
+        return int(shapepack_foldl(self.pack, visit, 0))
 
     def paint_local(self) -> None:
         """Paint 2a: recurse packed children, bake stack, stay dirty."""
         if not int(self.any_dirty()):
             return
-        idx: int
-        for idx in self.packed_idxs():
-            content_child_paint_local(idx)
+        def paint_child(acc: int, child: Optional[Shape]) -> int:
+            if isinstance(child, ContentShape):
+                child.paint_local()
+            return acc
+
+        shapepack_foldl(self.pack, paint_child, 0)
         self.local_bake_hits = int(getattr(self, "local_bake_hits", 0)) + 1
 
     def clear_dirty(self) -> None:
-        idx: int
-        for idx in self.packed_idxs():
-            content_child_clear_dirty(idx)
+        def clear_child(acc: int, child: Optional[Shape]) -> int:
+            if isinstance(child, ContentShape):
+                child.clear_dirty()
+            return acc
+
+        shapepack_foldl(self.pack, clear_child, 0)
         self.dirty = 0
 
 
 from .emitters_c import install_t2b  # noqa: E402
 
 install_t2b(T2BShape)
-ContentShape.register(T2BShape)
+register_shape_class(T2BShape)

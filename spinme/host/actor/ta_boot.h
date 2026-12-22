@@ -8,10 +8,17 @@
 
 /* Load each roster name's blob (stub: any non-empty blob is a host actor)
  * and call init(). Returns the number started, or -1 on a hard failure.
- */
+
+ * Arguments: none.
+ * Returns: int. */
 int ta_boot_from_kv(void);
-/* exit() every actor this boot started, in reverse order. */
+/* exit() every actor this boot started, in reverse order.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_boot_exit_all(void);
+/* ta_boot_running_count -- Ta boot running count.
+ * Arguments: none.
+ * Returns: int. */
 int ta_boot_running_count(void);
 
 #endif

@@ -47,6 +47,10 @@ static int g_in_overrun;
 static uint32_t g_seq;
 static ta_log_ring_t g_rings[TA_LOG_RING_COUNT];
 
+/* arena_alloc -- Arena alloc.
+ * Arguments:
+ *   bytes: in, size_t bytes
+ * Returns: void *. */
 static void *arena_alloc(size_t bytes) {
 #ifdef TA_LOG_RINGS_PSRAM
     return ta_log_rings_psram_alloc(bytes);
@@ -55,6 +59,10 @@ static void *arena_alloc(size_t bytes) {
 #endif
 }
 
+/* arena_free -- Arena free.
+ * Arguments:
+ *   ptr: inout, void *ptr
+ * Returns: nothing. */
 static void arena_free(void *ptr) {
     if (ptr == NULL) {
         return;
@@ -66,18 +74,34 @@ static void arena_free(void *ptr) {
 #endif
 }
 
+/* node_at -- Node at.
+ * Arguments:
+ *   off: in, uint32_t off
+ * Returns: ta_log_node_t *. */
 static ta_log_node_t *node_at(uint32_t off) {
     return (ta_log_node_t *)(void *)(g_arena + off);
 }
 
+/* node_text -- Node text.
+ * Arguments:
+ *   node: inout, ta_log_node_t *node
+ * Returns: char *. */
 static char *node_text(ta_log_node_t *node) {
     return (char *)(void *)(node + 1);
 }
 
+/* free_at -- Free at.
+ * Arguments:
+ *   off: in, uint32_t off
+ * Returns: ta_log_free_t *. */
 static ta_log_free_t *free_at(uint32_t off) {
     return (ta_log_free_t *)(void *)(g_arena + off);
 }
 
+/* ring_id_for_level -- Ring id for level.
+ * Arguments:
+ *   level: in, uint8_t level
+ * Returns: ta_log_ring_id_t. */
 static ta_log_ring_id_t ring_id_for_level(uint8_t level) {
     if (level == TA_LOG_LEVEL_ERROR) {
         return TA_LOG_RING_ERROR;
@@ -88,10 +112,18 @@ static ta_log_ring_id_t ring_id_for_level(uint8_t level) {
     return TA_LOG_RING_INFO;
 }
 
+/* ring_ok -- Ring ok.
+ * Arguments:
+ *   ring: in, ta_log_ring_id_t ring
+ * Returns: int. */
 static int ring_ok(ta_log_ring_id_t ring) {
     return ring >= TA_LOG_RING_ERROR && ring < TA_LOG_RING_COUNT;
 }
 
+/* ta_log_rings_node_bytes -- Ta log rings node bytes.
+ * Arguments:
+ *   text_len: in, size_t text_len
+ * Returns: uint32_t. */
 uint32_t ta_log_rings_node_bytes(size_t text_len) {
     size_t n;
 
@@ -106,6 +138,9 @@ uint32_t ta_log_rings_node_bytes(size_t text_len) {
     return (uint32_t)n;
 }
 
+/* next_seq -- Next seq.
+ * Arguments: none.
+ * Returns: uint32_t. */
 static uint32_t next_seq(void) {
     g_seq++;
     if (g_seq == 0u) {
@@ -114,6 +149,12 @@ static uint32_t next_seq(void) {
     return g_seq;
 }
 
+/* ring_clear -- Ring clear.
+ * Arguments:
+ *   ring: inout, ta_log_ring_t *ring
+ *   base: in, uint32_t base
+ *   cap: in, uint32_t cap
+ * Returns: nothing. */
 static void ring_clear(ta_log_ring_t *ring, uint32_t base, uint32_t cap) {
     ring->base = base;
     ring->cap = cap;
@@ -124,6 +165,11 @@ static void ring_clear(ta_log_ring_t *ring, uint32_t base, uint32_t cap) {
     ring->count = 0;
 }
 
+/* align_cap -- Align cap.
+ * Arguments:
+ *   n: in, uint32_t n
+ *   out: out, uint32_t *out
+ * Returns: int. */
 static int align_cap(uint32_t n, uint32_t *out) {
     uint32_t aligned;
 
@@ -135,6 +181,12 @@ static int align_cap(uint32_t n, uint32_t *out) {
     return 0;
 }
 
+/* fill_entry -- Fill entry.
+ * Arguments:
+ *   ring: in, ta_log_ring_id_t ring
+ *   node: in, const ta_log_node_t *node
+ *   out: out, ta_log_rings_entry_t *out
+ * Returns: nothing. */
 static void fill_entry(ta_log_ring_id_t ring, const ta_log_node_t *node,
                        ta_log_rings_entry_t *out) {
     out->level = node->level;
@@ -145,6 +197,10 @@ static void fill_entry(ta_log_ring_id_t ring, const ta_log_node_t *node,
     out->text = (const char *)(const void *)(node + 1);
 }
 
+/* ring_retract_bump -- Ring retract bump.
+ * Arguments:
+ *   ring: inout, ta_log_ring_t *ring
+ * Returns: nothing. */
 static void ring_retract_bump(ta_log_ring_t *ring) {
     for (;;) {
         uint32_t prev;
@@ -179,6 +235,12 @@ static void ring_retract_bump(ta_log_ring_t *ring) {
     }
 }
 
+/* ring_free_block -- Ring free block.
+ * Arguments:
+ *   ring: inout, ta_log_ring_t *ring
+ *   off: in, uint32_t off
+ *   size: in, uint32_t size
+ * Returns: nothing. */
 static void ring_free_block(ta_log_ring_t *ring, uint32_t off, uint32_t size) {
     ta_log_free_t *block;
     uint32_t prev;
@@ -214,6 +276,12 @@ static void ring_free_block(ta_log_ring_t *ring, uint32_t off, uint32_t size) {
     ring_retract_bump(ring);
 }
 
+/* ring_alloc -- Ring alloc.
+ * Arguments:
+ *   ring: inout, ta_log_ring_t *ring
+ *   need: in, uint32_t need
+ *   out_size: out, uint32_t *out_size
+ * Returns: uint32_t. */
 static uint32_t ring_alloc(ta_log_ring_t *ring, uint32_t need, uint32_t *out_size) {
     uint32_t prev;
     uint32_t cur;
@@ -270,6 +338,11 @@ static uint32_t ring_alloc(ta_log_ring_t *ring, uint32_t need, uint32_t *out_siz
     return TA_LOG_OFF_NULL;
 }
 
+/* link_tail -- Link tail.
+ * Arguments:
+ *   ring: inout, ta_log_ring_t *ring
+ *   off: in, uint32_t off
+ * Returns: nothing. */
 static void link_tail(ta_log_ring_t *ring, uint32_t off) {
     ta_log_node_t *node;
 
@@ -294,6 +367,10 @@ static void link_tail(ta_log_ring_t *ring, uint32_t off) {
     ring->count++;
 }
 
+/* drop_head -- Drop head.
+ * Arguments:
+ *   ring: inout, ta_log_ring_t *ring
+ * Returns: int. */
 static int drop_head(ta_log_ring_t *ring) {
     ta_log_node_t *node;
     uint32_t off;
@@ -319,7 +396,14 @@ static int drop_head(ta_log_ring_t *ring) {
     return 1;
 }
 
-/* 0 placed, 1 ring is full, -1 the line can never fit in this cap. */
+/* 0 placed, 1 ring is full, -1 the line can never fit in this cap.
+ * Arguments:
+ *   ring: inout, ta_log_ring_t *ring
+ *   level: in, uint8_t level
+ *   time_ms: in, uint64_t time_ms
+ *   text: in, const char *text
+ *   len: in, size_t len
+ * Returns: int. */
 static int place_new(ta_log_ring_t *ring, uint8_t level, uint64_t time_ms,
                      const char *text, size_t len) {
     uint32_t need;
@@ -352,6 +436,12 @@ static int place_new(ta_log_ring_t *ring, uint8_t level, uint64_t time_ms,
     return 0;
 }
 
+/* ta_log_rings_set_caps -- Ta log rings set caps.
+ * Arguments:
+ *   error_bytes: in, uint32_t error_bytes
+ *   warn_bytes: in, uint32_t warn_bytes
+ *   info_bytes: in, uint32_t info_bytes
+ * Returns: int. */
 int ta_log_rings_set_caps(uint32_t error_bytes, uint32_t warn_bytes,
                           uint32_t info_bytes) {
     uint32_t caps[TA_LOG_RING_COUNT];
@@ -395,11 +485,18 @@ int ta_log_rings_set_caps(uint32_t error_bytes, uint32_t warn_bytes,
     return 0;
 }
 
+/* ta_log_rings_reset -- Ta log rings reset.
+ * Arguments: none.
+ * Returns: int. */
 int ta_log_rings_reset(void) {
     return ta_log_rings_set_caps(TA_LOG_RINGS_ERROR_CAP, TA_LOG_RINGS_WARN_CAP,
                                  TA_LOG_RINGS_INFO_CAP);
 }
 
+/* ta_log_rings_cap -- Ta log rings cap.
+ * Arguments:
+ *   ring: in, ta_log_ring_id_t ring
+ * Returns: uint32_t. */
 uint32_t ta_log_rings_cap(ta_log_ring_id_t ring) {
     if (!ring_ok(ring) || !g_ready) {
         return 0;
@@ -407,6 +504,10 @@ uint32_t ta_log_rings_cap(ta_log_ring_id_t ring) {
     return g_rings[ring].cap;
 }
 
+/* ta_log_rings_count -- Ta log rings count.
+ * Arguments:
+ *   ring: in, ta_log_ring_id_t ring
+ * Returns: uint32_t. */
 uint32_t ta_log_rings_count(ta_log_ring_id_t ring) {
     if (!ring_ok(ring) || !g_ready) {
         return 0;
@@ -414,6 +515,9 @@ uint32_t ta_log_rings_count(ta_log_ring_id_t ring) {
     return g_rings[ring].count;
 }
 
+/* ensure_ready -- Ensure ready.
+ * Arguments: none.
+ * Returns: int. */
 static int ensure_ready(void) {
     if (g_ready) {
         return 0;
@@ -421,6 +525,12 @@ static int ensure_ready(void) {
     return ta_log_rings_reset();
 }
 
+/* ta_log_rings_insert -- Ta log rings insert.
+ * Arguments:
+ *   level: in, uint8_t level
+ *   time_ms: in, uint64_t time_ms
+ *   text: in, const char *text
+ * Returns: int. */
 int ta_log_rings_insert(uint8_t level, uint64_t time_ms, const char *text) {
     ta_log_ring_t *ring;
     size_t len;
@@ -474,6 +584,12 @@ int ta_log_rings_insert(uint8_t level, uint64_t time_ms, const char *text) {
     return -1;
 }
 
+/* ta_log_rings_at -- Ta log rings at.
+ * Arguments:
+ *   ring: in, ta_log_ring_id_t ring
+ *   index: in, uint32_t index
+ *   out: out, ta_log_rings_entry_t *out
+ * Returns: int. */
 int ta_log_rings_at(ta_log_ring_id_t ring, uint32_t index,
                     ta_log_rings_entry_t *out) {
     uint32_t off;
@@ -493,6 +609,11 @@ int ta_log_rings_at(ta_log_ring_id_t ring, uint32_t index,
     return 0;
 }
 
+/* cmp_off -- Cmp off.
+ * Arguments:
+ *   va: in, const void *va
+ *   vb: in, const void *vb
+ * Returns: int. */
 static int cmp_off(const void *va, const void *vb) {
     uint32_t oa;
     uint32_t ob;
@@ -518,6 +639,10 @@ static int cmp_off(const void *va, const void *vb) {
     return 0;
 }
 
+/* ta_log_rings_iter_begin -- Ta log rings iter begin.
+ * Arguments:
+ *   it: inout, ta_log_rings_iter_t *it
+ * Returns: int. */
 int ta_log_rings_iter_begin(ta_log_rings_iter_t *it) {
     uint32_t n;
     uint32_t k;
@@ -562,6 +687,11 @@ int ta_log_rings_iter_begin(ta_log_rings_iter_t *it) {
     return 0;
 }
 
+/* ta_log_rings_iter_next -- Ta log rings iter next.
+ * Arguments:
+ *   it: inout, ta_log_rings_iter_t *it
+ *   out: out, ta_log_rings_entry_t *out
+ * Returns: int. */
 int ta_log_rings_iter_next(ta_log_rings_iter_t *it, ta_log_rings_entry_t *out) {
     uint32_t off;
     ta_log_ring_id_t ring;
@@ -588,6 +718,10 @@ int ta_log_rings_iter_next(ta_log_rings_iter_t *it, ta_log_rings_entry_t *out) {
     return 1;
 }
 
+/* ta_log_rings_iter_end -- Ta log rings iter end.
+ * Arguments:
+ *   it: inout, ta_log_rings_iter_t *it
+ * Returns: nothing. */
 void ta_log_rings_iter_end(ta_log_rings_iter_t *it) {
     if (it == NULL) {
         return;
@@ -598,6 +732,10 @@ void ta_log_rings_iter_end(ta_log_rings_iter_t *it) {
     it->i = 0;
 }
 
+/* ta_log_rings_ack_through -- Ta log rings ack through.
+ * Arguments:
+ *   through_seq: in, uint32_t through_seq
+ * Returns: uint32_t. */
 uint32_t ta_log_rings_ack_through(uint32_t through_seq) {
     uint32_t dropped;
     unsigned r;

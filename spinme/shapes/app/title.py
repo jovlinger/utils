@@ -12,7 +12,8 @@ Name mangling (1:1 with product glass, not a library tag):
   Python TitleCompose.draw       <->  C TitleCompose_draw
 
 Application layer: refers to library Viewport/Recolor/L2R/BitMap slots
-in the 10-bit table. Not registered on Shape (no seventh tag).
+in the 10-bit table. TitleCompose is application UI, so it has no shape
+tag and no case in the generated shape switches.
 """
 
 from __future__ import annotations
@@ -21,11 +22,18 @@ from dataclasses import dataclass, field
 from typing import ClassVar, List, Optional
 
 from ..bitmap import BitMapShape
-from ..constants import TA_SHAPE_MAX
+from ..shape import TA_SHAPE_MAX
 from ..l2r import TA_PACK_TAG_3x10, L2RShape, shapepack_encode
 from ..pack66 import pack66_rgba
 from ..recolor import RecolorShape
-from ..shape import Shape
+from ..shape import (
+    Shape,
+    draw_all,
+    shape_table_set,
+    shared_struct,
+    struct_snippet,
+    update_all,
+)
 from ..viewport import ViewportMotion, ViewportShape
 
 
@@ -90,6 +98,14 @@ def body_fixture() -> "TitleCompose":
 
 
 @dataclass
+@shared_struct(
+    defaults={
+        "l2r_idx": TA_GLASS_IDX_TITLE_L2R,
+        "vp_idx": TA_GLASS_IDX_TITLE_VP,
+        "rc_idx": TA_GLASS_IDX_TITLE_RC,
+    },
+    factories={"table": _empty_table},
+)
 class TitleCompose:
     """Minimal app UI: TITLE L2R + Viewport + optional Recolor nest."""
 
@@ -97,32 +113,12 @@ class TitleCompose:
     c_update_name: ClassVar[str] = "TitleCompose_update"
     c_draw_name: ClassVar[str] = "TitleCompose_draw"
 
-    nest: int = TitleRecolorNest.OFF
-    l2r_idx: int = TA_GLASS_IDX_TITLE_L2R
-    vp_idx: int = TA_GLASS_IDX_TITLE_VP
-    rc_idx: int = TA_GLASS_IDX_TITLE_RC
-    table: List[Optional[Shape]] = field(default_factory=_empty_table)
+    # Fields come from TitleCompose_struct in lib/ta_shape_dispatch.h.
 
     def struct_c(self) -> str:
-        """Emit TitleCompose_struct -- app compose, not a library tag."""
-        return (
-            "/* TitleCompose_struct -- 1:1 Python TitleCompose.\n"
-            " * App UI (layer 3). Product analog: TITLE nest in ta_draw_glass.\n"
-            f" * Slot idxs are 10-bit (TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
-            " */\n"
-            "typedef struct TitleCompose_struct {\n"
-            "    /* TA_GLASS_TITLE_RC_OFF/OUTSIDE/INSIDE */\n"
-            "    uint8_t nest;\n"
-            "    /* TA_GLASS_IDX_TITLE_L2R = 905 */\n"
-            "    unsigned l2r_idx;\n"
-            "    /* TA_GLASS_IDX_TITLE_VP = 904 */\n"
-            "    unsigned vp_idx;\n"
-            "    /* TA_GLASS_IDX_TITLE_RC = 914 */\n"
-            "    unsigned rc_idx;\n"
-            "    /* Shape_struct *[TA_SHAPE_MAX] */\n"
-            "    void **table;\n"
-            "} TitleCompose_struct;\n"
-        )
+        """Return TitleCompose_struct from lib/ta_shape_dispatch.h."""
+        return struct_snippet(self.c_struct_name)
+
 
     def wire(self) -> None:
         """Rewrite Viewport/Recolor child_idx for the nest (product analog)."""
@@ -140,18 +136,23 @@ class TitleCompose:
             vp.child_idx = self.l2r_idx
             rc.child_idx = self.l2r_idx
 
+    def _publish_table(self) -> None:
+        """Store this application's table in the module-level shape table."""
+        i: int
+        sh: Optional[Shape]
+        for i, sh in enumerate(self.table):
+            shape_table_set(i, sh)
+
     def update(self, time_millis: int) -> None:
-        """Wire nest, then dispatch_update L2R, Viewport, Recolor."""
+        """Wire nest, then update each shape in the shape table."""
         self.wire()
-        Shape.dispatch_update(self.table[self.l2r_idx], time_millis)
-        Shape.dispatch_update(self.table[self.vp_idx], time_millis)
-        Shape.dispatch_update(self.table[self.rc_idx], time_millis)
+        self._publish_table()
+        update_all(time_millis)
 
     def draw(self) -> None:
-        """Dispatch_draw L2R, Viewport, Recolor. No time_millis."""
-        Shape.dispatch_draw(self.table[self.l2r_idx])
-        Shape.dispatch_draw(self.table[self.vp_idx])
-        Shape.dispatch_draw(self.table[self.rc_idx])
+        """Draw each shape in the shape table. No time_millis."""
+        self._publish_table()
+        draw_all()
 
     def update_c(self) -> str:
         raise NotImplementedError("emitters_c.install_title binds update_c")

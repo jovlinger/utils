@@ -18,15 +18,17 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import ClassVar, List, Optional
 
-from .constants import (
+from .shape import (
+    register_shape_class,
     TA_SD_SLOTS,
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_BITMAP,
 )
-from .shape import ContentShape
+from .shape import ContentShape, shared_struct
 
 
 @dataclass
+@shared_struct()
 class BitMapShape(ContentShape):
     """Python IR bitmap. C: BitMapShape_struct / ta_shape_bitmap_t.
 
@@ -43,30 +45,8 @@ class BitMapShape(ContentShape):
     c_paint_screen_name: ClassVar[str] = "BitMapShape_paint_screen"
     c_clear_dirty_name: ClassVar[str] = "BitMapShape_clear_dirty"
 
-    tag: int = TA_SHAPE_TAG_BITMAP
-    dirty: int = 0
-    w: int = 0
-    h: int = 0
-    pixels: Optional[List[int]] = field(default=None)
-
-    def struct_c(self) -> str:
-        """Emit BitMapShape_struct -- 1:1 with ta_shape_bitmap_t."""
-        return (
-            "/* BitMapShape_struct -- 1:1 Python BitMapShape.\n"
-            " * Twins ta_shape_bitmap_t (host/shape/ta_uilayout.h).\n"
-            f" * Table slot: 10-bit idx, TA_SHAPE_MAX={TA_SHAPE_MAX} "
-            f"TA_SD_SLOTS={TA_SD_SLOTS}.\n"
-            " */\n"
-            "typedef struct BitMapShape_struct {\n"
-            "    /* TA_SHAPE_TAG_BITMAP = 1; Class.enum_value */\n"
-            "    uint8_t tag;\n"
-            "    uint8_t dirty;\n"
-            "    uint16_t w;\n"
-            "    uint16_t h;\n"
-            "    /* w*h pack66; table-owned */\n"
-            "    ta_pack66_t *pixels;\n"
-            "} BitMapShape_struct;\n"
-        )
+    # Fields tag, dirty, w, h, and pixels come from BitMapShape_struct
+    # in lib/ta_shape_dispatch.h.
 
     def update(self, time_millis: int) -> None:
         """Static bitmap: clear dirty on entry; time does not mutate fields."""
@@ -81,4 +61,4 @@ class BitMapShape(ContentShape):
 from .emitters_c import install_bitmap  # noqa: E402
 
 install_bitmap(BitMapShape)
-ContentShape.register(BitMapShape)
+register_shape_class(BitMapShape)

@@ -24,12 +24,18 @@ static int g_have_last;
 static uint32_t g_cadence_s = TA_LOG_CADENCE_S_DEFAULT;
 static uint16_t g_buffer_kb = TA_LOG_BUFFER_KB_DEFAULT;
 
+/* ring_total_count -- Ring total count.
+ * Arguments: none.
+ * Returns: size_t. */
 static size_t ring_total_count(void) {
     return (size_t)ta_log_rings_count(TA_LOG_RING_ERROR) +
            (size_t)ta_log_rings_count(TA_LOG_RING_WARN) +
            (size_t)ta_log_rings_count(TA_LOG_RING_INFO);
 }
 
+/* rebuild_snap -- Rebuild snap.
+ * Arguments: none.
+ * Returns: int. */
 static int rebuild_snap(void) {
     ta_log_rings_iter_t it;
     ta_log_rings_entry_t ent;
@@ -77,6 +83,9 @@ static int rebuild_snap(void) {
     return 0;
 }
 
+/* ta_log_accept_reset -- Ta log accept reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_log_accept_reset(void) {
     free(g_snap);
     g_snap = NULL;
@@ -95,6 +104,10 @@ void ta_log_accept_reset(void) {
     ta_log_set_buffer_kb(g_buffer_kb);
 }
 
+/* ta_log_set_buffer_kb -- Ta log set buffer kb.
+ * Arguments:
+ *   kb: in, uint16_t kb
+ * Returns: nothing. */
 void ta_log_set_buffer_kb(uint16_t kb) {
     uint32_t total;
     uint32_t err_b;
@@ -126,6 +139,9 @@ void ta_log_set_buffer_kb(uint16_t kb) {
     g_snap_n = 0;
 }
 
+/* ta_log_buffer_cap -- Ta log buffer cap.
+ * Arguments: none.
+ * Returns: size_t. */
 size_t ta_log_buffer_cap(void) {
     uint32_t bytes;
 
@@ -138,6 +154,10 @@ size_t ta_log_buffer_cap(void) {
     return (size_t)(bytes / sizeof(ta_log_accept_event_t));
 }
 
+/* ta_log_set_cadence_s -- Ta log set cadence s.
+ * Arguments:
+ *   seconds: in, uint32_t seconds
+ * Returns: nothing. */
 void ta_log_set_cadence_s(uint32_t seconds) {
     if (seconds < 1u) {
         seconds = 1u;
@@ -145,15 +165,27 @@ void ta_log_set_cadence_s(uint32_t seconds) {
     g_cadence_s = seconds;
 }
 
+/* ta_log_cadence_s -- Ta log cadence s.
+ * Arguments: none.
+ * Returns: uint32_t. */
 uint32_t ta_log_cadence_s(void) {
     return g_cadence_s;
 }
 
+/* ta_log_set_sender -- Ta log set sender.
+ * Arguments:
+ *   fn: in, ta_log_send_fn fn
+ *   ud: inout, void *ud
+ * Returns: nothing. */
 void ta_log_set_sender(ta_log_send_fn fn, void *ud) {
     g_send = fn;
     g_send_ud = ud;
 }
 
+/* ta_log_set_url -- Ta log set url.
+ * Arguments:
+ *   url: in, const char *url
+ * Returns: nothing. */
 void ta_log_set_url(const char *url) {
     size_t n;
 
@@ -169,10 +201,17 @@ void ta_log_set_url(const char *url) {
     g_url[n] = '\0';
 }
 
+/* ta_log_url -- Ta log url.
+ * Arguments: none.
+ * Returns: const char *. */
 const char *ta_log_url(void) {
     return g_url;
 }
 
+/* ta_log_dump -- Ta log dump.
+ * Arguments:
+ *   now_ms: in, uint32_t now_ms
+ * Returns: int. */
 int ta_log_dump(uint32_t now_ms) {
     ta_log_rings_iter_t it;
     ta_log_rings_entry_t ent;
@@ -251,6 +290,10 @@ int ta_log_dump(uint32_t now_ms) {
     return 0;
 }
 
+/* ta_log_on_empty_tick -- Ta log on empty tick.
+ * Arguments:
+ *   now_ms: in, uint32_t now_ms
+ * Returns: int. */
 int ta_log_on_empty_tick(uint32_t now_ms) {
     uint32_t due_ms;
 
@@ -266,10 +309,16 @@ int ta_log_on_empty_tick(uint32_t now_ms) {
     return ta_log_dump(now_ms);
 }
 
+/* ta_log_last_empty_ms -- Ta log last empty ms.
+ * Arguments: none.
+ * Returns: uint32_t. */
 uint32_t ta_log_last_empty_ms(void) {
     return g_last_empty_ms;
 }
 
+/* ta_log_apply_kv_settings -- Ta log apply kv settings.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_log_apply_kv_settings(void) {
     int32_t kb;
     int32_t cadence;
@@ -299,6 +348,10 @@ void ta_log_apply_kv_settings(void) {
     }
 }
 
+/* ta_log_handle_envelope -- Ta log handle envelope.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_log_handle_envelope(const ta_event_envelope_t *env) {
     const ta_all_inform_result_t *info;
     char url[TA_ALL_INFORM_MAX + 1];
@@ -351,6 +404,12 @@ int ta_log_handle_envelope(const ta_event_envelope_t *env) {
     return 0;
 }
 
+/* ta_log_accept_level -- Ta log accept level.
+ * Arguments:
+ *   level: in, uint8_t level
+ *   emit_time_ms: in, uint32_t emit_time_ms
+ *   message: in, const char *message
+ * Returns: int. */
 int ta_log_accept_level(uint8_t level, uint32_t emit_time_ms,
                         const char *message) {
     size_t n;
@@ -372,14 +431,26 @@ int ta_log_accept_level(uint8_t level, uint32_t emit_time_ms,
     return 0;
 }
 
+/* ta_log_accept -- Ta log accept.
+ * Arguments:
+ *   emit_time_ms: in, uint32_t emit_time_ms
+ *   message: in, const char *message
+ * Returns: int. */
 int ta_log_accept(uint32_t emit_time_ms, const char *message) {
     return ta_log_accept_level(TA_LOG_LEVEL_INFO, emit_time_ms, message);
 }
 
+/* ta_log_accept_count -- Ta log accept count.
+ * Arguments: none.
+ * Returns: size_t. */
 size_t ta_log_accept_count(void) {
     return ring_total_count();
 }
 
+/* ta_log_accept_at -- Ta log accept at.
+ * Arguments:
+ *   index: in, size_t index
+ * Returns: const ta_log_accept_event_t *. */
 const ta_log_accept_event_t *ta_log_accept_at(size_t index) {
     if (rebuild_snap() != 0) {
         return NULL;
@@ -390,10 +461,20 @@ const ta_log_accept_event_t *ta_log_accept_at(size_t index) {
     return &g_snap[index];
 }
 
+/* ta_log_accept_rejected -- Ta log accept rejected.
+ * Arguments: none.
+ * Returns: unsigned. */
 unsigned ta_log_accept_rejected(void) {
     return g_rejected;
 }
 
+/* ta_log_format_syslog -- Ta log format syslog.
+ * Arguments:
+ *   dst: inout, char *dst
+ *   cap: in, size_t cap
+ *   emit_time_ms: in, uint32_t emit_time_ms
+ *   message: in, const char *message
+ * Returns: size_t. */
 size_t ta_log_format_syslog(char *dst, size_t cap, uint32_t emit_time_ms,
                             const char *message) {
     int n;
@@ -414,6 +495,9 @@ size_t ta_log_format_syslog(char *dst, size_t cap, uint32_t emit_time_ms,
     return (size_t)n;
 }
 
+/* ta_log_start -- Ta log start.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_log_start(void) {
     (void)ta_registry_register("Log", ta_log_handle_envelope);
 }

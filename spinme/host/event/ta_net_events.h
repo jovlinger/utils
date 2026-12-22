@@ -57,10 +57,27 @@ typedef struct ta_net_stats {
     unsigned replies_posted;
 } ta_net_stats_t;
 
+/* ta_net_reset -- Ta net reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_net_reset(void);
+/* ta_net_start -- Ta net start.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_net_start(void);
+/* ta_net_enqueue -- Ta net enqueue.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_net_enqueue(const ta_event_envelope_t *env);
+/* ta_net_handle -- Ta net handle.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_net_handle(const ta_event_envelope_t *env);
+/* ta_net_stats -- Ta net stats.
+ * Arguments: none.
+ * Returns: const ta_net_stats_t *. */
 const ta_net_stats_t *ta_net_stats(void);
 
 

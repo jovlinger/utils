@@ -38,12 +38,24 @@ typedef struct ta_isr_mail {
     volatile unsigned drops;
 } ta_isr_mail_t;
 
+/* ta_isr_mail_reset -- Ta isr mail reset.
+ * Arguments:
+ *   m: inout, ta_isr_mail_t *m
+ * Returns: nothing. */
 void ta_isr_mail_reset(ta_isr_mail_t *m);
 
-/* FromISR: no task mutex. Returns 0, or -1 if full (drops++, never blocks). */
+/* FromISR: no task mutex. Returns 0, or -1 if full (drops++, never blocks).
+ * Arguments:
+ *   m: inout, ta_isr_mail_t *m
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_isr_mail_push_from_isr(ta_isr_mail_t *m, const ta_event_envelope_t *env);
 
-/* Task context: move pending ISR events into Draw's MP/SC queue. */
+/* Task context: move pending ISR events into Draw's MP/SC queue.
+ * Arguments:
+ *   m: inout, ta_isr_mail_t *m
+ *   draw_q: inout, ta_queue_t *draw_q
+ * Returns: size_t. */
 size_t ta_isr_mail_drain_to_queue(ta_isr_mail_t *m, ta_queue_t *draw_q);
 
 #ifdef __cplusplus

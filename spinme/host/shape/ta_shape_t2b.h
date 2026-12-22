@@ -44,16 +44,28 @@ typedef struct ta_shape_t2b {
     int16_t circle_cy;
 } ta_shape_t2b_t;
 
-/* Integer sqrt for circle chords (no libm). */
+/* Integer sqrt for circle chords (no libm).
+ * Arguments:
+ *   n: in, uint32_t n
+ * Returns: unsigned. */
 unsigned ta_t2b_isqrt(uint32_t n);
 
 /*
  * Child origin x relative to shape exterior at panel (ex,ey).
  * abs_y is the panel y of the child's top edge.
- */
+
+ * Arguments:
+ *   t2b: in, const ta_shape_t2b_t *t2b
+ *   ex: in, int ex
+ *   abs_y: in, int abs_y
+ *   child_w: in, int child_w
+ * Returns: int. */
 int ta_t2b_child_ox(const ta_shape_t2b_t *t2b, int ex, int abs_y, int child_w);
 
-/* w = max child w; h = sum child h + kernings. Children may be BitMap or L2R. */
+/* w = max child w; h = sum child h + kernings. Children may be BitMap or L2R.
+ * Arguments:
+ *   t2b: inout, ta_shape_t2b_t *t2b
+ * Returns: int. */
 int ta_shape_t2b_compute_size(ta_shape_t2b_t *t2b);
 
 #ifdef __cplusplus

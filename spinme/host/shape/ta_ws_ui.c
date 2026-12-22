@@ -1,10 +1,16 @@
 #include "ta_ws_ui.h"
 
-#include "ta_draw_phase1.h" /* TA_PHASE1_SCROLL_GAP */
+#define TA_PHASE1_SCROLL_GAP 24
 #include "ta_shape_l2r.h"
 
 #include <string.h>
 
+/* update_represent_time -- Update represent time.
+ * Arguments:
+ *   scene: inout, ta_draw_scene_t *scene
+ *   n: inout, ta_draw_node_t *n
+ *   ws: inout, ta_ws_update_ctx_t *ws
+ * Returns: int. */
 static int update_represent_time(ta_draw_scene_t *scene, ta_draw_node_t *n,
                                  ta_ws_update_ctx_t *ws) {
     ta_shape_l2r_t *l2r;
@@ -68,7 +74,12 @@ static int update_represent_time(ta_draw_scene_t *scene, ta_draw_node_t *n,
 /*
  * Title Viewport.ox from clock: ox = ((now_ms / scroll_ms) * step) % period.
  * No incremental "move"; same now_ms => same ox => no dirty.
- */
+
+ * Arguments:
+ *   scene: inout, ta_draw_scene_t *scene
+ *   n: inout, ta_draw_node_t *n
+ *   ws: inout, ta_ws_update_ctx_t *ws
+ * Returns: int. */
 static int update_title_scroll(ta_draw_scene_t *scene, ta_draw_node_t *n,
                                ta_ws_update_ctx_t *ws) {
     int period;
@@ -99,6 +110,12 @@ static int update_title_scroll(ta_draw_scene_t *scene, ta_draw_node_t *n,
     return 0;
 }
 
+/* ta_ws_update_node -- Ta ws update node.
+ * Arguments:
+ *   scene: inout, ta_draw_scene_t *scene
+ *   node: inout, ta_draw_node_t *node
+ *   ctx: inout, void *ctx
+ * Returns: int. */
 int ta_ws_update_node(ta_draw_scene_t *scene, ta_draw_node_t *node, void *ctx) {
     ta_ws_update_ctx_t *ws = (ta_ws_update_ctx_t *)ctx;
 

@@ -8,7 +8,7 @@ shapes/generated/*.gen.c.
 
 ContentShape vs XYShape: separate dispatch switches plus
 ir_content_reject_xy_tag so generated C cannot quietly allow XY-in-L2R.
-dirty_c walks ContentShape.walk_for_dirty vs XYShape.walk_for_dirty.
+dirty_c walks registered_shape_classes(ContentShape) vs registered_shape_classes(XYShapeBase).
 Paint 2a: ContentShape_paint_local_dispatch (stay dirty). Paint 2b:
 XYShape_paint_screen_dispatch. Then Shape_clear_dirty_dispatch.
 
@@ -17,10 +17,11 @@ statement or declarator it documents (never trailing on the same line).
 """
 
 from __future__ import annotations
+from .c_docstrings import annotate_c_docstrings
 
 from typing import Any, Type
 
-from .constants import TA_SHAPE_MAX, TA_SHAPE_TAG_XY
+from .shape import TA_SHAPE_MAX, TA_SHAPE_TAG_XY, registered_shape_classes
 
 
 def _motion_name(motion: int) -> str:
@@ -40,7 +41,7 @@ def viewport_update_c(self: Any) -> str:
     """
     motion_name = _motion_name(self.motion)
     return (
-        "/* ViewportShape_update -- 1:1 with Python ViewportShape.update.\n"
+        annotate_c_docstrings("/* ViewportShape_update -- 1:1 with Python ViewportShape.update.\n"
         " * Zero Python runtime. self is a pointer into the static 10-bit\n"
         f" * idx table (TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
         f" * This instance: motion={motion_name} millisperpix={self.millisperpix}.\n"
@@ -57,7 +58,7 @@ def viewport_update_c(self: Any) -> str:
         "    VIEWPORT_MOTION_LEFT2RIGHT = 1\n"
         "};\n"
         "\n"
-        "void ViewportShape_update(void *self, uint32_t time_millis)\n"
+        "void ViewportShape_update(Shape *self, uint32_t time_millis)\n"
         "{\n"
         "    ViewportShape_struct *vp;\n"
         "    uint32_t millisperpix;\n"
@@ -89,7 +90,7 @@ def viewport_update_c(self: Any) -> str:
         "    }\n"
         "    vp->ox = ox_new;\n"
         "    vp->dirty = 1;\n"
-        "}\n"
+        "}\n")
     )
 
 
@@ -99,7 +100,7 @@ def viewport_draw_c(self: Any) -> str:
     No time_millis. Bbox/higher-Z skip is a stub. Clears dirty at end.
     """
     return (
-        "/* ViewportShape_draw -- 1:1 with Python ViewportShape.draw.\n"
+        annotate_c_docstrings("/* ViewportShape_draw -- 1:1 with Python ViewportShape.draw.\n"
         " * No time_millis. Full bake twin remains C ta_viewport_bake.\n"
         " * Bbox skip stub: if this shape bbox and overlapping higher-Z\n"
         " * bboxes are not dirty, skip redraw. Not implemented.\n"
@@ -110,7 +111,7 @@ def viewport_draw_c(self: Any) -> str:
         "#define ViewportShape_enum_value 3\n"
         "#endif\n"
         "\n"
-        "void ViewportShape_draw(void *self)\n"
+        "void ViewportShape_draw(Shape *self)\n"
         "{\n"
         "    ViewportShape_struct *vp;\n"
         "\n"
@@ -120,25 +121,25 @@ def viewport_draw_c(self: Any) -> str:
         "    }\n"
         "    /* Bbox skip stub: whole-shape bbox vs higher-Z overlap. */\n"
         "    vp->dirty = 0;\n"
-        "}\n"
+        "}\n")
     )
 
 
 def viewport_dirty_c(self: Any) -> str:
     """Emit ViewportShape_dirty -- 1:1 with Python ViewportShape.any_dirty."""
-    return _one_child_dirty_c(self, kind="Viewport")
+    return annotate_c_docstrings(_one_child_dirty_c(self, kind="Viewport"))
 
 
 def viewport_paint_local_c(self: Any) -> str:
-    return _one_child_paint_local_c(self, kind="Viewport")
+    return annotate_c_docstrings(_one_child_paint_local_c(self, kind="Viewport"))
 
 
 def viewport_paint_screen_c(self: Any) -> str:
-    return _content_paint_screen_c(self)
+    return annotate_c_docstrings(_content_paint_screen_c(self))
 
 
 def viewport_clear_dirty_c(self: Any) -> str:
-    return _one_child_clear_dirty_c(self, kind="Viewport")
+    return annotate_c_docstrings(_one_child_clear_dirty_c(self, kind="Viewport"))
 
 
 def install_viewport(cls: Type[Any]) -> None:
@@ -157,7 +158,7 @@ def bitmap_update_c(self: Any) -> str:
     Static bitmap: clears dirty on entry; time_millis does not mutate fields.
     """
     return (
-        "/* BitMapShape_update -- 1:1 with Python BitMapShape.update.\n"
+        annotate_c_docstrings("/* BitMapShape_update -- 1:1 with Python BitMapShape.update.\n"
         " * Zero Python runtime. self is a pointer into the static 10-bit\n"
         f" * idx table (TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
         f" * This instance: w={self.w} h={self.h}.\n"
@@ -168,7 +169,7 @@ def bitmap_update_c(self: Any) -> str:
         "/* TA_SHAPE_TAG_BITMAP; Class.enum_value */\n"
         "#define BitMapShape_enum_value 1\n"
         "\n"
-        "void BitMapShape_update(void *self, uint32_t time_millis)\n"
+        "void BitMapShape_update(Shape *self, uint32_t time_millis)\n"
         "{\n"
         "    BitMapShape_struct *bm;\n"
         "\n"
@@ -178,14 +179,14 @@ def bitmap_update_c(self: Any) -> str:
         "        return;\n"
         "    }\n"
         "    bm->dirty = 0;\n"
-        "}\n"
+        "}\n")
     )
 
 
 def bitmap_draw_c(self: Any) -> str:
     """Emit BitMapShape_draw -- 1:1 with Python BitMapShape.draw."""
     return (
-        "/* BitMapShape_draw -- 1:1 with Python BitMapShape.draw.\n"
+        annotate_c_docstrings("/* BitMapShape_draw -- 1:1 with Python BitMapShape.draw.\n"
         " * No time_millis. Bbox/higher-Z skip stub (same contract as Viewport).\n"
         " * Dirty is cleared at end of the draw phase.\n"
         " */\n"
@@ -194,7 +195,7 @@ def bitmap_draw_c(self: Any) -> str:
         "#define BitMapShape_enum_value 1\n"
         "#endif\n"
         "\n"
-        "void BitMapShape_draw(void *self)\n"
+        "void BitMapShape_draw(Shape *self)\n"
         "{\n"
         "    BitMapShape_struct *bm;\n"
         "\n"
@@ -204,25 +205,25 @@ def bitmap_draw_c(self: Any) -> str:
         "    }\n"
         "    /* Bbox skip stub: whole-shape bbox vs higher-Z overlap. */\n"
         "    bm->dirty = 0;\n"
-        "}\n"
+        "}\n")
     )
 
 
 def bitmap_dirty_c(self: Any) -> str:
     """Emit BitMapShape_dirty -- 1:1 with Python BitMapShape.any_dirty."""
-    return _leaf_dirty_c(self)
+    return annotate_c_docstrings(_leaf_dirty_c(self))
 
 
 def bitmap_paint_local_c(self: Any) -> str:
-    return _leaf_paint_local_c(self)
+    return annotate_c_docstrings(_leaf_paint_local_c(self))
 
 
 def bitmap_paint_screen_c(self: Any) -> str:
-    return _content_paint_screen_c(self)
+    return annotate_c_docstrings(_content_paint_screen_c(self))
 
 
 def bitmap_clear_dirty_c(self: Any) -> str:
-    return _leaf_clear_dirty_c(self)
+    return annotate_c_docstrings(_leaf_clear_dirty_c(self))
 
 
 def install_bitmap(cls: Type[Any]) -> None:
@@ -241,7 +242,7 @@ def l2r_update_c(self: Any) -> str:
     Static row: clears dirty on entry; time_millis does not mutate fields.
     """
     return (
-        "/* L2RShape_update -- 1:1 with Python L2RShape.update.\n"
+        annotate_c_docstrings("/* L2RShape_update -- 1:1 with Python L2RShape.update.\n"
         " * Zero Python runtime. self is a pointer into the static 10-bit\n"
         f" * idx table (TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
         f" * This instance: w={self.w} h={self.h} n_items={self.n_items}.\n"
@@ -253,7 +254,7 @@ def l2r_update_c(self: Any) -> str:
         "/* TA_SHAPE_TAG_L2R; Class.enum_value */\n"
         "#define L2RShape_enum_value 2\n"
         "\n"
-        "void L2RShape_update(void *self, uint32_t time_millis)\n"
+        "void L2RShape_update(Shape *self, uint32_t time_millis)\n"
         "{\n"
         "    L2RShape_struct *l2r;\n"
         "\n"
@@ -263,14 +264,14 @@ def l2r_update_c(self: Any) -> str:
         "        return;\n"
         "    }\n"
         "    l2r->dirty = 0;\n"
-        "}\n"
+        "}\n")
     )
 
 
 def l2r_draw_c(self: Any) -> str:
     """Emit L2RShape_draw -- 1:1 with Python L2RShape.draw."""
     return (
-        "/* L2RShape_draw -- 1:1 with Python L2RShape.draw.\n"
+        annotate_c_docstrings("/* L2RShape_draw -- 1:1 with Python L2RShape.draw.\n"
         " * No time_millis. Bbox/higher-Z skip stub (same contract as Viewport).\n"
         " * Dirty is cleared at end of the draw phase.\n"
         " */\n"
@@ -279,7 +280,7 @@ def l2r_draw_c(self: Any) -> str:
         "#define L2RShape_enum_value 2\n"
         "#endif\n"
         "\n"
-        "void L2RShape_draw(void *self)\n"
+        "void L2RShape_draw(Shape *self)\n"
         "{\n"
         "    L2RShape_struct *l2r;\n"
         "\n"
@@ -289,25 +290,25 @@ def l2r_draw_c(self: Any) -> str:
         "    }\n"
         "    /* Bbox skip stub: whole-shape bbox vs higher-Z overlap. */\n"
         "    l2r->dirty = 0;\n"
-        "}\n"
+        "}\n")
     )
 
 
 def l2r_dirty_c(self: Any) -> str:
     """Emit L2RShape_dirty -- 1:1 with Python L2RShape.any_dirty."""
-    return _pack_dirty_c(self, kind="L2R")
+    return annotate_c_docstrings(_pack_dirty_c(self, kind="L2R"))
 
 
 def l2r_paint_local_c(self: Any) -> str:
-    return _pack_paint_local_c(self, kind="L2R")
+    return annotate_c_docstrings(_pack_paint_local_c(self, kind="L2R"))
 
 
 def l2r_paint_screen_c(self: Any) -> str:
-    return _content_paint_screen_c(self)
+    return annotate_c_docstrings(_content_paint_screen_c(self))
 
 
 def l2r_clear_dirty_c(self: Any) -> str:
-    return _pack_clear_dirty_c(self, kind="L2R")
+    return annotate_c_docstrings(_pack_clear_dirty_c(self, kind="L2R"))
 
 
 def install_l2r(cls: Type[Any]) -> None:
@@ -326,7 +327,7 @@ def recolor_update_c(self: Any) -> str:
     Static remap: clears dirty on entry; time_millis does not mutate fields.
     """
     return (
-        "/* RecolorShape_update -- 1:1 with Python RecolorShape.update.\n"
+        annotate_c_docstrings("/* RecolorShape_update -- 1:1 with Python RecolorShape.update.\n"
         " * Zero Python runtime. self is a pointer into the static 10-bit\n"
         f" * idx table (TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
         f" * This instance: w={self.w} h={self.h} child_idx={self.child_idx}\n"
@@ -338,7 +339,7 @@ def recolor_update_c(self: Any) -> str:
         "/* TA_SHAPE_TAG_RECOLOR; Class.enum_value */\n"
         "#define RecolorShape_enum_value 6\n"
         "\n"
-        "void RecolorShape_update(void *self, uint32_t time_millis)\n"
+        "void RecolorShape_update(Shape *self, uint32_t time_millis)\n"
         "{\n"
         "    RecolorShape_struct *rc;\n"
         "\n"
@@ -348,14 +349,14 @@ def recolor_update_c(self: Any) -> str:
         "        return;\n"
         "    }\n"
         "    rc->dirty = 0;\n"
-        "}\n"
+        "}\n")
     )
 
 
 def recolor_draw_c(self: Any) -> str:
     """Emit RecolorShape_draw -- 1:1 with Python RecolorShape.draw."""
     return (
-        "/* RecolorShape_draw -- 1:1 with Python RecolorShape.draw.\n"
+        annotate_c_docstrings("/* RecolorShape_draw -- 1:1 with Python RecolorShape.draw.\n"
         " * No time_millis. Full bake twin remains C ta_shape_recolor_bake.\n"
         " * Bbox/higher-Z skip stub (same contract as Viewport).\n"
         " * Dirty is cleared at end of the draw phase.\n"
@@ -365,7 +366,7 @@ def recolor_draw_c(self: Any) -> str:
         "#define RecolorShape_enum_value 6\n"
         "#endif\n"
         "\n"
-        "void RecolorShape_draw(void *self)\n"
+        "void RecolorShape_draw(Shape *self)\n"
         "{\n"
         "    RecolorShape_struct *rc;\n"
         "\n"
@@ -375,25 +376,25 @@ def recolor_draw_c(self: Any) -> str:
         "    }\n"
         "    /* Bbox skip stub: whole-shape bbox vs higher-Z overlap. */\n"
         "    rc->dirty = 0;\n"
-        "}\n"
+        "}\n")
     )
 
 
 def recolor_dirty_c(self: Any) -> str:
     """Emit RecolorShape_dirty -- 1:1 with Python RecolorShape.any_dirty."""
-    return _one_child_dirty_c(self, kind="Recolor")
+    return annotate_c_docstrings(_one_child_dirty_c(self, kind="Recolor"))
 
 
 def recolor_paint_local_c(self: Any) -> str:
-    return _one_child_paint_local_c(self, kind="Recolor")
+    return annotate_c_docstrings(_one_child_paint_local_c(self, kind="Recolor"))
 
 
 def recolor_paint_screen_c(self: Any) -> str:
-    return _content_paint_screen_c(self)
+    return annotate_c_docstrings(_content_paint_screen_c(self))
 
 
 def recolor_clear_dirty_c(self: Any) -> str:
-    return _one_child_clear_dirty_c(self, kind="Recolor")
+    return annotate_c_docstrings(_one_child_clear_dirty_c(self, kind="Recolor"))
 
 
 def install_recolor(cls: Type[Any]) -> None:
@@ -412,7 +413,7 @@ def swap_update_c(self: Any) -> str:
     Static swap: clears dirty on entry; time_millis does not mutate fields.
     """
     return (
-        "/* SwapShape_update -- 1:1 with Python SwapShape.update.\n"
+        annotate_c_docstrings("/* SwapShape_update -- 1:1 with Python SwapShape.update.\n"
         " * Zero Python runtime. self is a pointer into the static 10-bit\n"
         f" * idx table (TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
         f" * This instance: w={self.w} h={self.h} n={self.n} "
@@ -423,7 +424,7 @@ def swap_update_c(self: Any) -> str:
         "/* TA_SHAPE_TAG_SWAP; Class.enum_value */\n"
         "#define SwapShape_enum_value 4\n"
         "\n"
-        "void SwapShape_update(void *self, uint32_t time_millis)\n"
+        "void SwapShape_update(Shape *self, uint32_t time_millis)\n"
         "{\n"
         "    SwapShape_struct *sw;\n"
         "\n"
@@ -433,14 +434,14 @@ def swap_update_c(self: Any) -> str:
         "        return;\n"
         "    }\n"
         "    sw->dirty = 0;\n"
-        "}\n"
+        "}\n")
     )
 
 
 def swap_draw_c(self: Any) -> str:
     """Emit SwapShape_draw -- 1:1 with Python SwapShape.draw."""
     return (
-        "/* SwapShape_draw -- 1:1 with Python SwapShape.draw.\n"
+        annotate_c_docstrings("/* SwapShape_draw -- 1:1 with Python SwapShape.draw.\n"
         " * No time_millis. Bind twin remains C ta_shape_swap_bind.\n"
         " * Bbox/higher-Z skip stub (same contract as Viewport).\n"
         " * Dirty is cleared at end of the draw phase.\n"
@@ -450,7 +451,7 @@ def swap_draw_c(self: Any) -> str:
         "#define SwapShape_enum_value 4\n"
         "#endif\n"
         "\n"
-        "void SwapShape_draw(void *self)\n"
+        "void SwapShape_draw(Shape *self)\n"
         "{\n"
         "    SwapShape_struct *sw;\n"
         "\n"
@@ -460,7 +461,7 @@ def swap_draw_c(self: Any) -> str:
         "    }\n"
         "    /* Bbox skip stub: whole-shape bbox vs higher-Z overlap. */\n"
         "    sw->dirty = 0;\n"
-        "}\n"
+        "}\n")
     )
 
 
@@ -474,16 +475,16 @@ def swap_dirty_c(self: Any) -> str:
     st: str = str(self.c_struct_name)
     enum: str = f"{name}_enum_value"
     return (
-        f"/* {fn} -- 1:1 with Python {name}.any_dirty.\n"
+        annotate_c_docstrings(f"/* {fn} -- 1:1 with Python {name}.any_dirty.\n"
         " * Target 1.5: Swap follows the selected child, not any.\n"
-        " * Recurses via ContentShape_dirty_dispatch (walk_for_dirty).\n"
+        " * Recurses via ContentShape_dirty_dispatch (registered_shape_classes).\n"
         " */\n"
         f"#ifndef {enum}\n"
         "/* Class.enum_value */\n"
         f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
-        f"int {fn}(void *self)\n"
+        f"int {fn}(Shape *self)\n"
         "{\n"
         f"    {st} *sw;\n"
         "\n"
@@ -497,22 +498,31 @@ def swap_dirty_c(self: Any) -> str:
         "    if (sw->n == 0u || sw->active >= sw->n) {\n"
         "        return 0;\n"
         "    }\n"
-        "    return ContentShape_dirty_dispatch("
-        "ir_shape_at(sw->child_idx[sw->active]));\n"
-        "}\n"
+        "    {\n"
+        "        Shape *child = shape_table_get(sw->child_idx[sw->active]);\n"
+        "        if (child == NULL || child->header.tag == 7u) {\n"
+        "            return 0;\n"
+        "        }\n"
+        "        /* Leaf child: read its dirty field, as Python child_any_dirty does. */\n"
+        "        if (child->header.tag == BitMapShape_enum_value) {\n"
+        "            return child->header.dirty != 0;\n"
+        "        }\n"
+        "        return ContentShape_dirty_dispatch(child);\n"
+        "    }\n"
+        "}\n")
     )
 
 
 def swap_paint_local_c(self: Any) -> str:
-    return _swap_paint_local_c(self)
+    return annotate_c_docstrings(_swap_paint_local_c(self))
 
 
 def swap_paint_screen_c(self: Any) -> str:
-    return _content_paint_screen_c(self)
+    return annotate_c_docstrings(_content_paint_screen_c(self))
 
 
 def swap_clear_dirty_c(self: Any) -> str:
-    return _swap_clear_dirty_c(self)
+    return annotate_c_docstrings(_swap_clear_dirty_c(self))
 
 
 def install_swap(cls: Type[Any]) -> None:
@@ -531,7 +541,7 @@ def t2b_update_c(self: Any) -> str:
     Static stack: clears dirty on entry; time_millis does not mutate fields.
     """
     return (
-        "/* T2BShape_update -- 1:1 with Python T2BShape.update.\n"
+        annotate_c_docstrings("/* T2BShape_update -- 1:1 with Python T2BShape.update.\n"
         " * Zero Python runtime. self is a pointer into the static 10-bit\n"
         f" * idx table (TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
         f" * This instance: w={self.w} h={self.h} n_items={self.n_items} "
@@ -542,7 +552,7 @@ def t2b_update_c(self: Any) -> str:
         "/* TA_SHAPE_TAG_T2B; Class.enum_value */\n"
         "#define T2BShape_enum_value 5\n"
         "\n"
-        "void T2BShape_update(void *self, uint32_t time_millis)\n"
+        "void T2BShape_update(Shape *self, uint32_t time_millis)\n"
         "{\n"
         "    T2BShape_struct *t2b;\n"
         "\n"
@@ -552,14 +562,14 @@ def t2b_update_c(self: Any) -> str:
         "        return;\n"
         "    }\n"
         "    t2b->dirty = 0;\n"
-        "}\n"
+        "}\n")
     )
 
 
 def t2b_draw_c(self: Any) -> str:
     """Emit T2BShape_draw -- 1:1 with Python T2BShape.draw."""
     return (
-        "/* T2BShape_draw -- 1:1 with Python T2BShape.draw.\n"
+        annotate_c_docstrings("/* T2BShape_draw -- 1:1 with Python T2BShape.draw.\n"
         " * No time_millis. Size twin remains C ta_shape_t2b_compute_size.\n"
         " * Bbox/higher-Z skip stub (same contract as Viewport).\n"
         " * Dirty is cleared at end of the draw phase.\n"
@@ -569,7 +579,7 @@ def t2b_draw_c(self: Any) -> str:
         "#define T2BShape_enum_value 5\n"
         "#endif\n"
         "\n"
-        "void T2BShape_draw(void *self)\n"
+        "void T2BShape_draw(Shape *self)\n"
         "{\n"
         "    T2BShape_struct *t2b;\n"
         "\n"
@@ -579,25 +589,25 @@ def t2b_draw_c(self: Any) -> str:
         "    }\n"
         "    /* Bbox skip stub: whole-shape bbox vs higher-Z overlap. */\n"
         "    t2b->dirty = 0;\n"
-        "}\n"
+        "}\n")
     )
 
 
 def t2b_dirty_c(self: Any) -> str:
     """Emit T2BShape_dirty -- 1:1 with Python T2BShape.any_dirty."""
-    return _pack_dirty_c(self, kind="T2B")
+    return annotate_c_docstrings(_pack_dirty_c(self, kind="T2B"))
 
 
 def t2b_paint_local_c(self: Any) -> str:
-    return _pack_paint_local_c(self, kind="T2B")
+    return annotate_c_docstrings(_pack_paint_local_c(self, kind="T2B"))
 
 
 def t2b_paint_screen_c(self: Any) -> str:
-    return _content_paint_screen_c(self)
+    return annotate_c_docstrings(_content_paint_screen_c(self))
 
 
 def t2b_clear_dirty_c(self: Any) -> str:
-    return _pack_clear_dirty_c(self, kind="T2B")
+    return annotate_c_docstrings(_pack_clear_dirty_c(self, kind="T2B"))
 
 
 def install_t2b(cls: Type[Any]) -> None:
@@ -617,7 +627,7 @@ def xy_update_c(self: Any) -> str:
     fields until an app rewrite of x/y.
     """
     return (
-        "/* XYShape_update -- 1:1 with Python XYShape.update.\n"
+        annotate_c_docstrings("/* XYShape_update -- 1:1 with Python XYShape.update.\n"
         " * Zero Python runtime. self is a pointer into the static 10-bit\n"
         f" * idx table (TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
         f" * This instance: x={self.x} y={self.y} child_idx={self.child_idx}\n"
@@ -629,7 +639,7 @@ def xy_update_c(self: Any) -> str:
         "/* TA_SHAPE_TAG_XY; Class.enum_value */\n"
         f"#define XYShape_enum_value {TA_SHAPE_TAG_XY}\n"
         "\n"
-        "void XYShape_update(void *self, uint32_t time_millis)\n"
+        "void XYShape_update(Shape *self, uint32_t time_millis)\n"
         "{\n"
         "    XYShape_struct *xy;\n"
         "\n"
@@ -639,7 +649,7 @@ def xy_update_c(self: Any) -> str:
         "        return;\n"
         "    }\n"
         "    xy->dirty = 0;\n"
-        "}\n"
+        "}\n")
     )
 
 
@@ -649,7 +659,7 @@ def xy_draw_c(self: Any) -> str:
     Paint 2b glass write stub. No time_millis.
     """
     return (
-        "/* XYShape_draw -- 1:1 with Python XYShape.draw.\n"
+        annotate_c_docstrings("/* XYShape_draw -- 1:1 with Python XYShape.draw.\n"
         " * No time_millis. Paint 2b: only XYShapes reach the screen.\n"
         " * Bbox/higher-Z skip stub (same contract as Viewport).\n"
         " * Foreshadow: share_child_pixmap aliases the ContentShape child.\n"
@@ -660,7 +670,7 @@ def xy_draw_c(self: Any) -> str:
         f"#define XYShape_enum_value {TA_SHAPE_TAG_XY}\n"
         "#endif\n"
         "\n"
-        "void XYShape_draw(void *self)\n"
+        "void XYShape_draw(Shape *self)\n"
         "{\n"
         "    XYShape_struct *xy;\n"
         "\n"
@@ -670,7 +680,7 @@ def xy_draw_c(self: Any) -> str:
         "    }\n"
         "    /* Bbox skip stub: whole-shape bbox vs higher-Z overlap. */\n"
         "    xy->dirty = 0;\n"
-        "}\n"
+        "}\n")
     )
 
 
@@ -679,19 +689,19 @@ def xy_dirty_c(self: Any) -> str:
 
     Place bit (coord move) OR the one ContentShape child.
     """
-    return _one_child_dirty_c(self, kind="XY")
+    return annotate_c_docstrings(_one_child_dirty_c(self, kind="XY"))
 
 
 def xy_paint_local_c(self: Any) -> str:
-    return _one_child_paint_local_c(self, kind="XY")
+    return annotate_c_docstrings(_one_child_paint_local_c(self, kind="XY"))
 
 
 def xy_paint_screen_c(self: Any) -> str:
-    return _xy_paint_screen_c(self)
+    return annotate_c_docstrings(_xy_paint_screen_c(self))
 
 
 def xy_clear_dirty_c(self: Any) -> str:
-    return _one_child_clear_dirty_c(self, kind="XY")
+    return annotate_c_docstrings(_one_child_clear_dirty_c(self, kind="XY"))
 
 
 def install_xy(cls: Type[Any]) -> None:
@@ -711,7 +721,7 @@ def _leaf_dirty_c(self: Any) -> str:
     st: str = str(self.c_struct_name)
     enum: str = f"{name}_enum_value"
     return (
-        f"/* {fn} -- 1:1 with Python {name}.any_dirty (leaf: dirty bit).\n"
+        annotate_c_docstrings(f"/* {fn} -- 1:1 with Python {name}.any_dirty (leaf: dirty bit).\n"
         " * Target 1.5: leaf reads the dirty bit.\n"
         " */\n"
         f"#ifndef {enum}\n"
@@ -719,7 +729,7 @@ def _leaf_dirty_c(self: Any) -> str:
         f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
-        f"int {fn}(void *self)\n"
+        f"int {fn}(Shape *self)\n"
         "{\n"
         f"    {st} *s;\n"
         "\n"
@@ -728,28 +738,28 @@ def _leaf_dirty_c(self: Any) -> str:
         "        return 0;\n"
         "    }\n"
         "    return s->dirty != 0;\n"
-        "}\n"
+        "}\n")
     )
 
 
 def _one_child_dirty_c(self: Any, *, kind: str) -> str:
-    """Own dirty bit or ContentShape child via ir_shape_at."""
+    """Own dirty bit or ContentShape child via shape_table_get."""
     name: str = type(self).__name__
     fn: str = str(self.c_dirty_name)
     st: str = str(self.c_struct_name)
     enum: str = f"{name}_enum_value"
     var: str = "xy" if kind == "XY" else "s"
     return (
-        f"/* {fn} -- 1:1 with Python {name}.any_dirty.\n"
+        annotate_c_docstrings(f"/* {fn} -- 1:1 with Python {name}.any_dirty.\n"
         f" * Target 1.5: {kind} own bit or recursive any on one child.\n"
-        " * Recurses via ContentShape_dirty_dispatch (walk_for_dirty).\n"
+        " * Recurses via ContentShape_dirty_dispatch (registered_shape_classes).\n"
         " */\n"
         f"#ifndef {enum}\n"
         "/* Class.enum_value */\n"
         f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
-        f"int {fn}(void *self)\n"
+        f"int {fn}(Shape *self)\n"
         "{\n"
         f"    {st} *{var};\n"
         "\n"
@@ -760,9 +770,18 @@ def _one_child_dirty_c(self: Any, *, kind: str) -> str:
         f"    if ({var}->dirty != 0) {{\n"
         "        return 1;\n"
         "    }\n"
-        f"    return ContentShape_dirty_dispatch("
-        f"ir_shape_at({var}->child_idx));\n"
-        "}\n"
+        "    {\n"
+        f"        Shape *child = shape_table_get({var}->child_idx);\n"
+        "        if (child == NULL || child->header.tag == 7u) {\n"
+        "            return 0;\n"
+        "        }\n"
+        "        /* Leaf child: read its dirty field, as Python child_any_dirty does. */\n"
+        "        if (child->header.tag == BitMapShape_enum_value) {\n"
+        "            return child->header.dirty != 0;\n"
+        "        }\n"
+        "        return ContentShape_dirty_dispatch(child);\n"
+        "    }\n"
+        "}\n")
     )
 
 
@@ -774,16 +793,16 @@ def _pack_dirty_c(self: Any, *, kind: str) -> str:
     enum: str = f"{name}_enum_value"
     var: str = "p"
     return (
-        f"/* {fn} -- 1:1 with Python {name}.any_dirty.\n"
+        annotate_c_docstrings(f"/* {fn} -- 1:1 with Python {name}.any_dirty.\n"
         f" * Target 1.5: {kind} recursive any over packed ContentShape idxs.\n"
-        " * Recurses via ir_pack_any_dirty -> ContentShape_dirty_dispatch.\n"
+        " * Recurses via ir_check_pack_dirty -> ContentShape_dirty_dispatch.\n"
         " */\n"
         f"#ifndef {enum}\n"
         "/* Class.enum_value */\n"
         f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
-        f"int {fn}(void *self)\n"
+        f"int {fn}(Shape *self)\n"
         "{\n"
         f"    {st} *{var};\n"
         "\n"
@@ -794,8 +813,8 @@ def _pack_dirty_c(self: Any, *, kind: str) -> str:
         f"    if ({var}->dirty != 0) {{\n"
         "        return 1;\n"
         "    }\n"
-        f"    return ir_pack_any_dirty({var}->pack);\n"
-        "}\n"
+        f"    return ir_check_pack_dirty({var}->pack);\n"
+        "}\n")
     )
 
 
@@ -807,7 +826,7 @@ def _leaf_paint_local_c(self: Any) -> str:
     dirty_fn: str = str(self.c_dirty_name)
     enum: str = f"{name}_enum_value"
     return (
-        f"/* {fn} -- 1:1 with Python {name}.paint_local (leaf 2a).\n"
+        annotate_c_docstrings(f"/* {fn} -- 1:1 with Python {name}.paint_local (leaf 2a).\n"
         " * Skip if not dirty. Local pixmap bake. Stay dirty.\n"
         " */\n"
         f"#ifndef {enum}\n"
@@ -815,7 +834,7 @@ def _leaf_paint_local_c(self: Any) -> str:
         f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
-        f"void {fn}(void *self)\n"
+        f"void {fn}(Shape *self)\n"
         "{\n"
         f"    {st} *s;\n"
         "\n"
@@ -826,8 +845,8 @@ def _leaf_paint_local_c(self: Any) -> str:
         f"    if (!{dirty_fn}(self)) {{\n"
         "        return;\n"
         "    }\n"
-        "    /* local pixmap bake; stay dirty */\n"
-        "}\n"
+        "    shape_bake(self);\n"
+        "}\n")
     )
 
 
@@ -839,13 +858,9 @@ def _one_child_paint_local_c(self: Any, *, kind: str) -> str:
     dirty_fn: str = str(self.c_dirty_name)
     enum: str = f"{name}_enum_value"
     var: str = "xy" if kind == "XY" else "s"
-    extra: str = (
-        "    /* XY has no local glass; child bake only. Stay dirty. */\n"
-        if kind == "XY"
-        else "    /* local pixmap bake; stay dirty */\n"
-    )
+    extra: str = "    shape_bake(self);\n"
     return (
-        f"/* {fn} -- 1:1 with Python {name}.paint_local.\n"
+        annotate_c_docstrings(f"/* {fn} -- 1:1 with Python {name}.paint_local.\n"
         f" * Paint 2a: {kind} recurse one ContentShape child. Stay dirty.\n"
         " */\n"
         f"#ifndef {enum}\n"
@@ -853,7 +868,7 @@ def _one_child_paint_local_c(self: Any, *, kind: str) -> str:
         f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
-        f"void {fn}(void *self)\n"
+        f"void {fn}(Shape *self)\n"
         "{\n"
         f"    {st} *{var};\n"
         "\n"
@@ -865,9 +880,9 @@ def _one_child_paint_local_c(self: Any, *, kind: str) -> str:
         "        return;\n"
         "    }\n"
         f"    ContentShape_paint_local_dispatch("
-        f"ir_shape_at({var}->child_idx));\n"
+        f"shape_table_get({var}->child_idx));\n"
         f"{extra}"
-        "}\n"
+        "}\n")
     )
 
 
@@ -880,7 +895,7 @@ def _pack_paint_local_c(self: Any, *, kind: str) -> str:
     enum: str = f"{name}_enum_value"
     var: str = "p"
     return (
-        f"/* {fn} -- 1:1 with Python {name}.paint_local.\n"
+        annotate_c_docstrings(f"/* {fn} -- 1:1 with Python {name}.paint_local.\n"
         f" * Paint 2a: {kind} packed ContentShape idxs. Stay dirty.\n"
         " */\n"
         f"#ifndef {enum}\n"
@@ -888,7 +903,7 @@ def _pack_paint_local_c(self: Any, *, kind: str) -> str:
         f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
-        f"void {fn}(void *self)\n"
+        f"void {fn}(Shape *self)\n"
         "{\n"
         f"    {st} *{var};\n"
         "\n"
@@ -899,9 +914,9 @@ def _pack_paint_local_c(self: Any, *, kind: str) -> str:
         f"    if (!{dirty_fn}(self)) {{\n"
         "        return;\n"
         "    }\n"
-        f"    ir_pack_paint_local({var}->pack);\n"
-        "    /* local pixmap bake; stay dirty */\n"
-        "}\n"
+        f"    ir_paint_pack_local({var}->pack);\n"
+        "    shape_bake(self);\n"
+        "}\n")
     )
 
 
@@ -913,7 +928,7 @@ def _swap_paint_local_c(self: Any) -> str:
     dirty_fn: str = str(self.c_dirty_name)
     enum: str = f"{name}_enum_value"
     return (
-        f"/* {fn} -- 1:1 with Python {name}.paint_local.\n"
+        annotate_c_docstrings(f"/* {fn} -- 1:1 with Python {name}.paint_local.\n"
         " * Paint 2a: Swap follows the selected child. Stay dirty.\n"
         " */\n"
         f"#ifndef {enum}\n"
@@ -921,7 +936,7 @@ def _swap_paint_local_c(self: Any) -> str:
         f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
-        f"void {fn}(void *self)\n"
+        f"void {fn}(Shape *self)\n"
         "{\n"
         f"    {st} *sw;\n"
         "\n"
@@ -934,10 +949,10 @@ def _swap_paint_local_c(self: Any) -> str:
         "    }\n"
         "    if (sw->n != 0u && sw->active < sw->n) {\n"
         "        ContentShape_paint_local_dispatch("
-        "ir_shape_at(sw->child_idx[sw->active]));\n"
+        "shape_table_get(sw->child_idx[sw->active]));\n"
         "    }\n"
-        "    /* local pixmap bake; stay dirty */\n"
-        "}\n"
+        "    shape_bake(self);\n"
+        "}\n")
     )
 
 
@@ -946,25 +961,25 @@ def _content_paint_screen_c(self: Any) -> str:
     name: str = type(self).__name__
     fn: str = str(self.c_paint_screen_name)
     return (
-        f"/* {fn} -- 1:1 with Python {name}.paint_screen (content no-op).\n"
+        annotate_c_docstrings(f"/* {fn} -- 1:1 with Python {name}.paint_screen (content no-op).\n"
         " * Paint 2b: only XYShape writes the panel.\n"
         " */\n"
-        f"void {fn}(void *self)\n"
+        f"void {fn}(Shape *self)\n"
         "{\n"
         "    (void)self;\n"
-        "}\n"
+        "}\n")
     )
 
 
 def _xy_paint_screen_c(self: Any) -> str:
-    """Paint 2b: XY glass write stub; stay dirty until clear."""
+    """Paint 2b: XY writes its rectangle through generated draw_xy."""
     name: str = type(self).__name__
     fn: str = str(self.c_paint_screen_name)
     st: str = str(self.c_struct_name)
     dirty_fn: str = str(self.c_dirty_name)
     enum: str = f"{name}_enum_value"
     return (
-        f"/* {fn} -- 1:1 with Python {name}.paint_screen.\n"
+        annotate_c_docstrings(f"/* {fn} -- 1:1 with Python {name}.paint_screen.\n"
         " * Paint 2b: only XYShape writes the panel. Stay dirty until clear.\n"
         " */\n"
         f"#ifndef {enum}\n"
@@ -972,7 +987,7 @@ def _xy_paint_screen_c(self: Any) -> str:
         f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
-        f"void {fn}(void *self)\n"
+        f"void {fn}(Shape *self)\n"
         "{\n"
         f"    {st} *xy;\n"
         "\n"
@@ -983,8 +998,8 @@ def _xy_paint_screen_c(self: Any) -> str:
         f"    if (!{dirty_fn}(self)) {{\n"
         "        return;\n"
         "    }\n"
-        "    /* glass write stub: xy->x, xy->y, xy->w, xy->h */\n"
-        "}\n"
+        "    (void)draw_xy(self);\n"
+        "}\n")
     )
 
 
@@ -994,13 +1009,13 @@ def _leaf_clear_dirty_c(self: Any) -> str:
     st: str = str(self.c_struct_name)
     enum: str = f"{name}_enum_value"
     return (
-        f"/* {fn} -- 1:1 with Python {name}.clear_dirty (leaf). */\n"
+        annotate_c_docstrings(f"/* {fn} -- 1:1 with Python {name}.clear_dirty (leaf). */\n"
         f"#ifndef {enum}\n"
         "/* Class.enum_value */\n"
         f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
-        f"void {fn}(void *self)\n"
+        f"void {fn}(Shape *self)\n"
         "{\n"
         f"    {st} *s;\n"
         "\n"
@@ -1009,7 +1024,7 @@ def _leaf_clear_dirty_c(self: Any) -> str:
         "        return;\n"
         "    }\n"
         "    s->dirty = 0;\n"
-        "}\n"
+        "}\n")
     )
 
 
@@ -1020,7 +1035,7 @@ def _one_child_clear_dirty_c(self: Any, *, kind: str) -> str:
     enum: str = f"{name}_enum_value"
     var: str = "xy" if kind == "XY" else "s"
     return (
-        f"/* {fn} -- 1:1 with Python {name}.clear_dirty.\n"
+        annotate_c_docstrings(f"/* {fn} -- 1:1 with Python {name}.clear_dirty.\n"
         f" * After paint 2b: {kind} child then own bit.\n"
         " */\n"
         f"#ifndef {enum}\n"
@@ -1028,7 +1043,7 @@ def _one_child_clear_dirty_c(self: Any, *, kind: str) -> str:
         f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
-        f"void {fn}(void *self)\n"
+        f"void {fn}(Shape *self)\n"
         "{\n"
         f"    {st} *{var};\n"
         "\n"
@@ -1037,9 +1052,9 @@ def _one_child_clear_dirty_c(self: Any, *, kind: str) -> str:
         "        return;\n"
         "    }\n"
         f"    ContentShape_clear_dirty_dispatch("
-        f"ir_shape_at({var}->child_idx));\n"
+        f"shape_table_get({var}->child_idx));\n"
         f"    {var}->dirty = 0;\n"
-        "}\n"
+        "}\n")
     )
 
 
@@ -1050,7 +1065,7 @@ def _pack_clear_dirty_c(self: Any, *, kind: str) -> str:
     enum: str = f"{name}_enum_value"
     var: str = "p"
     return (
-        f"/* {fn} -- 1:1 with Python {name}.clear_dirty.\n"
+        annotate_c_docstrings(f"/* {fn} -- 1:1 with Python {name}.clear_dirty.\n"
         f" * After paint 2b: {kind} packed children then own bit.\n"
         " */\n"
         f"#ifndef {enum}\n"
@@ -1058,7 +1073,7 @@ def _pack_clear_dirty_c(self: Any, *, kind: str) -> str:
         f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
-        f"void {fn}(void *self)\n"
+        f"void {fn}(Shape *self)\n"
         "{\n"
         f"    {st} *{var};\n"
         "\n"
@@ -1066,9 +1081,9 @@ def _pack_clear_dirty_c(self: Any, *, kind: str) -> str:
         f"    if ({var} == NULL || {var}->tag != {enum}) {{\n"
         "        return;\n"
         "    }\n"
-        f"    ir_pack_clear_dirty({var}->pack);\n"
+        f"    ir_clear_pack_dirty({var}->pack);\n"
         f"    {var}->dirty = 0;\n"
-        "}\n"
+        "}\n")
     )
 
 
@@ -1078,7 +1093,7 @@ def _swap_clear_dirty_c(self: Any) -> str:
     st: str = str(self.c_struct_name)
     enum: str = f"{name}_enum_value"
     return (
-        f"/* {fn} -- 1:1 with Python {name}.clear_dirty.\n"
+        annotate_c_docstrings(f"/* {fn} -- 1:1 with Python {name}.clear_dirty.\n"
         " * Selected child only (idle children keep dirty).\n"
         " */\n"
         f"#ifndef {enum}\n"
@@ -1086,7 +1101,7 @@ def _swap_clear_dirty_c(self: Any) -> str:
         f"#define {enum} {int(type(self).enum_value)}\n"
         "#endif\n"
         "\n"
-        f"void {fn}(void *self)\n"
+        f"void {fn}(Shape *self)\n"
         "{\n"
         f"    {st} *sw;\n"
         "\n"
@@ -1096,10 +1111,10 @@ def _swap_clear_dirty_c(self: Any) -> str:
         "    }\n"
         "    if (sw->n != 0u && sw->active < sw->n) {\n"
         "        ContentShape_clear_dirty_dispatch("
-        "ir_shape_at(sw->child_idx[sw->active]));\n"
+        "shape_table_get(sw->child_idx[sw->active]));\n"
         "    }\n"
         "    sw->dirty = 0;\n"
-        "}\n"
+        "}\n")
     )
 
 
@@ -1122,12 +1137,12 @@ def _forward_decls(leaf: Type[Any]) -> str:
     paint_screen_name: str = str(leaf.c_paint_screen_name)
     clear_dirty_name: str = str(leaf.c_clear_dirty_name)
     return (
-        f"void {update_name}(void *self, uint32_t time_millis);\n"
-        f"void {draw_name}(void *self);\n"
-        f"int {dirty_name}(void *self);\n"
-        f"void {paint_local_name}(void *self);\n"
-        f"void {paint_screen_name}(void *self);\n"
-        f"void {clear_dirty_name}(void *self);\n"
+        f"void {update_name}(Shape *self, uint32_t time_millis);\n"
+        f"void {draw_name}(Shape *self);\n"
+        f"int {dirty_name}(Shape *self);\n"
+        f"void {paint_local_name}(Shape *self);\n"
+        f"void {paint_screen_name}(Shape *self);\n"
+        f"void {clear_dirty_name}(Shape *self);\n"
     )
 
 
@@ -1139,7 +1154,7 @@ def _py_dispatch_name(cls: Type[Any]) -> str:
 
 
 def _c_dispatch_fn(cls: Type[Any], kind: str) -> str:
-    """C name: Shape_update_dispatch / ContentShape_draw_dispatch / ..."""
+    """C name of a paint or dirty dispatch function, such as Shape_paint_local_dispatch."""
     return f"{_py_dispatch_name(cls)}_{kind}_dispatch"
 
 
@@ -1148,22 +1163,23 @@ def emit_content_reject_c(cls: Type[Any]) -> str:
 
     Content composites (L2R/Viewport/T2B/Recolor/Swap) must call this when
     they see a child tag. Generated dispatch cannot quietly allow XY-in-L2R.
-    dirty_c uses the same ContentShape vs XYShape registries.
+    dirty_c uses the same two lists of shape classes: the ContentShape
+    classes, and the XYShape class. Each class becomes one switch case.
     """
     from .shape import ContentShape
 
     content_cases: list[str] = []
-    for leaf in ContentShape.walk_registered():
+    for leaf in registered_shape_classes(ContentShape):
         name = leaf.__name__
         value = int(leaf.enum_value)
         content_cases.append(f"    /* {value} */\n    case {name}_enum_value:")
     cases_body = "\n".join(content_cases) if content_cases else "    /* none */"
     _ = cls
     return (
-        "/* ir_content_reject_xy_tag -- content composites must not see XY.\n"
+        annotate_c_docstrings("/* ir_content_reject_xy_tag -- content composites must not see XY.\n"
         " * 1:1 with Python require_content_child (TypeError on XYShape).\n"
         f" * TA_SHAPE_TAG_XY={TA_SHAPE_TAG_XY} (IR); not TA_SD_TAG_XY=3.\n"
-        " * dirty_c walks ContentShape.walk_for_dirty, not Shape union.\n"
+        " * dirty_c walks registered_shape_classes(ContentShape), not Shape union.\n"
         " */\n"
         "#ifndef TA_SHAPE_TAG_XY\n"
         f"#define TA_SHAPE_TAG_XY {TA_SHAPE_TAG_XY}\n"
@@ -1189,19 +1205,22 @@ def emit_content_reject_c(cls: Type[Any]) -> str:
         "    /* C tag reject: XY cannot nest in L2R/Viewport/T2B/Recolor/Swap. */\n"
         "    assert(!ir_content_reject_xy_tag(child_tag) &&\n"
         '           "XYShape cannot nest in content composite");\n'
-        "}\n"
+        "}\n")
     )
 
 
 def emit_update_dispatch_c(cls: Type[Any]) -> str:
-    """Emit *_update_dispatch -- 1:1 with Python cls.dispatch_update.
+    """Emit update_all -- 1:1 with Python module-level update_all.
 
-    Walks cls.walk_registered() and switches on Class.enum_value.
+    Walks registered_shape_classes(cls) and switches on Class.enum_value.
     ContentShape: bake tags only. XYShapeBase: paint 2b. Shape: union.
+    The Shape version is the top-level function update_all.
     """
     py_name = _py_dispatch_name(cls)
     fn = _c_dispatch_fn(cls, "update")
-    leaves: list[Type[Any]] = list(cls.walk_registered())
+    if cls.__name__ == "Shape":
+        fn = "update_all"
+    leaves: list[Type[Any]] = list(registered_shape_classes(cls))
     cases: list[str] = []
     for leaf in leaves:
         name = leaf.__name__
@@ -1214,40 +1233,57 @@ def emit_update_dispatch_c(cls: Type[Any]) -> str:
             f"        break;"
         )
     body: str = "\n".join(cases) if cases else "    /* no registered shape classes */"
+    twin: str = (
+        "Python update_all"
+        if cls.__name__ == "Shape"
+        else f"Python {py_name}.dispatch_update"
+    )
+    old_alias: str = ""
     return (
-        f"/* {fn} -- 1:1 with Python {py_name}.dispatch_update.\n"
-        " * Switch on tag == Class.enum_value; call that class's update.\n"
-        " * self is a pointer into the static 10-bit idx table "
-        f"(TA_SHAPE_MAX={TA_SHAPE_MAX}).\n"
+        annotate_c_docstrings(f"/* {fn} -- 1:1 with {twin}.\n"
+        " * Call update once on each shape stored in the 10-bit shape table,\n"
+        f" * indexes 0..{TA_SHAPE_MAX - 1}. Empty slots are skipped.\n"
+        " * Takes time_millis and no shape argument.\n"
+        " * For each stored shape, switch on its tag and call that shape\n"
+        " * class's update. The registered shape classes supply those cases.\n"
         " * Dirty is a per-class field (cleared in the callee). No bool return.\n"
         " */\n"
-        f"void {fn}(void *self, uint32_t time_millis)\n"
+        f"void {fn}(uint32_t time_millis)\n"
         "{\n"
+        "    unsigned idx;\n"
+        "    Shape *self;\n"
         "    Shape_struct *s;\n"
         "\n"
-        "    s = (Shape_struct *)self;\n"
-        "    if (s == NULL) {\n"
-        "        return;\n"
-        "    }\n"
-        "    switch (s->tag) {\n"
+        "    for (idx = 0u; idx < IR_SHAPE_TABLE_SLOTS; idx++) {\n"
+        "        self = shape_table_get(idx);\n"
+        "        if (self == NULL) {\n"
+        "            continue;\n"
+        "        }\n"
+        "        s = (Shape_struct *)self;\n"
+        "        switch (s->tag) {\n"
         f"{body}\n"
-        "    default:\n"
-        "        break;\n"
+        "        default:\n"
+        "            break;\n"
+        "        }\n"
         "    }\n"
         "}\n"
+        f"{old_alias}")
     )
 
 
 def emit_draw_dispatch_c(cls: Type[Any]) -> str:
-    """Emit *_draw_dispatch -- 1:1 with Python cls.dispatch_draw.
+    """Emit draw_all -- 1:1 with Python module-level draw_all.
 
-    No time_millis. Walks cls.walk_registered().
-    XYShape_draw_dispatch is paint 2b (only XY reaches the screen).
-    ContentShape_draw_dispatch is local bake (2a), not glass.
+    No time_millis. Walks registered_shape_classes(cls).
+    draw_all calls draw once on each shape stored in the shape table.
+    Paint 2b writes only XYShape to the screen. Paint 2a bakes local
+    pixmaps. The Shape version is the top-level function draw_all.
     """
     py_name = _py_dispatch_name(cls)
     fn = _c_dispatch_fn(cls, "draw")
-    leaves: list[Type[Any]] = list(cls.walk_registered())
+    if cls.__name__ == "Shape":
+        fn = "draw_all"
+    leaves: list[Type[Any]] = list(registered_shape_classes(cls))
     cases: list[str] = []
     for leaf in leaves:
         name = leaf.__name__
@@ -1260,38 +1296,57 @@ def emit_draw_dispatch_c(cls: Type[Any]) -> str:
             f"        break;"
         )
     body: str = "\n".join(cases) if cases else "    /* no registered shape classes */"
+    twin: str = (
+        "Python draw_all"
+        if cls.__name__ == "Shape"
+        else f"Python {py_name}.dispatch_draw"
+    )
+    old_alias: str = ""
     return (
-        f"/* {fn} -- 1:1 with Python {py_name}.dispatch_draw.\n"
-        " * No time_millis. Switch on tag == Class.enum_value.\n"
+        annotate_c_docstrings(f"/* {fn} -- 1:1 with {twin}.\n"
+        " * No time_millis and no shape argument.\n"
+        " * Call draw once on each shape stored in the 10-bit shape table,\n"
+        f" * indexes 0..{TA_SHAPE_MAX - 1}. Empty slots are skipped.\n"
+        " * For each stored shape, switch on its tag and call that shape\n"
+        " * class's draw. The registered shape classes supply those cases.\n"
         " * Dirty is cleared at end of the per-class draw phase.\n"
         " */\n"
-        f"void {fn}(void *self)\n"
+        f"void {fn}(void)\n"
         "{\n"
+        "    unsigned idx;\n"
+        "    Shape *self;\n"
         "    Shape_struct *s;\n"
         "\n"
-        "    s = (Shape_struct *)self;\n"
-        "    if (s == NULL) {\n"
-        "        return;\n"
-        "    }\n"
-        "    switch (s->tag) {\n"
+        "    for (idx = 0u; idx < IR_SHAPE_TABLE_SLOTS; idx++) {\n"
+        "        self = shape_table_get(idx);\n"
+        "        if (self == NULL) {\n"
+        "            continue;\n"
+        "        }\n"
+        "        s = (Shape_struct *)self;\n"
+        "        switch (s->tag) {\n"
         f"{body}\n"
-        "    default:\n"
-        "        break;\n"
+        "        default:\n"
+        "            break;\n"
+        "        }\n"
         "    }\n"
         "}\n"
+        f"{old_alias}")
     )
 
 
 def emit_dirty_dispatch_c(cls: Type[Any]) -> str:
-    """Emit *_dirty_dispatch -- 1:1 with Python cls.dispatch_dirty.
+    """Emit is_dirty -- 1:1 with Python module-level is_dirty(shape).
 
-    Assembled C dirty(). Walks cls.walk_for_dirty().
+    Walks registered_shape_classes(cls).
     ContentShape_dirty_dispatch is content recursion only (no XY).
     XYShape_dirty_dispatch is paint-2b roots.
+    The Shape version is the top-level function is_dirty.
     """
     py_name = _py_dispatch_name(cls)
     fn = _c_dispatch_fn(cls, "dirty")
-    leaves: list[Type[Any]] = list(cls.walk_for_dirty())
+    if cls.__name__ == "Shape":
+        fn = "is_dirty"
+    leaves: list[Type[Any]] = list(registered_shape_classes(cls))
     cases: list[str] = []
     for leaf in leaves:
         name = leaf.__name__
@@ -1303,17 +1358,28 @@ def emit_dirty_dispatch_c(cls: Type[Any]) -> str:
             f"        return {dirty_name}(self);"
         )
     body: str = "\n".join(cases) if cases else "    /* no registered shape classes */"
+    twin: str = (
+        "Python is_dirty(shape)"
+        if cls.__name__ == "Shape"
+        else f"Python {py_name}.dispatch_dirty"
+    )
+    arg: str = "shape" if cls.__name__ == "Shape" else "self"
+    cases = [case.replace(f"(self)", f"({arg})") for case in cases]
+    body = "\n".join(cases) if cases else "    /* no registered shape classes */"
+    old_alias = ""
     return (
-        f"/* {fn} -- 1:1 with Python {py_name}.dispatch_dirty.\n"
-        " * Assembled C dirty(). Switch on tag == Class.enum_value.\n"
-        " * Target 1.5: leaf bit; composites recurse any; Swap selected.\n"
-        " * Walks walk_for_dirty (ContentShape vs XYShape split).\n"
+        annotate_c_docstrings(f"/* {fn} -- 1:1 with {twin}.\n"
+        " * Dirty query for the one shape passed in.\n"
+        " * Switch on tag == Class.enum_value.\n"
+        " * Leaf bit; composites recurse any; Swap selected.\n"
+        " * The query does not change the dirty field.\n"
+        " * Walks registered_shape_classes (ContentShape vs XYShape split).\n"
         " */\n"
-        f"int {fn}(void *self)\n"
+        f"int {fn}(Shape *{arg})\n"
         "{\n"
         "    Shape_struct *s;\n"
         "\n"
-        "    s = (Shape_struct *)self;\n"
+        f"    s = (Shape_struct *){arg};\n"
         "    if (s == NULL) {\n"
         "        return 0;\n"
         "    }\n"
@@ -1323,68 +1389,49 @@ def emit_dirty_dispatch_c(cls: Type[Any]) -> str:
         "        return 0;\n"
         "    }\n"
         "}\n"
+        f"{old_alias}")
     )
 
 
 def emit_pack_any_dirty_c(cls: Type[Any]) -> str:
-    """L2R/T2B shapepack walk: recursive any via ContentShape_dirty_dispatch."""
+    """L2R/T2B shapepack: fold over packed children and ask whether any is dirty."""
     _ = cls
     return (
-        "/* ir_pack_any_dirty -- L2R/T2B shapepack: recursive any ContentShape.\n"
-        " * 1:1 with Python L2RShape/T2BShape.any_dirty packed_idxs walk.\n"
-        " * ContentShape.walk_for_dirty only (XY idx would be a hard error\n"
-        " * at bind; query still goes through content dispatch).\n"
-        " */\n"
-        "int ir_pack_any_dirty(const uint32_t *pack)\n"
+        annotate_c_docstrings("/* ir_fold_check_dirty -- fold callback for ir_check_pack_dirty.\n"
+        " * Arguments:\n"
+        " *   acc: in, 1 if an earlier child was dirty, otherwise 0, stored as void *\n"
+        " *   shape: in, child shape from the packed list\n"
+        " * Returns: 1 as void * if acc or this child is dirty, otherwise 0. */\n"
+        "static void *ir_fold_check_dirty(void *acc, Shape *shape)\n"
         "{\n"
-        "    unsigned wi;\n"
-        "\n"
-        "    if (pack == NULL) {\n"
-        "        return 0;\n"
+        "    if (acc != NULL) {\n"
+        "        return acc;\n"
         "    }\n"
-        "    for (wi = 0;; wi++) {\n"
-        "        uint32_t word;\n"
-        "        unsigned tag;\n"
-        "        unsigned bpi;\n"
-        "        unsigned ipw;\n"
-        "        unsigned slot;\n"
-        "        int any_nz;\n"
-        "\n"
-        "        word = pack[wi];\n"
-        "        tag = (word >> 30) & 3u;\n"
-        "        if (tag == 3u) {\n"
-        "            bpi = 10u;\n"
-        "            ipw = 3u;\n"
-        "        } else if (tag == 2u) {\n"
-        "            bpi = 7u;\n"
-        "            ipw = 4u;\n"
-        "        } else if (tag == 1u) {\n"
-        "            bpi = 6u;\n"
-        "            ipw = 5u;\n"
-        "        } else {\n"
-        "            bpi = 5u;\n"
-        "            ipw = 6u;\n"
-        "        }\n"
-        "        any_nz = 0;\n"
-        "        for (slot = 0; slot < ipw; slot++) {\n"
-        "            unsigned mask;\n"
-        "            unsigned idx;\n"
-        "\n"
-        "            mask = (1u << bpi) - 1u;\n"
-        "            idx = (word >> (slot * bpi)) & mask;\n"
-        "            if (idx != 0u) {\n"
-        "                any_nz = 1;\n"
-        "                if (ContentShape_dirty_dispatch(ir_shape_at(idx))) {\n"
-        "                    return 1;\n"
-        "                }\n"
+        "    if (shape != NULL) {\n"
+        "        /* A BitMapShape child has no children, so its dirty field is\n"
+        "         * the whole answer. Read that field here, as Python\n"
+        "         * child_any_dirty does, so a pass over every shape calls the\n"
+        "         * leaf dirty query once. */\n"
+        "        if (shape->header.tag == BitMapShape_enum_value) {\n"
+        "            if (shape->header.dirty != 0) {\n"
+        "                return (void *)1;\n"
         "            }\n"
-        "        }\n"
-        "        if (!any_nz) {\n"
-        "            break;\n"
+        "        } else if (ContentShape_dirty_dispatch(shape)) {\n"
+        "            return (void *)1;\n"
         "        }\n"
         "    }\n"
-        "    return 0;\n"
+        "    return NULL;\n"
         "}\n"
+        "\n"
+        "/* ir_check_pack_dirty -- L2R/T2B shapepack: recursive any ContentShape.\n"
+        " * The packed list stays packed and is visited by shapepack_foldl.\n"
+        " * Arguments:\n"
+        " *   pack: in, packed list of child shape indexes\n"
+        " * Returns: 1 if any child is dirty, otherwise 0. */\n"
+        "int ir_check_pack_dirty(const uint32_t *pack)\n"
+        "{\n"
+        "    return shapepack_foldl(pack, ir_fold_check_dirty, NULL) != NULL;\n"
+        "}\n")
     )
 
 
@@ -1400,11 +1447,11 @@ def _emit_void_tag_dispatch_c(
     py_name = _py_dispatch_name(cls)
     fn = _c_dispatch_fn(cls, kind)
     if kind in ("dirty",):
-        leaves: list[Type[Any]] = list(cls.walk_for_dirty())
+        leaves: list[Type[Any]] = list(registered_shape_classes(cls))
     elif kind in ("clear_dirty",):
-        leaves = list(cls.walk_for_dirty())
+        leaves = list(registered_shape_classes(cls))
     else:
-        leaves = list(cls.walk_registered())
+        leaves = list(registered_shape_classes(cls))
     cases: list[str] = []
     for leaf in leaves:
         name = leaf.__name__
@@ -1419,10 +1466,10 @@ def _emit_void_tag_dispatch_c(
     body: str = "\n".join(cases) if cases else "    /* no registered shape classes */"
     _ = py_method
     return (
-        f"/* {fn} -- 1:1 with Python {py_name}.{py_method}.\n"
+        annotate_c_docstrings(f"/* {fn} -- 1:1 with Python {py_name}.{py_method}.\n"
         f" * {comment}\n"
         " */\n"
-        f"void {fn}(void *self)\n"
+        f"void {fn}(Shape *self)\n"
         "{\n"
         "    Shape_struct *s;\n"
         "\n"
@@ -1435,120 +1482,98 @@ def _emit_void_tag_dispatch_c(
         "    default:\n"
         "        break;\n"
         "    }\n"
-        "}\n"
+        "}\n")
     )
 
 
 def emit_paint_local_dispatch_c(cls: Type[Any]) -> str:
     """Emit *_paint_local_dispatch -- 1:1 with Python cls.dispatch_paint_local."""
-    return _emit_void_tag_dispatch_c(
+    return annotate_c_docstrings(_emit_void_tag_dispatch_c(
         cls,
         kind="paint_local",
         attr="c_paint_local_name",
         py_method="dispatch_paint_local",
         comment="Paint 2a: local pixmap bake. Stay dirty. No glass.",
-    )
+    ))
 
 
 def emit_paint_screen_dispatch_c(cls: Type[Any]) -> str:
     """Emit *_paint_screen_dispatch -- 1:1 with Python cls.dispatch_paint_screen."""
-    return _emit_void_tag_dispatch_c(
+    return annotate_c_docstrings(_emit_void_tag_dispatch_c(
         cls,
         kind="paint_screen",
         attr="c_paint_screen_name",
         py_method="dispatch_paint_screen",
         comment="Paint 2b: only XYShape writes the panel. Content is a no-op.",
-    )
+    ))
 
 
 def emit_clear_dirty_dispatch_c(cls: Type[Any]) -> str:
     """Emit *_clear_dirty_dispatch -- 1:1 with Python cls.dispatch_clear_dirty."""
-    return _emit_void_tag_dispatch_c(
+    return annotate_c_docstrings(_emit_void_tag_dispatch_c(
         cls,
         kind="clear_dirty",
         attr="c_clear_dirty_name",
         py_method="dispatch_clear_dirty",
         comment="After paint 2b: recurse like dirty(), then clear own bit.",
-    )
+    ))
 
 
 def emit_pack_paint_local_c(cls: Type[Any]) -> str:
-    """L2R/T2B shapepack walk: paint 2a via ContentShape_paint_local_dispatch."""
+    """L2R/T2B shapepack: fold over packed children and paint each local pixmap."""
     _ = cls
-    return _pack_walk_void_c(
-        fn="ir_pack_paint_local",
-        inner="ContentShape_paint_local_dispatch(ir_shape_at(idx))",
-        comment=(
-            "L2R/T2B shapepack: paint 2a each ContentShape.\n"
-            " * 1:1 with Python L2RShape/T2BShape.paint_local packed_idxs walk."
-        ),
+    return (
+        annotate_c_docstrings("/* ir_fold_paint_local -- fold callback for ir_paint_pack_local.\n"
+        " * Arguments:\n"
+        " *   acc: inout, accumulator, unchanged\n"
+        " *   shape: inout, child shape whose local pixmap is baked\n"
+        " * Returns: acc. */\n"
+        "static void *ir_fold_paint_local(void *acc, Shape *shape)\n"
+        "{\n"
+        "    if (shape != NULL) {\n"
+        "        ContentShape_paint_local_dispatch(shape);\n"
+        "    }\n"
+        "    return acc;\n"
+        "}\n"
+        "\n"
+        "/* ir_paint_pack_local -- L2R/T2B shapepack: paint 2a each ContentShape.\n"
+        " * The packed list stays packed and is visited by shapepack_foldl.\n"
+        " * Arguments:\n"
+        " *   pack: in, packed list of child shape indexes\n"
+        " * Returns: nothing. */\n"
+        "void ir_paint_pack_local(const uint32_t *pack)\n"
+        "{\n"
+        "    (void)shapepack_foldl(pack, ir_fold_paint_local, NULL);\n"
+        "}\n")
     )
 
 
 def emit_pack_clear_dirty_c(cls: Type[Any]) -> str:
-    """L2R/T2B shapepack walk: clear_dirty via ContentShape_clear_dirty_dispatch."""
+    """L2R/T2B shapepack: fold over packed children and clear each dirty field."""
     _ = cls
-    return _pack_walk_void_c(
-        fn="ir_pack_clear_dirty",
-        inner="ContentShape_clear_dirty_dispatch(ir_shape_at(idx))",
-        comment=(
-            "L2R/T2B shapepack: clear_dirty each ContentShape.\n"
-            " * 1:1 with Python L2RShape/T2BShape.clear_dirty packed_idxs walk."
-        ),
-    )
-
-
-def _pack_walk_void_c(*, fn: str, inner: str, comment: str) -> str:
     return (
-        f"/* {fn} -- {comment}\n"
-        " */\n"
-        f"void {fn}(const uint32_t *pack)\n"
+        annotate_c_docstrings("/* ir_fold_clear_dirty -- fold callback for ir_clear_pack_dirty.\n"
+        " * Arguments:\n"
+        " *   acc: inout, accumulator, unchanged\n"
+        " *   shape: inout, child shape whose dirty field is cleared\n"
+        " * Returns: acc. */\n"
+        "static void *ir_fold_clear_dirty(void *acc, Shape *shape)\n"
         "{\n"
-        "    unsigned wi;\n"
-        "\n"
-        "    if (pack == NULL) {\n"
-        "        return;\n"
+        "    if (shape != NULL) {\n"
+        "        ContentShape_clear_dirty_dispatch(shape);\n"
         "    }\n"
-        "    for (wi = 0;; wi++) {\n"
-        "        uint32_t word;\n"
-        "        unsigned tag;\n"
-        "        unsigned bpi;\n"
-        "        unsigned ipw;\n"
-        "        unsigned slot;\n"
-        "        int any_nz;\n"
-        "\n"
-        "        word = pack[wi];\n"
-        "        tag = (word >> 30) & 3u;\n"
-        "        if (tag == 3u) {\n"
-        "            bpi = 10u;\n"
-        "            ipw = 3u;\n"
-        "        } else if (tag == 2u) {\n"
-        "            bpi = 7u;\n"
-        "            ipw = 4u;\n"
-        "        } else if (tag == 1u) {\n"
-        "            bpi = 6u;\n"
-        "            ipw = 5u;\n"
-        "        } else {\n"
-        "            bpi = 5u;\n"
-        "            ipw = 6u;\n"
-        "        }\n"
-        "        any_nz = 0;\n"
-        "        for (slot = 0; slot < ipw; slot++) {\n"
-        "            unsigned mask;\n"
-        "            unsigned idx;\n"
-        "\n"
-        "            mask = (1u << bpi) - 1u;\n"
-        "            idx = (word >> (slot * bpi)) & mask;\n"
-        "            if (idx != 0u) {\n"
-        "                any_nz = 1;\n"
-        f"                {inner};\n"
-        "            }\n"
-        "        }\n"
-        "        if (!any_nz) {\n"
-        "            break;\n"
-        "        }\n"
-        "    }\n"
+        "    return acc;\n"
         "}\n"
+        "\n"
+        "/* ir_clear_pack_dirty -- L2R/T2B shapepack: clear dirty on each ContentShape.\n"
+        " * The packed list stays packed and is visited by shapepack_foldl.\n"
+        " * Arguments:\n"
+        " *   pack: in, packed list of child shape indexes\n"
+        " * Returns: nothing. */\n"
+        "void ir_clear_pack_dirty(const uint32_t *pack)\n"
+        "{\n"
+        "    (void)shapepack_foldl(pack, ir_fold_clear_dirty, NULL);\n"
+        "}\n")
     )
 
 
@@ -1562,10 +1587,10 @@ def emit_dispatch_c(cls: Type[Any]) -> str:
 
     inst: Any = cls()
     parts: list[str] = [
-        inst.struct_c().rstrip(),
+        f"/* {type(inst).c_struct_name} is defined in ta_shape_dispatch.h. */",
         "",
     ]
-    for leaf in cls.walk_registered():
+    for leaf in registered_shape_classes(cls):
         parts.append(_enum_define(leaf).rstrip())
         parts.append(_forward_decls(leaf).rstrip())
         parts.append("")
@@ -1585,10 +1610,6 @@ def emit_dispatch_c(cls: Type[Any]) -> str:
     parts.append(emit_clear_dirty_dispatch_c(cls).rstrip())
     parts.append("")
     if cls is Shape:
-        parts.append(emit_update_dispatch_c(ContentShape).rstrip())
-        parts.append("")
-        parts.append(emit_draw_dispatch_c(ContentShape).rstrip())
-        parts.append("")
         parts.append(emit_dirty_dispatch_c(ContentShape).rstrip())
         parts.append("")
         parts.append(emit_paint_local_dispatch_c(ContentShape).rstrip())
@@ -1596,10 +1617,6 @@ def emit_dispatch_c(cls: Type[Any]) -> str:
         parts.append(emit_paint_screen_dispatch_c(ContentShape).rstrip())
         parts.append("")
         parts.append(emit_clear_dirty_dispatch_c(ContentShape).rstrip())
-        parts.append("")
-        parts.append(emit_update_dispatch_c(XYShapeBase).rstrip())
-        parts.append("")
-        parts.append(emit_draw_dispatch_c(XYShapeBase).rstrip())
         parts.append("")
         parts.append(emit_dirty_dispatch_c(XYShapeBase).rstrip())
         parts.append("")
@@ -1615,7 +1632,7 @@ def emit_dispatch_c(cls: Type[Any]) -> str:
         parts.append("")
         parts.append(emit_pack_clear_dirty_c(cls).rstrip())
         parts.append("")
-    return "\n".join(parts)
+    return annotate_c_docstrings("\n".join(parts))
 
 
 def install_dispatch(cls: Type[Any]) -> None:

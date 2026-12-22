@@ -23,7 +23,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import ClassVar, List, Mapping, Optional, Protocol, Sequence
 
-from .constants import (
+from .shape import (
+    register_shape_class,
     TA_SD_SLOTS,
     TA_SHAPE_MAX,
     TA_SHAPE_TAG_SWAP,
@@ -36,6 +37,7 @@ from .shape import (
     content_child_clear_dirty,
     content_child_paint_local,
     require_content_child,
+    shared_struct,
 )
 
 
@@ -50,6 +52,7 @@ def _child_idx_slot() -> List[int]:
 
 
 @dataclass
+@shared_struct()
 class SwapShape(ContentShape):
     """Python IR swap. C: SwapShape_struct / ta_shape_swap_t.
 
@@ -67,37 +70,9 @@ class SwapShape(ContentShape):
     c_paint_screen_name: ClassVar[str] = "SwapShape_paint_screen"
     c_clear_dirty_name: ClassVar[str] = "SwapShape_clear_dirty"
 
-    tag: int = TA_SHAPE_TAG_SWAP
-    dirty: int = 0
-    w: int = 0
-    h: int = 0
-    pixels: Optional[List[int]] = field(default=None)
-    n: int = 0
-    active: int = 0
-    child_idx: List[int] = field(default_factory=_child_idx_slot)
+    # Fields come from SwapShape_struct in lib/ta_shape_dispatch.h.
+    # child_idx starts as TA_SWAP_MAX zeros, matching unsigned child_idx[8].
 
-    def struct_c(self) -> str:
-        """Emit SwapShape_struct -- 1:1 with ta_shape_swap_t."""
-        return (
-            "/* SwapShape_struct -- 1:1 Python SwapShape.\n"
-            " * Twins ta_shape_swap_t (host/shape/ta_shape_swap.h).\n"
-            f" * Table slot: 10-bit idx, TA_SHAPE_MAX={TA_SHAPE_MAX} "
-            f"TA_SD_SLOTS={TA_SD_SLOTS}.\n"
-            " */\n"
-            "typedef struct SwapShape_struct {\n"
-            "    /* TA_SHAPE_TAG_SWAP = 4; Class.enum_value */\n"
-            "    uint8_t tag;\n"
-            "    uint8_t dirty;\n"
-            "    uint16_t w;\n"
-            "    uint16_t h;\n"
-            "    /* aliased to active child after bind */\n"
-            "    ta_pack66_t *pixels;\n"
-            "    unsigned n;\n"
-            "    unsigned active;\n"
-            "    /* ContentShape; XY rejected */\n"
-            f"    unsigned child_idx[{TA_SWAP_MAX}];\n"
-            "} SwapShape_struct;\n"
-        )
 
     def check_content_children(self, table: Mapping[int, object]) -> None:
         """Type-check bound idxs. Raises TypeError if any child is XYShape."""
@@ -216,4 +191,4 @@ class SwapShape(ContentShape):
 from .emitters_c import install_swap  # noqa: E402
 
 install_swap(SwapShape)
-ContentShape.register(SwapShape)
+register_shape_class(SwapShape)

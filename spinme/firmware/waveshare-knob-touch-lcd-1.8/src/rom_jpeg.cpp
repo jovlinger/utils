@@ -23,6 +23,12 @@ struct RomJpegCtx {
   uint16_t out_h;
 };
 
+/* rom_jpeg_in -- Rom jpeg in.
+ * Arguments:
+ *   jd: inout, JDEC *jd
+ *   buf: inout, BYTE *buf
+ *   nbyte: in, UINT nbyte
+ * Returns: UINT. */
 static UINT rom_jpeg_in(JDEC *jd, BYTE *buf, UINT nbyte) {
   RomJpegCtx *ctx = static_cast<RomJpegCtx *>(jd->device);
   size_t left;
@@ -42,7 +48,13 @@ static UINT rom_jpeg_in(JDEC *jd, BYTE *buf, UINT nbyte) {
   return (UINT)n;
 }
 
-/* Coarsest scale with out >= dst on both axes; else 0 (1/1). */
+/* Coarsest scale with out >= dst on both axes; else 0 (1/1).
+ * Arguments:
+ *   src_w: in, UINT src_w
+ *   src_h: in, UINT src_h
+ *   dst_w: in, uint16_t dst_w
+ *   dst_h: in, uint16_t dst_h
+ * Returns: uint8_t. */
 static uint8_t pick_scale_nn(UINT src_w, UINT src_h, uint16_t dst_w,
                              uint16_t dst_h) {
   uint8_t best = 0;
@@ -64,7 +76,15 @@ static uint8_t pick_scale_nn(UINT src_w, UINT src_h, uint16_t dst_w,
   return best;
 }
 
-/* Dest dx with floor(dx * out / dst) in [sx0, sx1], inclusive. */
+/* Dest dx with floor(dx * out / dst) in [sx0, sx1], inclusive.
+ * Arguments:
+ *   sx0: in, UINT sx0
+ *   sx1: in, UINT sx1
+ *   out: in, UINT out
+ *   dst: in, UINT dst
+ *   d0: inout, UINT *d0
+ *   d1: inout, UINT *d1
+ * Returns: nothing. */
 static void nn_dest_span(UINT sx0, UINT sx1, UINT out, UINT dst, UINT *d0,
                          UINT *d1) {
   /* ceil(sx0 * dst / out) .. first dx with sx > sx1. */
@@ -90,6 +110,12 @@ static void nn_dest_span(UINT sx0, UINT sx1, UINT out, UINT dst, UINT *d0,
   *d1 = b;
 }
 
+/* rom_jpeg_out_nn -- Rom jpeg out nn.
+ * Arguments:
+ *   jd: inout, JDEC *jd
+ *   bitmap: inout, void *bitmap
+ *   rect: inout, JRECT *rect
+ * Returns: UINT. */
 static UINT rom_jpeg_out_nn(JDEC *jd, void *bitmap, JRECT *rect) {
   RomJpegCtx *ctx = static_cast<RomJpegCtx *>(jd->device);
   const uint8_t *rgb;
@@ -144,6 +170,15 @@ static UINT rom_jpeg_out_nn(JDEC *jd, void *bitmap, JRECT *rect) {
   return 1;
 }
 
+/* rom_jpeg_decode_nn_rgba -- Rom jpeg decode nn rgba.
+ * Arguments:
+ *   jpeg: in, const uint8_t *jpeg
+ *   len: in, size_t len
+ *   dst: inout, uint8_t *dst
+ *   dst_w: in, uint16_t dst_w
+ *   dst_h: in, uint16_t dst_h
+ *   info: inout, RomJpegInfo *info
+ * Returns: bool. */
 bool rom_jpeg_decode_nn_rgba(const uint8_t *jpeg, size_t len, uint8_t *dst,
                              uint16_t dst_w, uint16_t dst_h, RomJpegInfo *info) {
   JDEC jdec;

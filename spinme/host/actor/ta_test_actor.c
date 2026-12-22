@@ -101,14 +101,23 @@ static const ta_test_suite_t k_suites[] = {
     {"all", k_suite_all},
 };
 
+/* ta_test_reset -- Ta test reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_test_reset(void) {
     memset(&g_stats, 0, sizeof(g_stats));
 }
 
+/* ta_test_stats -- Ta test stats.
+ * Arguments: none.
+ * Returns: const ta_test_stats_t *. */
 const ta_test_stats_t *ta_test_stats(void) {
     return &g_stats;
 }
 
+/* mono_ms -- Mono ms.
+ * Arguments: none.
+ * Returns: uint32_t. */
 static uint32_t mono_ms(void) {
     struct timespec ts;
 
@@ -118,6 +127,12 @@ static uint32_t mono_ms(void) {
     return (uint32_t)(ts.tv_sec * 1000u + (uint32_t)(ts.tv_nsec / 1000000u));
 }
 
+/* offer_http_body -- Offer http body.
+ * Arguments:
+ *   session: in, ta_session_id_t session
+ *   http_status: in, unsigned http_status
+ *   body: in, const char *body
+ * Returns: nothing. */
 static void offer_http_body(ta_session_id_t session, unsigned http_status,
                             const char *body) {
     ta_event_envelope_t reply;
@@ -139,6 +154,15 @@ static void offer_http_body(ta_session_id_t session, unsigned http_status,
     ta_net_http_offer_reply(&reply);
 }
 
+/* offer_http_reply -- Offer http reply.
+ * Arguments:
+ *   session: in, ta_session_id_t session
+ *   status: in, uint8_t status
+ *   n_ran: in, uint16_t n_ran
+ *   n_fail: in, uint16_t n_fail
+ *   elapsed_ms: in, uint32_t elapsed_ms
+ *   selector: in, const char *selector
+ * Returns: nothing. */
 static void offer_http_reply(ta_session_id_t session, uint8_t status,
                              uint16_t n_ran, uint16_t n_fail,
                              uint32_t elapsed_ms, const char *selector) {
@@ -155,6 +179,16 @@ static void offer_http_reply(ta_session_id_t session, uint8_t status,
     offer_http_body(session, (status == 0) ? 200u : 500u, body);
 }
 
+/* post_done -- Post done.
+ * Arguments:
+ *   reply_to: in, const char *reply_to
+ *   session: in, ta_session_id_t session
+ *   status: in, uint8_t status
+ *   n_ran: in, uint16_t n_ran
+ *   n_fail: in, uint16_t n_fail
+ *   elapsed_ms: in, uint32_t elapsed_ms
+ *   selector: in, const char *selector
+ * Returns: nothing. */
 static void post_done(const char *reply_to, ta_session_id_t session,
                       uint8_t status, uint16_t n_ran, uint16_t n_fail,
                       uint32_t elapsed_ms, const char *selector) {
@@ -182,6 +216,10 @@ static void post_done(const char *reply_to, ta_session_id_t session,
 }
 
 #ifndef SPINME_TA_DEVICE
+/* run_one_binary -- Run one binary.
+ * Arguments:
+ *   short_name: in, const char *short_name
+ * Returns: int. */
 static int run_one_binary(const char *short_name) {
     char path[96];
     pid_t pid;
@@ -211,7 +249,10 @@ static int run_one_binary(const char *short_name) {
     return -1;
 }
 #else
-/* On device: only built-in probes (no fork). Expand as board checks land. */
+/* On device: only built-in probes (no fork). Expand as board checks land.
+ * Arguments:
+ *   short_name: in, const char *short_name
+ * Returns: int. */
 static int run_one_binary(const char *short_name) {
     if (short_name != NULL && strcmp(short_name, "smoke") == 0) {
         return 0;
@@ -220,6 +261,10 @@ static int run_one_binary(const char *short_name) {
 }
 #endif
 
+/* suite_members -- Suite members.
+ * Arguments:
+ *   name: in, const char *name
+ * Returns: const char *const *. */
 static const char *const *suite_members(const char *name) {
     size_t i;
 
@@ -234,6 +279,12 @@ static const char *const *suite_members(const char *name) {
     return NULL;
 }
 
+/* run_list -- Run list.
+ * Arguments:
+ *   names: in, const char *const *names
+ *   n_ran: inout, uint16_t *n_ran
+ *   n_fail: inout, uint16_t *n_fail
+ * Returns: int. */
 static int run_list(const char *const *names, uint16_t *n_ran, uint16_t *n_fail) {
     size_t i;
 
@@ -251,6 +302,10 @@ static int run_list(const char *const *names, uint16_t *n_ran, uint16_t *n_fail)
     return (*n_fail == 0) ? 0 : -1;
 }
 
+/* ta_test_handle -- Ta test handle.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_test_handle(const ta_event_envelope_t *env) {
     const ta_test_run_t *run;
     const char *const *members;
@@ -324,15 +379,29 @@ int ta_test_handle(const ta_event_envelope_t *env) {
     return rc;
 }
 
+/* ta_test_enqueue -- Ta test enqueue.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_test_enqueue(const ta_event_envelope_t *env) {
     return ta_test_handle(env);
 }
 
+/* ta_test_start -- Ta test start.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_test_start(void) {
     ta_test_reset();
     (void)ta_registry_register(TA_TEST_NAME, ta_test_enqueue);
 }
 
+/* ta_test_post_run -- Ta test post run.
+ * Arguments:
+ *   mode: in, uint8_t mode
+ *   selector: in, const char *selector
+ *   reply_to: in, const char *reply_to
+ *   session: in, ta_session_id_t session
+ * Returns: int. */
 int ta_test_post_run(uint8_t mode, const char *selector, const char *reply_to,
                      ta_session_id_t session) {
     ta_event_envelope_t env;

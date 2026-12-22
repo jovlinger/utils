@@ -31,16 +31,17 @@ OTA for that loader.
 ## Host layout
 
 Library: `spinme/host/{event,shape,actor,base}/`. Tests under
-`spinme/host/tests/`:
+`spinme/tests/<subject>/{py,c}/`:
 
 | Dir | Role |
 |-----|------|
-| `tests/local/` | PC C unit tests (`make test` C half) |
-| `tests/ui/` | Python UI demos via `build/test_driver` (stdin cmds, stdout PNG paths) |
+| `tests/<subject>/c/` | PC C unit tests (`make test` C half), by subject |
+| `tests/shapes/py/` | Python shape IR tests (`make test-shapes`) |
+| `tests/ui/py/` | Python UI demos via `build/test_driver` (stdin cmds, stdout PNG paths) |
 | `tests/ondevice/` | Post-flash/OTA via `POST /event/Test/TestRun` |
 
 UI runners need `./create_pipenv.sh spinme/host` once; `make test` runs C then
-`.venv/bin/pytest tests/ui`. Title ox is recalculated from `clock <ms>` on
+`.venv/bin/pytest -c pytest.ini ../tests/ui/py`. Title ox is recalculated from `clock <ms>` on
 `update` (no move-ox action); quiet updates report `title=0`.
 
 Test actor accepts `TA_EV_TEST_RUN`; on PC forks `build/test_*`, on device

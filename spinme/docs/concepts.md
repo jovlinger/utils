@@ -59,7 +59,7 @@ and, on device, runs `ta_http_listen.cpp` (`WiFiServer` :80) which calls
 `ta_net_http_handle_request` from `host/event/ta_net_http_event.c`.
 
 **KV over HTTP:** `ta_net_kv_http_put` parses `PUT /kv/<key>` + body into
-`ta_kv_put` (tested in `host/tests/local/test_net_kv_http.c`). The live :80
+`ta_kv_put` (tested in `tests/net/c/test_net_kv_http.c`). The live :80
 gateway handler still accepts **`POST /event/...` only**; wiring `PUT /kv`
 through the listener is an open integration step before OTA scripts succeed
 on-device without a side channel.

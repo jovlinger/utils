@@ -16,6 +16,9 @@ static ta_session_id_t g_session = 0x100;
 static char g_text_buf[TA_DRAW_TEXT_N][TA_GLASS_TEXT_MAX + 1];
 static size_t g_text_len[TA_DRAW_TEXT_N];
 
+/* ta_draw_reset -- Ta draw reset.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_draw_reset(void) {
     memset(&g_stats, 0, sizeof(g_stats));
     g_q = NULL;
@@ -25,14 +28,27 @@ void ta_draw_reset(void) {
     ta_glass_reset();
 }
 
+/* ta_draw_stats -- Ta draw stats.
+ * Arguments: none.
+ * Returns: const ta_draw_stats_t *. */
 const ta_draw_stats_t *ta_draw_stats(void) {
     return &g_stats;
 }
 
+/* ta_draw_bind_queue -- Ta draw bind queue.
+ * Arguments:
+ *   q: inout, ta_queue_t *q
+ * Returns: nothing. */
 void ta_draw_bind_queue(ta_queue_t *q) {
     g_q = q;
 }
 
+/* maybe_reply -- Maybe reply.
+ * Arguments:
+ *   reply_to: in, const char *reply_to
+ *   session: in, ta_session_id_t session
+ *   done_type: in, ta_event_type_t done_type
+ * Returns: nothing. */
 static void maybe_reply(const char *reply_to, ta_session_id_t session,
                         ta_event_type_t done_type) {
     ta_event_envelope_t reply;
@@ -49,6 +65,11 @@ static void maybe_reply(const char *reply_to, ta_session_id_t session,
     }
 }
 
+/* handle_touch -- Handle touch.
+ * Arguments:
+ *   x: in, uint16_t x
+ *   y: in, uint16_t y
+ * Returns: int. */
 static int handle_touch(uint16_t x, uint16_t y) {
     g_stats.touch++;
     g_stats.handled++;
@@ -56,6 +77,10 @@ static int handle_touch(uint16_t x, uint16_t y) {
     return 0;
 }
 
+/* handle_rotate -- Handle rotate.
+ * Arguments:
+ *   steps: in, int8_t steps
+ * Returns: int. */
 static int handle_rotate(int8_t steps) {
     g_stats.rotate++;
     g_stats.handled++;
@@ -63,6 +88,10 @@ static int handle_rotate(int8_t steps) {
     return 0;
 }
 
+/* handle_update -- Handle update.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int handle_update(const ta_event_envelope_t *env) {
     const ta_draw_update_t *u = &env->event.u.draw_update;
 
@@ -82,6 +111,10 @@ static int handle_update(const ta_event_envelope_t *env) {
     return 0;
 }
 
+/* handle_set_text -- Handle set text.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 static int handle_set_text(const ta_event_envelope_t *env) {
     const ta_draw_set_text_t *t = &env->event.u.draw_set_text;
     size_t n;
@@ -113,6 +146,10 @@ static int handle_set_text(const ta_event_envelope_t *env) {
     return 0;
 }
 
+/* ta_draw_handle -- Ta draw handle.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_draw_handle(const ta_event_envelope_t *env) {
     if (env == NULL) {
         return -1;
@@ -190,6 +227,10 @@ int ta_draw_handle(const ta_event_envelope_t *env) {
     }
 }
 
+/* ta_draw_enqueue -- Ta draw enqueue.
+ * Arguments:
+ *   env: in, const ta_event_envelope_t *env
+ * Returns: int. */
 int ta_draw_enqueue(const ta_event_envelope_t *env) {
     /* Sync replies for Controller TIMEOUT_SHORT / HTTP list_events. */
     if (env != NULL && (env->event.type == TA_EV_DEBUG_STATUS ||
@@ -202,11 +243,17 @@ int ta_draw_enqueue(const ta_event_envelope_t *env) {
     return ta_draw_handle(env);
 }
 
+/* ta_draw_start -- Ta draw start.
+ * Arguments: none.
+ * Returns: nothing. */
 void ta_draw_start(void) {
     (void)ta_registry_register(TA_DRAW_NAME, ta_draw_enqueue);
 }
 
-/* Unbound: consume a mail directly (host convenience). */
+/* Unbound: consume a mail directly (host convenience).
+ * Arguments:
+ *   m: inout, ta_isr_mail_t *m
+ * Returns: size_t. */
 static size_t drain_mail_direct(ta_isr_mail_t *m) {
     size_t n = 0;
     uint32_t head = m->head;
@@ -222,6 +269,11 @@ static size_t drain_mail_direct(ta_isr_mail_t *m) {
     return n;
 }
 
+/* ta_draw_pump -- Ta draw pump.
+ * Arguments:
+ *   mails: in, ta_isr_mail_t *const *mails
+ *   n_mails: in, size_t n_mails
+ * Returns: size_t. */
 size_t ta_draw_pump(ta_isr_mail_t *const *mails, size_t n_mails) {
     size_t handled = 0;
     size_t i;
@@ -255,6 +307,13 @@ size_t ta_draw_pump(ta_isr_mail_t *const *mails, size_t n_mails) {
     return handled;
 }
 
+/* ta_draw_post_text -- Ta draw post text.
+ * Arguments:
+ *   field: in, uint8_t field
+ *   ascii: in, const char *ascii
+ *   session: in, ta_session_id_t session
+ *   src: in, const char *src
+ * Returns: int. */
 int ta_draw_post_text(uint8_t field, const char *ascii, ta_session_id_t session,
                       const char *src) {
     size_t len;
@@ -297,6 +356,15 @@ int ta_draw_post_text(uint8_t field, const char *ascii, ta_session_id_t session,
     return 0;
 }
 
+/* ta_draw_post_status -- Ta draw post status.
+ * Arguments:
+ *   polled: in, uint8_t polled
+ *   desired: in, uint8_t desired
+ *   playing: in, uint8_t playing
+ *   playing_polled: in, uint8_t playing_polled
+ *   session: in, ta_session_id_t session
+ *   src: in, const char *src
+ * Returns: int. */
 int ta_draw_post_status(uint8_t polled, uint8_t desired, uint8_t playing,
                         uint8_t playing_polled, ta_session_id_t session,
                         const char *src) {
